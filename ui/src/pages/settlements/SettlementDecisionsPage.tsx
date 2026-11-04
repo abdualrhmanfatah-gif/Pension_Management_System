@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, FileText, Hash,Trash2 } from "lucide-react";
+import { Calendar, FileText, Hash } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -8,9 +8,9 @@ import type { SettlementDecisionDto } from "@/api/settlements";
 import { settlementApi } from "@/api/settlements";
 import { SearchDialog } from "@/components/common/SearchDialog";
 import { CreateSettlementDecisionDialog } from "@/components/domain/settlements/CreateSettlementDecisionDialog";
-import { Badge, Button, CrudPageLayout, useConfirm } from "@/components/ui";
+import { Badge, Button, CrudPageLayout } from "@/components/ui";
 import { queryKeys } from "@/constants/queryKeys";
-import { useApiMutation,useCrudState } from "@/hooks";
+import { useCrudState } from "@/hooks";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { formatDate } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
@@ -20,7 +20,6 @@ import { useHasPermission } from "@/stores/authStore";
 export function SettlementDecisionsPage() {
     const navigate = useNavigate();
     const canManage = useHasPermission("Settlement.Manage");
-    const { confirm, ConfirmDialogElement } = useConfirm();
     const queryClient = useQueryClient();
     const crudState = useCrudState<SettlementDecisionDto>();
 
@@ -54,32 +53,12 @@ export function SettlementDecisionsPage() {
     const decisions = pagedResponse?.items || [];
     const totalCount = pagedResponse?.totalCount || 0;
 
-    // Auto-navigate back if the current page becomes empty (e.g., after delete)
+    // Return to the previous page if refreshed data leaves this page empty.
     useEffect(() => {
         if (pagedResponse && decisions.length === 0 && page > 1) {
             setPage(p => p - 1);
         }
     }, [pagedResponse, decisions.length, page]);
-
-    const deleteMutation = useApiMutation(
-        async (id: number) => { await settlementApi.deleteDecision(id); },
-        {
-            successMessage: "تم حذف القرار بنجاح",
-            onSuccessCallback: () => {
-                queryClient.invalidateQueries({ queryKey: queryKeys.settlements.decisions.all });
-            }
-        }
-    );
-
-    const handleDelete = async (id: number) => {
-        const confirmed = await confirm({
-            title: "تأكيد الحذف",
-            description: "هل أنت متأكد من حذفه هذا القرار وجميع بنوده؟",
-            variant: "danger",
-        });
-        if (!confirmed) return;
-        deleteMutation.mutate(id);
-    };
 
     const columns = [
         {
@@ -143,17 +122,6 @@ export function SettlementDecisionsPage() {
                     >
                         <FileText className="w-4 h-4" />
                     </Button>
-                    {canManage && (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="min-h-[44px] min-w-[44px] text-destructive hover:text-destructive"
-                            onClick={(e) => { e.stopPropagation(); handleDelete(row.decisionID); }}
-                            loading={deleteMutation.isPending && deleteMutation.variables === row.decisionID}
-                        >
-                            <Trash2 className="w-4 h-4" />
-                        </Button>
-                    )}
                 </div>
             )
         }
@@ -246,7 +214,6 @@ export function SettlementDecisionsPage() {
                 onSaved={() => { setPage(1); queryClient.invalidateQueries({ queryKey: ["settlement-decisions"] }); }}
             />
 
-            {ConfirmDialogElement}
         </CrudPageLayout>
     );
 }

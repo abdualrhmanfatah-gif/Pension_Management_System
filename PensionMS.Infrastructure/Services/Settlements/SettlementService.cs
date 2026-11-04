@@ -13,6 +13,8 @@ using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Interfaces.Accounting;
 using PensionMS.Core.Helpers;
+using PensionMS.Core.Rules.Entitlements;
+using PensionMS.Core.Time;
 
 namespace PensionMS.Infrastructure.Services.Settlements;
 
@@ -230,32 +232,22 @@ public class SettlementService : ISettlementService
             .Where(x => x.Normalized != null)
             .ToDictionary(x => x.Normalized!, x => x.Rank, StringComparer.OrdinalIgnoreCase);
 
-        // ── تحميل المتقاعدين وبنود الاعتماد (ملاحظة: يُفضَّل Batching للجداول الضخمة) ──
-        var allApprovalItems = await _unitOfWork.MinistryApprovalItems.Query()
-            .AsNoTracking()
-            .Where(a => !a.IsDeleted && a.MilitaryNumber != null && a.MilitaryNumber != "")
+        // هوية المطابقة هي المتقاعد؛ الإحالة تابعة له وليست مسار مطابقة مستقلاً.
+        var allRetirees = await _unitOfWork.Retirees.Query().AsNoTracking()
+            .Where(r => !r.IsDeleted && r.MilitaryNumber != null && r.MilitaryNumber != "")
             .ToListAsync();
-        var approvalByMilNum = allApprovalItems
-            .GroupBy(a => a.MilitaryNumber)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.CreatedAt).First(), StringComparer.OrdinalIgnoreCase);
-
-        var allRetirees = await _unitOfWork.Retirees.Query()
-            .AsNoTracking()
-            .Where(r => !r.IsDeleted && r.ApprovalItem != null && !r.ApprovalItem.IsDeleted && r.ApprovalItem.IsProcessed && r.MilitaryNumber != null && r.MilitaryNumber != "")
-            .ToListAsync();
-        var retireeByMilNum = allRetirees
-            .GroupBy(r => r.MilitaryNumber!)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var retireeByMilNum = allRetirees.ToDictionary(
+            r => StringHelpers.NormalizeDigits(r.MilitaryNumber)!, StringComparer.Ordinal);
 
         // ── تحميل البنود الموجودة مسبقاً في هذا الكشف ──
         var existingBatchItems = await _unitOfWork.SettlementItems.Query()
             .AsNoTracking()
             .Where(s => s.BatchID == batchId)
-            .Select(s => new { s.ApprovalItemID, s.MilitaryNumber })
+            .Select(s => new { s.RetireeID, s.MilitaryNumber })
             .ToListAsync();
 
-        var currentBatchApprovalIds = new HashSet<int>(
-            existingBatchItems.Where(x => x.ApprovalItemID != null).Select(x => x.ApprovalItemID!.Value));
+        var currentBatchRetireeIds = new HashSet<int>(
+            existingBatchItems.Where(x => x.RetireeID != null).Select(x => x.RetireeID!.Value));
         var currentBatchMilNums = new HashSet<string>(
             existingBatchItems.Where(x => !string.IsNullOrEmpty(x.MilitaryNumber)).Select(x => x.MilitaryNumber!),
             StringComparer.OrdinalIgnoreCase);
@@ -287,8 +279,7 @@ public class SettlementService : ISettlementService
         var failedRowsDetails = new List<string>();
         var missingRanks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         decimal totalAmount = 0;
-        var entitlementQueue = new List<(int RetireeID, decimal Amount, DateTime EffectiveDate, int ProcessedRankID)>();
-        var rankUpdates = new List<RetireeRankUpdate>();
+        var executionQueue = new List<SettlementItem>();
         var processedInFileMilNums = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         for (int row = 2; row <= rowCount; row++)
@@ -381,10 +372,10 @@ public class SettlementService : ISettlementService
                     continue;
                 }
 
-                approvalByMilNum.TryGetValue(militaryNumber, out var approvalItem);
+                retireeByMilNum.TryGetValue(militaryNumber, out var retiree);
 
                 // 2) تكرار في قاعدة البيانات (نفس الكشف)
-                bool isDbDuplicate = (approvalItem != null && currentBatchApprovalIds.Contains(approvalItem.ApprovalItemID))
+                bool isDbDuplicate = (retiree != null && currentBatchRetireeIds.Contains(retiree.RetireeID))
                                      || currentBatchMilNums.Contains(militaryNumber);
                 if (isDbDuplicate)
                 {
@@ -403,14 +394,13 @@ public class SettlementService : ISettlementService
                     continue;
                 }
 
-                retireeByMilNum.TryGetValue(militaryNumber, out var retiree);
                 var retireeId = retiree?.RetireeID;
 
                 var item = new SettlementItem
                 {
                     BatchID = batchId,
                     SerialNumber = int.TryParse(worksheet.Cells[row, 1].Value?.ToString(), out int sr) ? sr : 0,
-                    ApprovalItemID = approvalItem?.ApprovalItemID,
+                    ApprovalItemID = retiree?.ApprovalItemID,
                     RetireeID = retireeId,
                     MilitaryNumber = militaryNumber,
                     FullName = fullName,
@@ -423,8 +413,8 @@ public class SettlementService : ISettlementService
                 };
 
                 await _unitOfWork.SettlementItems.AddAsync(item);
-                if (approvalItem != null)
-                    currentBatchApprovalIds.Add(approvalItem.ApprovalItemID);
+                if (retiree != null)
+                    currentBatchRetireeIds.Add(retiree.RetireeID);
                 currentBatchMilNums.Add(militaryNumber);
                 totalAmount += processedRank.BaseSalary;
                 importedCount++;
@@ -438,8 +428,7 @@ public class SettlementService : ISettlementService
 
                 if (retireeId != null)
                 {
-                    entitlementQueue.Add((retireeId.Value, processedRank.BaseSalary, decision.DecisionDate, processedRank.RankID));
-                    rankUpdates.Add(new RetireeRankUpdate { RetireeID = retireeId.Value, ProcessedRankID = processedRank.RankID, NewSalary = processedRank.BaseSalary });
+                    executionQueue.Add(item);
                 }
             }
             catch (Exception ex)
@@ -502,22 +491,11 @@ public class SettlementService : ISettlementService
             return ApiResponse<int>.Fail("خطأ في حفظ البيانات. يرجى المحاولة لاحقاً");
         }
 
-        // ── معالجة الاستحقاقات وتحديث الرتب (بعد الحفظ الرئيسي) ──
-        foreach (var (retireeId, amount, effectiveDate, processedRankId) in entitlementQueue)
+        foreach (var item in executionQueue)
         {
-            var entitlementResult = await _financialEntitlementService.CreateAsync(new CreateFinancialEntitlementDto
-            {
-                RetireeID = retireeId,
-                Amount = amount,
-                EffectiveDate = effectiveDate,
-                Notes = $"تسوية رتبة — قرار رقم {dto.DecisionNumber}"
-            }, userId);
-            if (!entitlementResult.IsSuccess)
-                return ApiResponse<int>.Fail($"تعذر إنشاء الاستحقاق المالي للمتقاعد {retireeId}: {entitlementResult.Message}");
+            var executed = await ExecuteItemCoreAsync(item.SettlementItemID, item.RetireeID!.Value, userId);
+            if (!executed.IsSuccess) return ApiResponse<int>.Fail(executed.Message!);
         }
-
-        // تحديث رتب المتقاعدين دفعة واحدة (بدون SaveChanges متكرر)
-        await ApplyRetireeRankUpdatesAsync(rankUpdates);
 
         // ── بناء رسالة الاستجابة ──
         var message = $"تم استيراد {importedCount} بند وربطهم بالقرار {dto.DecisionNumber}";
@@ -633,43 +611,6 @@ public class SettlementService : ISettlementService
         return ApiResponse<bool>.Success(true, "تم اعتماد الكشف بنجاح");
     }
 
-    public async Task<ApiResponse<bool>> DeleteBatchAsync(int id, int userId)
-    {
-        var access = await _access.ForCurrentOperationAsync();
-        if (!access.Scope.AllBranches) throw new PensionMS.Core.Exceptions.BranchScopeAccessException();
-        var batch = await _unitOfWork.SettlementsBatches.Query()
-            .Include(b => b.SettlementItems)
-            .FirstOrDefaultAsync(b => b.BatchID == id && !b.IsDeleted);
-
-        if (batch == null) return ApiResponse<bool>.Fail("الكشف غير موجود");
-
-        // الاعتماد يرحّل قيداً محاسبياً؛ الحذف بعده يفقد الأثر المالي بلا عكس.
-        // الإلغاء المالي عملية صريحة (ReverseBatchAsync) لا Soft Delete.
-        if (IsBatchFinanciallyLocked(batch.Status))
-            return ApiResponse<bool>.Fail(
-                "لا يمكن حذف كشف معتمد مالياً ومحاسبياً. استخدم عملية الإلغاء المالي");
-
-        foreach (var item in batch.SettlementItems)
-        {
-            item.IsDeleted = true;
-            item.DeletedAt = DateTime.UtcNow;
-            item.DeletedByUserID = userId;
-            _unitOfWork.SettlementItems.Update(item);
-        }
-
-        batch.IsDeleted = true;
-        batch.DeletedAt = DateTime.UtcNow;
-        batch.DeletedByUserID = userId;
-        _unitOfWork.SettlementsBatches.Update(batch);
-
-        await _unitOfWork.SaveChangesAsync();
-
-        await _auditService.LogAsync(userId, userId.ToString(), "Delete", nameof(SettlementsBatch),
-            batch.BatchID, null, $"الحذف المنطقي للكشف رقم {batch.BatchNumber} وحذف {batch.SettlementItems.Count} بند");
-
-        return ApiResponse<bool>.Success(true, "تم حذف الكشف بنجاح");
-    }
-
     // ── Decisions (primary UI flow) ─────────────────────
 
     public async Task<ApiResponse<PagedResult<SettlementDecisionDto>>> GetAllDecisionsAsync(int page, int pageSize, string? searchTerm = null)
@@ -697,7 +638,12 @@ public class SettlementService : ISettlementService
         return ApiResponse<PagedResult<SettlementItemDto>>.Success(result);
     }
 
-    public async Task<ApiResponse<SettlementDecisionDto>> CreateDecisionWithExcelAsync(
+    public Task<ApiResponse<SettlementDecisionDto>> CreateDecisionWithExcelAsync(
+        ImportSettlementExcelDto dto, int userId) =>
+        PensionMS.Infrastructure.Data.UnitOfWorkTransaction.ExecuteAsync(_unitOfWork,
+            () => CreateDecisionWithExcelCoreAsync(dto, userId));
+
+    private async Task<ApiResponse<SettlementDecisionDto>> CreateDecisionWithExcelCoreAsync(
         ImportSettlementExcelDto dto, int userId)
     {
         var access = await _access.ForCurrentOperationAsync();
@@ -723,29 +669,14 @@ public class SettlementService : ISettlementService
         {
             await _unitOfWork.SaveChangesAsync();
         }
-        catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
         {
             return ApiResponse<SettlementDecisionDto>.Fail("خطأ في إنشاء الكشف. يرجى المحاولة لاحقاً");
         }
 
         var importResult = await ImportExcelAsync(batch.BatchID, dto, userId);
         if (!importResult.IsSuccess)
-        {
-            // حذف الكشف الفارغ/الفاشل لمنع تلوث قاعدة البيانات
-            try
-            {
-                batch.IsDeleted = true;
-                batch.DeletedAt = DateTime.UtcNow;
-                batch.DeletedByUserID = userId;
-                _unitOfWork.SettlementsBatches.Update(batch);
-                await _unitOfWork.SaveChangesAsync();
-            }
-            catch
-            {
-                // تجاهل فشل الحذف — لا نريد إخفاء الخطأ الأصلي
-            }
             return ApiResponse<SettlementDecisionDto>.Fail(importResult.Message ?? "فشل الاستيراد");
-        }
 
         var decision = await _unitOfWork.SettlementDecisions.Query()
             .AsNoTracking()
@@ -757,70 +688,12 @@ public class SettlementService : ISettlementService
             return ApiResponse<SettlementDecisionDto>.Fail("خطأ في إنشاء القرار");
 
         var resultResponse = await GetDecisionByIdAsync(decision.DecisionID);
-        var finalResponse = ApiResponse<SettlementDecisionDto>.Success(resultResponse.Data!, importResult.Message);
+        if (!resultResponse.IsSuccess || resultResponse.Data == null)
+            return ApiResponse<SettlementDecisionDto>.Fail(resultResponse.Message ?? "تعذر قراءة القرار بعد الاستيراد");
+
+        var finalResponse = ApiResponse<SettlementDecisionDto>.Success(resultResponse.Data, importResult.Message);
         finalResponse.Errors = importResult.Errors;
         return finalResponse;
-    }
-
-    public Task<ApiResponse<bool>> DeleteDecisionAsync(int decisionId, int userId) =>
-        PensionMS.Infrastructure.Data.UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, () => DeleteDecisionCoreAsync(decisionId, userId));
-
-    private async Task<ApiResponse<bool>> DeleteDecisionCoreAsync(int decisionId, int userId)
-    {
-        var access = await _access.ForCurrentOperationAsync();
-        if (!access.Scope.AllBranches) throw new PensionMS.Core.Exceptions.BranchScopeAccessException();
-        var decision = await _unitOfWork.SettlementDecisions.Query()
-            .Include(d => d.SettlementItems)
-            .FirstOrDefaultAsync(d => d.DecisionID == decisionId && !d.IsDeleted);
-
-        if (decision == null) return ApiResponse<bool>.Fail("القرار غير موجود");
-
-        // القيد المحاسبي يُرحَّل على مستوى الكشف المرتبط بالقرار. حذف قرار داخل كشف معتمد
-        // يغيّر قاعدة الاحتساب دون إذن مالي، فيُمنع حتى لو كان الكشف نفسه غير معتمد.
-        var affectedBatchIds = decision.SettlementItems
-            .Where(i => i.BatchID > 0)
-            .Select(i => i.BatchID)
-            .Distinct()
-            .ToList();
-
-        foreach (var batchId in affectedBatchIds)
-        {
-            var affectedBatch = await _unitOfWork.SettlementsBatches.GetByIdAsync(batchId);
-            if (affectedBatch != null && IsBatchFinanciallyLocked(affectedBatch.Status))
-                return ApiResponse<bool>.Fail(
-                    "لا يمكن حذف قرار مرتبط بكشف معتمد مالياً ومحاسبياً. استخدم عملية الإلغاء المالي");
-        }
-
-        foreach (var item in decision.SettlementItems)
-        {
-            item.IsDeleted = true;
-            item.DeletedAt = DateTime.UtcNow;
-            item.DeletedByUserID = userId;
-            _unitOfWork.SettlementItems.Update(item);
-        }
-
-        decision.IsDeleted = true;
-        decision.DeletedAt = DateTime.UtcNow;
-        decision.DeletedByUserID = userId;
-        _unitOfWork.SettlementDecisions.Update(decision);
-
-        await _unitOfWork.SaveChangesAsync();
-
-        // إعادة اشتقاق إجماليات كل كشف تأثر — الحذف لا يترك أرقاماً قديمة.
-        foreach (var batchId in affectedBatchIds)
-        {
-            var affectedBatch = await _unitOfWork.SettlementsBatches.GetByIdAsync(batchId);
-            if (affectedBatch == null) continue;
-            await RecalculateBatchTotalsAsync(affectedBatch);
-        }
-
-        if (affectedBatchIds.Count > 0)
-            await _unitOfWork.SaveChangesAsync();
-
-        await _auditService.LogAsync(userId, userId.ToString(), "Delete", nameof(SettlementDecision),
-            decision.DecisionID, null, $"الحذف المنطقي للقرار رقم {decision.DecisionNumber} وحذف {decision.SettlementItems.Count} بند");
-
-        return ApiResponse<bool>.Success(true, "تم حذف القرار بنجاح");
     }
 
     public async Task<ApiResponse<List<SettlementDecisionDto>>> GetBatchDecisionsAsync(int batchId)
@@ -852,6 +725,9 @@ public class SettlementService : ISettlementService
 
         if (items.Count != dto.ItemIDs.Count)
             return ApiResponse<SettlementDecisionDto>.Fail("بعض البنود غير موجودة في هذا الكشف");
+
+        if (items.Any(i => i.DecisionID.HasValue || i.ExecutedAt.HasValue))
+            return ApiResponse<SettlementDecisionDto>.Fail("لا يمكن تغيير قرار بند مرتبط أو منفذ");
 
         var decision = new SettlementDecision
         {
@@ -889,161 +765,89 @@ public class SettlementService : ISettlementService
         return ApiResponse<SettlementDecisionDto>.Success(result, "تم إنشاء القرار وربط البنود بنجاح");
     }
 
-    public async Task<ApiResponse<bool>> LinkItemToRetireeAsync(LinkSettlementItemDto dto, int userId)
+    public async Task<ApiResponse<bool>> ExecuteItemAsync(ExecuteSettlementItemDto dto, int userId)
     {
-        var access = await _access.ForCurrentOperationAsync();
+        var access = await _access.ForPermissionAsync("Settlement.Manage");
         if (!access.Scope.AllBranches) throw new PensionMS.Core.Exceptions.BranchScopeAccessException();
-        var item = await _unitOfWork.SettlementItems.Query()
-            .Include(i => i.ProcessedRank)
-            .Include(i => i.Decision)
-            .FirstOrDefaultAsync(i => i.SettlementItemID == dto.SettlementItemID && !i.IsDeleted);
+        return await PensionMS.Infrastructure.Data.UnitOfWorkTransaction.ExecuteAsync(_unitOfWork,
+            () => ExecuteItemCoreAsync(dto.SettlementItemID, dto.RetireeID, userId));
+    }
 
-        if (item == null)
-            return ApiResponse<bool>.Fail("القيد غير موجود");
-
-        var retiree = await _unitOfWork.Retirees.Query()
-            .AsNoTracking()
-            .Include(r => r.ApprovalItem)
-            .FirstOrDefaultAsync(r => r.RetireeID == dto.RetireeID && !r.IsDeleted);
-
-        if (retiree == null)
-            return ApiResponse<bool>.Fail("المتقاعد غير موجود");
-
-        if (retiree.ApprovalItem == null || retiree.ApprovalItem.IsDeleted || !retiree.ApprovalItem.IsProcessed)
-            return ApiResponse<bool>.Fail("المتقاعد لم تُستكمل معالجته في كشف الإحالة");
-
-        if (item.RetireeID.HasValue && item.RetireeID.Value != retiree.RetireeID)
-            return ApiResponse<bool>.Fail("القيد مرتبط بمتقاعد آخر");
-
-        if (item.ProcessedRank == null)
-            return ApiResponse<bool>.Fail("الرتبة المعالجة غير موجودة لهذا القيد");
-
-        var decisionNumber = item.Decision?.DecisionNumber ?? "غير محدد";
-        var effectiveDate = item.Decision?.DecisionDate ?? item.CreatedAt;
-        var alreadyApplied = item.RetireeID == retiree.RetireeID &&
-            await _unitOfWork.FinancialEntitlements.Query().AsNoTracking().AnyAsync(e =>
-                e.RetireeID == retiree.RetireeID && !e.IsDeleted &&
-                e.Amount == item.ProcessedRank.BaseSalary && e.EffectiveDate.Date == effectiveDate.Date &&
-                e.Notes != null && e.Notes.Contains($"قرار رقم {decisionNumber}"));
-
-        var ownsTransaction = !_unitOfWork.HasActiveTransaction;
-        if (ownsTransaction) await _unitOfWork.BeginTransactionAsync();
-        try
+    public async Task<ApiResponse<int>> ExecuteMatchingItemsAsync(int retireeId, int userId)
+    {
+        if (!_unitOfWork.HasActiveTransaction)
+            throw new InvalidOperationException("تنفيذ التسويات أثناء معالجة الإحالة يتطلب معاملة نشطة");
+        var access = await _access.ForPermissionAsync("Ministry.Manage");
+        var retiree = await access.Query(_unitOfWork.Retirees)
+            .FirstOrDefaultAsync(r => r.RetireeID == retireeId && !r.IsDeleted);
+        if (retiree == null) return ApiResponse<int>.Fail("المتقاعد غير موجود ضمن نطاق العملية");
+        var number = StringHelpers.NormalizeDigits(retiree.MilitaryNumber);
+        if (string.IsNullOrWhiteSpace(number)) return ApiResponse<int>.Fail("الرقم العسكري للمتقاعد مطلوب");
+        // لا تستخدم الإحالة لاختيار البنود. تبقى قيمة رقم المصدر محفوظة كما وردت.
+        var candidates = await _unitOfWork.SettlementItems.Query()
+            .Where(i => !i.IsDeleted && i.ExecutedAt == null &&
+                (i.RetireeID == retireeId || i.RetireeID == null && i.MilitaryNumber != null))
+            .Select(i => new { i.SettlementItemID, i.MilitaryNumber }).ToListAsync();
+        var ids = candidates.Where(i => SettlementExecutionRules.MilitaryNumbersMatch(i.MilitaryNumber, number))
+            .Select(i => i.SettlementItemID).ToList();
+        foreach (var id in ids)
         {
-            if (!alreadyApplied)
-            {
-                var entitlementResult = await _financialEntitlementService.CreateAsync(new CreateFinancialEntitlementDto
-                {
-                    RetireeID = retiree.RetireeID,
-                    Amount = item.ProcessedRank.BaseSalary,
-                    EffectiveDate = effectiveDate,
-                    Notes = $"تسوية رتبة — قرار رقم {decisionNumber}"
-                }, userId);
-                if (!entitlementResult.IsSuccess)
-                {
-                    if (ownsTransaction) await _unitOfWork.RollbackAsync();
-                    return ApiResponse<bool>.Fail($"تعذر تحديث الاستحقاق المالي: {entitlementResult.Message}");
-                }
-            }
+            var executed = await ExecuteItemCoreAsync(id, retireeId, userId);
+            if (!executed.IsSuccess) return ApiResponse<int>.Fail(executed.Message!);
+        }
+        return ApiResponse<int>.Success(ids.Count);
+    }
 
-        item.RetireeID = retiree.RetireeID;
-        if (!string.IsNullOrWhiteSpace(retiree.MilitaryNumber))
-            item.MilitaryNumber = retiree.MilitaryNumber;
+    private async Task<ApiResponse<bool>> ExecuteItemCoreAsync(int itemId, int retireeId, int userId)
+    {
+        // نفس القفل لكل المداخل حتى لا يتكرر تنفيذ البند عبر مثيلين.
+        await _unitOfWork.LockRetireeEntitlementsAsync(retireeId);
+        var item = await _unitOfWork.SettlementItems.Query().Include(i => i.ProcessedRank)
+            .FirstOrDefaultAsync(i => i.SettlementItemID == itemId && !i.IsDeleted);
+        var retiree = await _unitOfWork.Retirees.Query().Include(r => r.ApprovalItem)
+            .FirstOrDefaultAsync(r => r.RetireeID == retireeId && !r.IsDeleted);
+        if (item == null || retiree == null) return ApiResponse<bool>.Fail("التسوية أو المتقاعد غير موجود");
+        if (!SettlementExecutionRules.MilitaryNumbersMatch(item.MilitaryNumber, retiree.MilitaryNumber))
+            return ApiResponse<bool>.Fail("لا يمكن تنفيذ التسوية: الرقم العسكري لا يطابق المتقاعد");
+        if (item.RetireeID.HasValue && item.RetireeID != retireeId)
+            return ApiResponse<bool>.Fail("التسوية مرتبطة بمتقاعد آخر");
+        if (item.ExecutedAt.HasValue) return ApiResponse<bool>.Success(true, "التسوية منفذة سابقاً");
+        if (retiree.ApprovalItem == null || retiree.ApprovalItem.IsDeleted || !retiree.ApprovalItem.IsProcessed)
+            return ApiResponse<bool>.Fail("لم تستكمل معالجة المتقاعد في الإحالة");
+        if (item.ProcessedRank == null || item.ProcessedRank.BaseSalary <= 0 || item.ProcessedRank.RankLevel <= 0)
+            return ApiResponse<bool>.Fail("رتبة التسوية أو راتبها غير صالح");
+        var rank = await _financialEntitlementService.GetEffectiveRankIdAsync(retireeId, YemenTime.Today);
+        if (!rank.IsSuccess) return ApiResponse<bool>.Fail(rank.Message!);
+        var currentLevel = await _unitOfWork.Ranks.Query().Where(r => r.RankID == rank.Data)
+            .Select(r => (int?)r.RankLevel).SingleOrDefaultAsync();
+        if (currentLevel is null or <= 0) return ApiResponse<bool>.Fail("ترتيب الرتبة النافذة غير صالح");
+        if (item.ProcessedRank.RankLevel < currentLevel)
+            return ApiResponse<bool>.Fail("لا يمكن تنفيذ تسوية تخفض الرتبة المستحقة الحالية");
 
-        item.UpdatedAt = DateTime.UtcNow;
+        item.RetireeID = retireeId;
+        item.ApprovalItemID = retiree.ApprovalItemID;
+        item.ExecutedAt = DateTime.UtcNow;
+        item.ExecutedByUserID = userId;
+        item.UpdatedAt = item.ExecutedAt;
         item.UpdatedByUserID = userId;
         _unitOfWork.SettlementItems.Update(item);
-
-        if (item.BatchID > 0)
-        {
-            var batch = await _unitOfWork.SettlementsBatches.GetByIdAsync(item.BatchID);
-            if (batch != null && !string.IsNullOrEmpty(batch.FailureReportJson))
-            {
-                var failures = System.Text.Json.JsonSerializer.Deserialize<List<FailureReportItem>>(batch.FailureReportJson);
-                if (failures != null && failures.Count > 0)
-                {
-                    failures.RemoveAll(f => !string.IsNullOrEmpty(item.MilitaryNumber)
-                        ? f.MilNum.Equals(item.MilitaryNumber, StringComparison.OrdinalIgnoreCase)
-                        : !string.IsNullOrEmpty(item.FullName) && f.Name.Equals(item.FullName, StringComparison.OrdinalIgnoreCase));
-
-                    batch.FailureReportJson = failures.Count > 0
-                        ? System.Text.Json.JsonSerializer.Serialize(failures)
-                        : null;
-                    batch.SkippedCount = failures.Count;
-                    _unitOfWork.SettlementsBatches.Update(batch);
-                }
-            }
-        }
-
         await _unitOfWork.SaveChangesAsync();
-
-        await ApplyRetireeRankUpdatesAsync(new List<RetireeRankUpdate>
-        {
-            new() { RetireeID = retiree.RetireeID, ProcessedRankID = item.ProcessedRankID, NewSalary = item.ProcessedRank.BaseSalary }
-        });
-
-        await _auditService.LogAsync(userId, userId.ToString(), "LinkSettlementItem", "SettlementItem",
+        await _auditService.LogAsync(userId, userId.ToString(), "ExecuteSettlementItem", nameof(SettlementItem),
             item.SettlementItemID, null, System.Text.Json.JsonSerializer.Serialize(new
-            {
-                item.RetireeID, item.ProcessedRankID, Amount = item.ProcessedRank.BaseSalary, EffectiveDate = effectiveDate
-            }));
-
-        if (ownsTransaction) await _unitOfWork.CommitAsync();
-        }
-        catch (Exception)
+            { item.RetireeID, item.ProcessedRankID, item.ExecutedAt }));
+        await _notificationService.EnqueueAsync(new CreateNotificationDto
         {
-            if (ownsTransaction) await _unitOfWork.RollbackAsync();
-            return ApiResponse<bool>.Fail("تعذر إكمال ربط المتقاعد وتحديث الاستحقاق المالي");
-        }
-
-        _cache.Remove("retiree_" + retiree.RetireeID);
-
-        try
-        {
-            var linkFileIds = await _unitOfWork.RetirementFiles.Query()
-                .Where(f => f.RetireeID == retiree.RetireeID && !f.IsDeleted)
-                .Select(f => f.FileID)
-                .ToListAsync();
-
-            foreach (var linkFileId in linkFileIds)
-            {
-                _cache.Remove("retirement_file_" + linkFileId);
-                try
-                {
-                    await _missingDocumentService.RefreshComplianceCacheAsync(linkFileId);
-                    var linkFile = await _unitOfWork.RetirementFiles.GetByIdAsync(linkFileId);
-                    if (linkFile == null) continue;
-                    var linkNotifyUserId = linkFile.AssignedEmployeeID;
-                    if (linkNotifyUserId == null || linkNotifyUserId == 0)
-                    {
-                        var creatorId = await _unitOfWork.AuditLogs.Query()
-                            .Where(a => a.TableID == SystemTableConstants.RetirementFiles && a.RecordID == linkFileId && a.Action == "Create")
-                            .Select(a => a.UserID)
-                            .FirstOrDefaultAsync();
-                        linkNotifyUserId = creatorId;
-                    }
-                    if (linkNotifyUserId.HasValue && linkNotifyUserId.Value > 0 && linkNotifyUserId.Value != userId)
-                    {
-                        await _notificationService.SendNotificationAsync(new CreateNotificationDto
-                        {
-                            UserID = linkNotifyUserId.Value,
-                            Title = "تسوية رتبة - ربط متقاعد",
-                            Message = $"تم ربط المتقاعد ({retiree.FullName}) بقيد تسوية وإنشاء استحقاق مالي جديد للملف رقم ({linkFile.FileNumber}).",
-                            Type = NotificationConstants.Types.Info,
-                            Category = NotificationConstants.Categories.Financial,
-                            Priority = NotificationConstants.Priorities.Normal,
-                            ActorID = userId,
-                            RelatedTableID = SystemTableConstants.RetirementFiles,
-                            RelatedRecordID = linkFileId
-                        });
-                    }
-                }
-                catch { /* اكتمل الحفظ؛ فشل تحديث الذاكرة أو الإشعار لا يلغيه */ }
-            }
-        }
-        catch { /* اكتمل الحفظ؛ فشل قراءة الملفات لا يلغيه */ }
-
-        return ApiResponse<bool>.Success(true, "تم الربط وتحديث الاستحقاق المالي والرتبة بنجاح");
+            UserID = userId,
+            ActorID = userId,
+            Title = "تنفيذ تسوية",
+            Message = $"تم تنفيذ تسوية البند رقم {item.SettlementItemID}; يطبق أثرها من الشهر التالي.",
+            Type = "SettlementExecuted",
+            Category = NotificationConstants.Categories.Financial,
+            Priority = 1
+        });
+        await _unitOfWork.SaveChangesAsync();
+        _cache.Remove("retiree_" + retireeId);
+        return ApiResponse<bool>.Success(true, "تم تنفيذ التسوية؛ يطبق أثرها في المعالجة المالية الشهرية");
     }
 
     public async Task<ApiResponse<List<SettlementItemDto>>> GetByRetireeIdAsync(int retireeId)
@@ -1240,14 +1044,6 @@ public class SettlementService : ISettlementService
             .SumAsync(i => (decimal?)i.ProcessedRank!.BaseSalary) ?? 0m;
 
         _unitOfWork.SettlementsBatches.Update(batch);
-    }
-
-    /// <summary>
-    /// تطبيق تحديثات الرتب دفعة واحدة دون استدعاء SaveChanges متكرر.
-    /// </summary>
-    private async Task ApplyRetireeRankUpdatesAsync(List<RetireeRankUpdate> updates)
-    {
-        await _settlementRepository.ApplyRetireeRankUpdatesAsync(updates);
     }
 
     private static string? NormalizeText(string? text)

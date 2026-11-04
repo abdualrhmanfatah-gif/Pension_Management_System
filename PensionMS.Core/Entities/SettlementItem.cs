@@ -47,6 +47,10 @@ public class SettlementItem : ISoftDeletable
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
+    public DateTime? ExecutedAt { get; set; }
+    public int? ExecutedByUserID { get; set; }
+    public virtual User? ExecutedByUser { get; set; }
+
     public int? CreatedByUserID { get; set; }
     public virtual User? CreatedByUser { get; set; }
 

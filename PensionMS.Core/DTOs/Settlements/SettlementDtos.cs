@@ -37,6 +37,7 @@ public class SettlementItemDto
     public string? MilitaryNumber { get; set; }
     public string? RetireeFullName { get; set; }
     public int? RetireeID { get; set; }
+    public DateTime? ExecutedAt { get; set; }
     public string? CurrentRankName { get; set; }
     public string? ProcessedRankName { get; set; }
     public decimal? ProcessedRankSalary { get; set; }
@@ -46,7 +47,7 @@ public class SettlementItemDto
     public DateTime CreatedAt { get; set; }
 }
 
-public class LinkSettlementItemDto
+public class ExecuteSettlementItemDto
 {
     public int SettlementItemID { get; set; }
     public int RetireeID { get; set; }

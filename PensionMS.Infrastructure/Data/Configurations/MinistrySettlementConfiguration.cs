@@ -73,5 +73,8 @@ public class SettlementItemConfiguration : IEntityTypeConfiguration<SettlementIt
 
         builder.HasOne(s => s.CreatedByUser).WithMany().HasForeignKey(s => s.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(s => s.UpdatedByUser).WithMany().HasForeignKey(s => s.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(s => s.ExecutedByUser).WithMany().HasForeignKey(s => s.ExecutedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.ToTable(t => t.HasCheckConstraint("CK_SettlementItems_Execution",
+            "([ExecutedAt] IS NULL AND [ExecutedByUserID] IS NULL) OR ([ExecutedAt] IS NOT NULL AND [ExecutedByUserID] IS NOT NULL AND [RetireeID] IS NOT NULL)"));
     }
 }

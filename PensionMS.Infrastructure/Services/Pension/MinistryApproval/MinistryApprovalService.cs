@@ -19,13 +19,15 @@ public class MinistryApprovalService : IMinistryApprovalService
     private readonly INotificationService _notificationService;
     private readonly ExcelReportExporter _excelExporter;
     private readonly PdfReportExporter _pdfExporter;
+    private readonly ISettlementService _settlements;
 
-    public MinistryApprovalService(IUnitOfWork unitOfWork, INotificationService notificationService, ExcelReportExporter excelExporter, PdfReportExporter pdfExporter)
+    public MinistryApprovalService(IUnitOfWork unitOfWork, INotificationService notificationService, ExcelReportExporter excelExporter, PdfReportExporter pdfExporter, ISettlementService settlements)
     {
         _unitOfWork = unitOfWork;
         _notificationService = notificationService;
         _excelExporter = excelExporter;
         _pdfExporter = pdfExporter;
+        _settlements = settlements;
     }
 
     public async Task<ApiResponse<List<MinistryApprovalBatchDto>>> GetAllBatchesAsync()
@@ -577,19 +579,13 @@ public class MinistryApprovalService : IMinistryApprovalService
             item.ProcessedByUserID = processedByUserId;
             _unitOfWork.MinistryApprovalItems.Update(item);
 
-            var unmatchedSettlements = await _unitOfWork.SettlementItems.Query()
-                .Where(s => s.MilitaryNumber == item.MilitaryNumber && s.RetireeID == null && !s.IsDeleted)
-                .ToListAsync();
-                
-            foreach(var settlement in unmatchedSettlements)
-            {
-                settlement.RetireeID = retiree.RetireeID;
-                settlement.ApprovalItemID = item.ApprovalItemID;
-                settlement.UpdatedAt = DateTime.UtcNow;
-                _unitOfWork.SettlementItems.Update(settlement);
-            }
-
             await _unitOfWork.SaveChangesAsync();
+            var execution = await _settlements.ExecuteMatchingItemsAsync(retiree.RetireeID, processedByUserId);
+            if (!execution.IsSuccess)
+            {
+                await _unitOfWork.RollbackAsync();
+                return ApiResponse<object>.Fail(execution.Message!);
+            }
 
             var batch = item.Batch;
             if (batch != null)
@@ -758,16 +754,12 @@ public class MinistryApprovalService : IMinistryApprovalService
                 .Include(i => i.Batch)
                 .Where(i => approvalIds.Contains(i.ApprovalItemID) && !i.IsProcessed && !i.IsDeleted)
                 .ToListAsync();
-            if (!items.Any()) return ApiResponse<int>.Fail("لا توجد قيود صالحة");
+            if (!items.Any()) { await _unitOfWork.RollbackAsync(); return ApiResponse<int>.Fail("لا توجد قيود صالحة"); }
             
             var militaryNumbers = items.Select(i => i.MilitaryNumber).ToList();
             var existingRetirees = await _unitOfWork.Retirees.Query()
                 .Where(r => militaryNumbers.Contains(r.MilitaryNumber!) && !r.IsDeleted)
                 .ToDictionaryAsync(r => r.MilitaryNumber!);
-
-            var unmatchedSettlements = await _unitOfWork.SettlementItems.Query()
-                .Where(s => militaryNumbers.Contains(s.MilitaryNumber) && s.RetireeID == null && !s.IsDeleted)
-                .ToListAsync();
 
             foreach (var item in items) {
                 if (!existingRetirees.TryGetValue(item.MilitaryNumber, out var retiree)) {
@@ -778,17 +770,19 @@ public class MinistryApprovalService : IMinistryApprovalService
                 item.IsProcessed = true; item.ProcessedAt = DateTime.UtcNow; item.ProcessedByUserID = userId;
                 _unitOfWork.MinistryApprovalItems.Update(item);
                 
-                var itemSettlements = unmatchedSettlements.Where(s => s.MilitaryNumber == item.MilitaryNumber);
-                foreach(var settlement in itemSettlements)
+            }
+            // تثبيت معرفات المتقاعدين وحالة الإحالة قبل تجهيز التسويات التابعة.
+            await _unitOfWork.SaveChangesAsync();
+            foreach (var retiree in existingRetirees.Values.DistinctBy(r => r.RetireeID))
+            {
+                var execution = await _settlements.ExecuteMatchingItemsAsync(retiree.RetireeID, userId);
+                if (!execution.IsSuccess)
                 {
-                    settlement.RetireeID = retiree.RetireeID;
-                    settlement.ApprovalItemID = item.ApprovalItemID;
-                    settlement.UpdatedAt = DateTime.UtcNow;
-                    _unitOfWork.SettlementItems.Update(settlement);
+                    await _unitOfWork.RollbackAsync();
+                    return ApiResponse<int>.Fail(execution.Message!);
                 }
             }
-            await _unitOfWork.SaveChangesAsync();
-            
+
             foreach (var b in items.Select(i => i.Batch).Distinct()) {
                 if (b != null)
                 {

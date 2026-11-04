@@ -16,9 +16,7 @@ import type {
   ExemptionDetail,
   // الاستحقاقات
   FinancialEntitlementDetail,
-  // التسوية
-  LinkSettlementItemDto,
-  MinistryApprovalBatch,
+  // التسوية  MinistryApprovalBatch,
   MinistryReferral,
   // أنواع مشتركة
   PagedResult,
@@ -171,16 +169,6 @@ export const settlementApi = {
   /** جلب قرارات التسوية */
   getDecisions: (params: { page?: number; pageSize?: number }) =>
     api.get<{ data: PagedResult<SettlementDecision> }>("/settlements/decisions", { params })
-      .then(r => r.data.data),
-
-  /** ربط بند بمتقاعد */
-  linkItemToRetiree: (dto: LinkSettlementItemDto) =>
-    api.post<{ data: boolean }>("/settlements/link", dto)
-      .then(r => r.data.data),
-
-  /** اعتماد الكشف */
-  approveBatch: (id: number) =>
-    api.put<{ data: boolean }>(`/settlements/batches/${id}/approve`)
       .then(r => r.data.data),
 
   /** تصدير القرار إلى Excel */

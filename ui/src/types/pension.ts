@@ -562,12 +562,6 @@ export interface CreateFinancialEntitlementDto {
   notes?: string;
 }
 
-/** ربط بند تسوية بمتقاعد */
-export interface LinkSettlementItemDto {
-  settlementItemId: number;
-  retireeId: number;
-}
-
 /** استيراد تسوية */
 export interface ImportSettlementExcelDto {
   decisionNumber: string;

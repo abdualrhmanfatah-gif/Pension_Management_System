@@ -20,9 +20,10 @@ export interface SettlementDecisionDto {
 export interface SettlementItemDto {
     settlementItemID: number;
     serialNumber: number;
-    militaryNumber: string;
+    militaryNumber: string | null;
     retireeFullName: string;
     retireeID: number | null;
+    executedAt: string | null;
     currentRankName: string;
     processedRankName: string;
     processedRankSalary: number;
@@ -32,7 +33,7 @@ export interface SettlementItemDto {
     createdAt: string;
 }
 
-export interface LinkSettlementItemDto {
+export interface ExecuteSettlementItemDto {
     settlementItemID: number;
     retireeID: number;
 }
@@ -55,11 +56,8 @@ export const settlementApi = {
     getDecisionItems: (id: number, params?: { page?: number; pageSize?: number; searchTerm?: string }) =>
         api.get<{ data: PagedResult<SettlementItemDto> }>(`/settlements/decisions/${id}/items`, { params }).then((res) => res.data.data),
 
-    linkItem: (data: LinkSettlementItemDto) =>
-        api.put<{ data: boolean }>("/settlements/items/link", data).then((res) => res.data),
-
-    deleteDecision: (id: number) =>
-        api.delete<{ data: boolean }>(`/settlements/decisions/${id}`).then((res) => res.data),
+    executeItem: (data: ExecuteSettlementItemDto) =>
+        api.post<{ data: boolean }>("/settlements/items/execute", data).then((res) => res.data),
 
     exportDecision: (id: number) =>
         api.get(`/settlements/decisions/${id}/export`, { responseType: "blob" }),

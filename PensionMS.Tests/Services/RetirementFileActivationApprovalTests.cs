@@ -9,7 +9,7 @@ namespace PensionMS.Tests.Services;
 
 public class RetirementFileActivationApprovalTests
 {
-    private const string FinancialError = "لا يمكن اعتماد التفعيل دون استحقاق مالي سارٍ";
+    private const string FinancialError = "لا يمكن اعتماد الملف دون استحقاق مالي مسجل";
     private const string DirectError = "المتقاعد غير مؤهل للاستلام المباشر";
     private const string EntitledError = "يجب استكمال مستلمي حصص المستحقين ومجموع النسب 100٪";
     private const string DocumentError = "يجب تسوية الوثائق الناقصة بوثائق أو إعفاءات أو تعهدات سارية قبل الاعتماد";
@@ -162,7 +162,6 @@ public class RetirementFileActivationApprovalTests
         else
         {
             f.File.PreviousStatusID = FileStatusConstants.EntitlementEnded;
-            f.Entitlements.Clear();
         }
         BindRecipients(f, [new SalaryRecipient { FileID = 1, IsActive = true, RetireeID = 99 }]);
         f.RequiredDocuments.Add(new() { DocumentTypeID = DocumentTypeConstants.NationalId, AgentID = 8 });
@@ -171,6 +170,114 @@ public class RetirementFileActivationApprovalTests
         Assert.Equal(FileStatusConstants.EntitlementEnded, f.File.StatusID);
         Assert.Equal(FileReviewStatus.Approved, f.File.ReviewStatus);
         Assert.Equal(FileReviewItemStatusConstants.Approved, item.Status);
+    }
+
+    public static IEnumerable<object[]> RecordedEntitlementCases()
+    {
+        foreach (var perItem in new[] { false, true })
+        foreach (var previouslyEnded in new[] { false, true })
+        foreach (var period in new[] { "future", "current", "ended" })
+            yield return [perItem, previouslyEnded, period];
+    }
+
+    [Theory]
+    [MemberData(nameof(RecordedEntitlementCases))]
+    public async Task Approval_RequiresOnlyRecordedEntitlement_WithoutChangingFinancialPeriods(
+        bool perItem, bool previouslyEnded, string period)
+    {
+        var f = new RetirementLifecycleFixture();
+        var item = f.AddItem();
+        if (previouslyEnded) f.File.PreviousStatusID = FileStatusConstants.EntitlementEnded;
+        var entitlement = Assert.Single(f.Entitlements);
+        if (period == "future") entitlement.EffectiveDate = YemenTime.TodayDateTime.AddDays(10);
+        if (period == "ended") entitlement.EndDate = YemenTime.TodayDateTime.AddDays(-1);
+        var effectiveDate = entitlement.EffectiveDate;
+        var endDate = entitlement.EndDate;
+        var amount = entitlement.Amount;
+        var reviewHold = new PensionSuspension
+        {
+            FileID = 1, SuspensionSource = RetirementReviewConstants.SuspensionSource,
+            Status = SuspensionStatusConstants.Active
+        };
+        var independentHold = new PensionSuspension
+        {
+            FileID = 1, SuspensionSource = "إداري", Status = SuspensionStatusConstants.Active
+        };
+        f.Holds.AddRange([reviewHold, independentHold]);
+
+        var result = await Approve(f, item.ItemID, perItem);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal(FileReviewStatus.Approved, f.File.ReviewStatus);
+        Assert.Equal(previouslyEnded || period == "ended" ? FileStatusConstants.EntitlementEnded
+            : FileStatusConstants.Active, f.File.StatusID);
+        Assert.Equal(FileReviewItemStatusConstants.Approved, item.Status);
+        Assert.NotNull(f.File.LastReviewedFileState);
+        Assert.Equal(SuspensionStatusConstants.Lifted, reviewHold.Status);
+        Assert.Equal(SuspensionStatusConstants.Active, independentHold.Status);
+        Assert.Same(entitlement, Assert.Single(f.Entitlements));
+        Assert.Equal(effectiveDate, entitlement.EffectiveDate);
+        Assert.Equal(endDate, entitlement.EndDate);
+        Assert.Equal(amount, entitlement.Amount);
+        f.Unit.Verify(u => u.LockFileReviewAsync(1), Times.Once);
+        f.Unit.Verify(u => u.CommitAsync(), Times.Once);
+        f.Unit.Verify(u => u.RollbackAsync(), Times.Never);
+    }
+
+    public static IEnumerable<object[]> MissingEntitlementCases()
+    {
+        foreach (var perItem in new[] { false, true })
+        foreach (var previouslyEnded in new[] { false, true })
+        foreach (var scenario in new[] { "missing", "deleted", "foreign", "deleted-and-foreign" })
+            yield return [perItem, previouslyEnded, scenario];
+    }
+
+    [Theory]
+    [MemberData(nameof(MissingEntitlementCases))]
+    public async Task Approval_RejectsMissingRecordedEntitlement_IncludingPreviouslyEndedFiles(
+        bool perItem, bool previouslyEnded, string scenario)
+    {
+        var f = new RetirementLifecycleFixture();
+        var item = f.AddItem();
+        if (previouslyEnded) f.File.PreviousStatusID = FileStatusConstants.EntitlementEnded;
+        f.Entitlements.Clear();
+        if (scenario is "deleted" or "deleted-and-foreign")
+            f.Entitlements.Add(new FinancialEntitlement
+            {
+                EntitlementID = 5, RetireeID = 2, Amount = 1000,
+                EffectiveDate = YemenTime.TodayDateTime.AddYears(-1), IsDeleted = true
+            });
+        if (scenario is "foreign" or "deleted-and-foreign")
+            f.Entitlements.Add(new FinancialEntitlement
+            {
+                EntitlementID = 6, RetireeID = 99, Amount = 1000,
+                EffectiveDate = YemenTime.TodayDateTime.AddYears(-1)
+            });
+        var reviewHold = new PensionSuspension
+        {
+            FileID = 1, SuspensionSource = RetirementReviewConstants.SuspensionSource,
+            Status = SuspensionStatusConstants.Active
+        };
+        f.Holds.Add(reviewHold);
+        // يظل غياب الاستحقاق أول رفض، حتى مع وجود مستلم غير صالح.
+        BindRecipients(f, [new SalaryRecipient { FileID = 1, RetireeID = 99, IsActive = true }]);
+
+        var result = await Approve(f, item.ItemID, perItem);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(FinancialError, result.Message);
+        Assert.Equal(FileStatusConstants.Pending, f.File.StatusID);
+        Assert.Equal(FileReviewStatus.PendingReview, f.File.ReviewStatus);
+        Assert.Equal(FileReviewItemStatusConstants.Pending, item.Status);
+        Assert.Null(item.ReviewedAt);
+        Assert.Null(item.ReviewedByUserID);
+        Assert.Null(f.File.LastReviewedFileState);
+        Assert.Equal(SuspensionStatusConstants.Active, reviewHold.Status);
+        f.Unit.Verify(u => u.LockFileReviewAsync(1), Times.Once);
+        f.Unit.Verify(u => u.SaveChangesAsync(), Times.Never);
+        f.Unit.Verify(u => u.CommitAsync(), Times.Never);
+        f.Unit.Verify(u => u.RollbackAsync(), Times.Once);
+        Mock.Get(f.Unit.Object.SalaryRecipients).Verify(r => r.Query(), Times.Never);
     }
 
     private static Task<ApiResponse<bool>> Approve(RetirementLifecycleFixture f, long itemId, bool perItem) =>

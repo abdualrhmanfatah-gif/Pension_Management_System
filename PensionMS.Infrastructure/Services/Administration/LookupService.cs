@@ -23,6 +23,7 @@ public class LookupService : ILookupService
     public async Task<ApiResponse<List<LookupDto>>> GetRanksAsync()
         => ApiResponse<List<LookupDto>>.Success(
             await _unitOfWork.Ranks.Query()
+                .OrderBy(r => r.RankLevel)
                 .Select(r => new LookupDto { Id = r.RankID, Name = r.RankName })
                 .ToListAsync());
 

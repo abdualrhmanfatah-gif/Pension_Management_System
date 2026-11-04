@@ -20,5 +20,7 @@
     <Content Include="../scripts/db-access-indexes-*.sql" Link="scripts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../scripts/retirement-lifecycle-rollout.sql" Link="scripts/retirement-lifecycle-rollout.sql" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../scripts/branch-access-rollout.sql" Link="scripts/branch-access-rollout.sql" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../scripts/rank-level-order-correction.sql" Link="scripts/rank-level-order-correction.sql" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../scripts/settlement-execution.sql" Link="scripts/settlement-execution.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

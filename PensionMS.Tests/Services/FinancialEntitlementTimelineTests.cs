@@ -24,7 +24,7 @@ public class FinancialEntitlementTimelineTests
     }
 
     [Fact]
-    public async Task Settlement_ClosesApprovalAndUsesDecisionDateAndProcessedRank()
+    public async Task ExecutedSettlement_ClosesApprovalAtFollowingMonthAndUsesProcessedRank()
     {
         var f = new Fixture();
         f.Settlements.Add(f.Settlement());
@@ -47,6 +47,7 @@ public class FinancialEntitlementTimelineTests
         older.SettlementItemID = 4;
         older.CreatedAt = DateTime.UtcNow.AddDays(1);
         older.Decision!.DecisionDate = new DateTime(2025, 1, 1);
+        older.ExecutedAt = new DateTime(2024, 12, 1);
         older.ProcessedRank.BaseSalary = 100000;
         f.Settlements.Add(older);
         var result = await f.CreateAsync();
@@ -85,7 +86,7 @@ public class FinancialEntitlementTimelineTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task UnlinkedSettlement_UsesApprovalOrNormalizedMilitary(bool approval)
+    public async Task UnlinkedSettlement_IsNotConsumedThroughApprovalOrMilitary(bool approval)
     {
         var f = new Fixture();
         var s = f.Settlement();
@@ -95,7 +96,7 @@ public class FinancialEntitlementTimelineTests
         f.Settlements.Add(s);
         var result = await f.CreateAsync();
         Assert.True(result.IsSuccess, result.Message);
-        Assert.Equal(120000m, result.Data!.Amount);
+        Assert.Equal(90000m, Assert.Single(f.Rows).Amount);
     }
 
     [Theory]
@@ -105,7 +106,7 @@ public class FinancialEntitlementTimelineTests
     [InlineData("salary-high")]
     [InlineData("date-null")]
     [InlineData("date-default")]
-    [InlineData("settlement-date")]
+    [InlineData("execution-date")]
     [InlineData("settlement-before")]
     [InlineData("settlement-same")]
     [InlineData("settlement-salary")]
@@ -122,9 +123,9 @@ public class FinancialEntitlementTimelineTests
         if (reason == "salary-high") approval.Salary = 10000001;
         if (reason == "date-null") approval.RetirementDate = null;
         if (reason == "date-default") approval.RetirementDate = default(DateOnly);
-        if (reason == "settlement-date") s.Decision!.DecisionDate = default;
-        if (reason == "settlement-before") s.Decision!.DecisionDate = new DateTime(2019, 1, 1);
-        if (reason == "settlement-same") s.Decision!.DecisionDate = new DateTime(2020, 1, 1);
+        if (reason == "execution-date") s.ExecutedAt = default(DateTime);
+        if (reason == "settlement-before") s.ExecutedAt = new DateTime(2018, 12, 1);
+        if (reason == "settlement-same") s.ExecutedAt = new DateTime(2019, 12, 1);
         if (reason == "settlement-salary") s.ProcessedRank.BaseSalary = 0;
         if (reason == "duplicate-source") f.Settlements.Add(s);
         Assert.False((await f.CreateAsync()).IsSuccess);
@@ -210,15 +211,15 @@ public class FinancialEntitlementTimelineTests
             FileOpenDate = new DateTime(2026, 10, 23, 0, 0, 0, DateTimeKind.Utc) });
         var future = f.Settlement();
         future.Decision!.DecisionDate = new DateTime(2027, 1, 1);
+        future.ExecutedAt = new DateTime(2026, 12, 1);
         f.Settlements.Add(future);
         var result = await f.Service.CreateForFileAsync(1, 7);
         Assert.True(result.IsSuccess, result.Message);
-        Assert.Equal(2, f.Rows.Count);
+        Assert.Single(f.Rows);
         Assert.Equal(90000m, result.Data!.Amount);
         Assert.Equal(1, result.Data.RankID);
         Assert.Equal(new DateTime(2020, 1, 1), f.Rows[0].EffectiveDate);
-        Assert.Equal(new DateTime(2026, 12, 31), f.Rows[0].EndDate);
-        Assert.Equal(new DateTime(2027, 1, 1), f.Rows[1].EffectiveDate);
+        Assert.Null(f.Rows[0].EndDate);
     }
 
     [Fact]
@@ -252,13 +253,14 @@ public class FinancialEntitlementTimelineTests
             FileOpenDate = new DateTime(2026, 10, 22, 22, 30, 0, DateTimeKind.Utc) });
         var settlement = f.Settlement();
         settlement.Decision!.DecisionDate = new DateTime(2026, 10, 23);
+        settlement.ExecutedAt = new DateTime(2026, 9, 30, 20, 59, 0, DateTimeKind.Utc);
         f.Settlements.Add(settlement);
         var result = await f.Service.CreateForFileAsync(1, 7);
         Assert.True(result.IsSuccess, result.Message);
         Assert.Equal(3, result.Data!.RankID);
-        Assert.Equal(new DateTime(2026, 10, 23), result.Data.EffectiveDate);
+        Assert.Equal(new DateTime(2026, 10, 1), result.Data.EffectiveDate);
         Assert.Equal(new DateTime(2020, 1, 1), f.Rows[0].EffectiveDate);
-        Assert.Equal(new DateTime(2026, 10, 22), f.Rows[0].EndDate);
+        Assert.Equal(new DateTime(2026, 9, 30), f.Rows[0].EndDate);
     }
 
     [Fact]
@@ -388,6 +390,7 @@ public class FinancialEntitlementTimelineTests
         public Task<Core.DTOs.Common.ApiResponse<FinancialEntitlementDto>> CreateAsync() => Service.CreateAsync(
             new CreateFinancialEntitlementDto { RetireeID = 2, Amount = 1, EffectiveDate = new DateTime(2030, 1, 1) }, 7);
         public SettlementItem Settlement() => new() { SettlementItemID = 3, RetireeID = 2,
+            ExecutedAt = new DateTime(2025, 12, 1), ExecutedByUserID = 7,
             ProcessedRankID = 3, ProcessedRank = new Rank { RankID = 3, BaseSalary = 120000 },
             Decision = new SettlementDecision { DecisionNumber = "42", DecisionDate = new DateTime(2026, 1, 1) } };
         private static Mock<IRepository<T>> Repo<T>(List<T> rows) where T : class

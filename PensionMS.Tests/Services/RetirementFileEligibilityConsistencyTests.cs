@@ -164,18 +164,28 @@ public class RetirementFileEligibilityConsistencyTests
         Assert.Equal(FileStatusConstants.EntitlementEnded, f.File.StatusID);
     }
 
-    [Fact]
-    public async Task FutureEntitlement_PreventsActivationAndEnding()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FutureEntitlement_AllowsApprovalWithoutCurrentMonthPayrollOrFileEnding(bool perItem)
     {
         var f = new RetirementLifecycleFixture();
-        f.AddItem();
-        f.Entitlements[0].EffectiveDate = YemenTime.TodayDateTime.AddDays(1);
-        Assert.False((await f.Service.ApproveReviewAsync(1, 7)).IsSuccess);
-        f.File.StatusID = FileStatusConstants.Active;
-        f.File.ReviewStatus = FileReviewStatus.Approved;
+        var item = f.AddItem();
+        f.Entitlements[0].EffectiveDate = YemenTime.TodayDateTime.AddMonths(1);
+        var approved = perItem ? await f.Service.ApproveItemAsync(item.ItemID, 7)
+            : await f.Service.ApproveReviewAsync(1, 7);
+        Assert.True(approved.IsSuccess, approved.Message);
+        Assert.Equal(FileStatusConstants.Active, f.File.StatusID);
+        Assert.Equal(FileReviewStatus.Approved, f.File.ReviewStatus);
+        Assert.False(PensionEntitlementRules.EffectiveOn(YemenTime.Today).Compile()(f.Entitlements[0]));
+        var generated = await new PayrollGenerationService(f.Unit.Object).GenerateForBatchAsync(
+            new SalaryPaymentBatch { BatchID = 1, BatchMonth = YemenTime.TodayDateTime }, DateTime.UtcNow, 7);
+        Assert.Empty(generated.GeneratedItems);
+        Assert.Equal("لا يوجد استحقاق مالي", Assert.Single(generated.SkippedItems).Reason);
         var status = new FileStatusService(f.Unit.Object, Mock.Of<IImmutableAuditService>(),
             Mock.Of<INotificationService>(), f.Service, TestPensionAccess.All(f.Unit.Object));
         Assert.False((await status.ChangeStatusAsync(1, FileStatusConstants.EntitlementEnded, "سبب", 7)).IsSuccess);
+        Assert.Equal(FileStatusConstants.Active, f.File.StatusID);
     }
 
     [Theory]

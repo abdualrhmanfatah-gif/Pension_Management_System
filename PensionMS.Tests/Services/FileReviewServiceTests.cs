@@ -104,14 +104,14 @@ public class FileReviewServiceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Approval_RequiresAnEffectiveFinancialEntitlement(bool perItem)
+    public async Task Approval_RequiresARecordedFinancialEntitlement(bool perItem)
     {
         var f = new RetirementLifecycleFixture();
         var item = f.AddItem();
         f.Entitlements.Clear();
         var result = perItem ? await f.Service.ApproveItemAsync(item.ItemID, 7) : await f.Service.ApproveReviewAsync(1, 7);
         Assert.False(result.IsSuccess);
-        Assert.Equal("لا يمكن اعتماد التفعيل دون استحقاق مالي سارٍ", result.Message);
+        Assert.Equal("لا يمكن اعتماد الملف دون استحقاق مالي مسجل", result.Message);
         Assert.Equal(FileReviewItemStatusConstants.Pending, item.Status);
     }
 

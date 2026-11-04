@@ -188,7 +188,7 @@ public class MinistryApprovalManualItemTests
             unitOfWork.Object,
             notifications.Object,
             new ExcelReportExporter(new ExcelReportTemplate()),
-            new PdfReportExporter());
+            new PdfReportExporter(), Mock.Of<ISettlementService>());
 
         return (service, batch, items);
     }

@@ -16,9 +16,14 @@ public sealed class SqlTestDatabase : IAsyncLifetime
     private string _connectionString = "";
     private bool _created;
 
-    public PensionDbContext OpenContext(params IInterceptor[] interceptors) => new(new DbContextOptionsBuilder<PensionDbContext>()
-        .UseSqlServer(_connectionString, sql => sql.CommandTimeout(120))
-        .AddInterceptors(interceptors).Options);
+    public PensionDbContext OpenContext(params IInterceptor[] interceptors) =>
+        OpenContext(options => new PensionDbContext(options), interceptors);
+
+    public TContext OpenContext<TContext>(Func<DbContextOptions<PensionDbContext>, TContext> factory,
+        params IInterceptor[] interceptors) where TContext : PensionDbContext =>
+        factory(new DbContextOptionsBuilder<PensionDbContext>()
+            .UseSqlServer(_connectionString, sql => sql.CommandTimeout(120))
+            .AddInterceptors(interceptors).Options);
 
     public async Task InitializeAsync()
     {

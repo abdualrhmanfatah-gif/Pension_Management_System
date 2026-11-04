@@ -232,8 +232,7 @@ public class FileReviewService : IFileReviewService
         if (file.ReviewStatus != FileReviewStatus.PendingReview)
             return ApiResponse<bool>.Fail("الملف لا يحتاج مراجعة");
 
-        var activationError = await RetirementFileActivationValidator.ApprovedStatusAsync(_unitOfWork, file) == FileStatusConstants.EntitlementEnded ? null
-            : await RetirementFileActivationValidator.ValidateAsync(_unitOfWork, _missingDocuments, fileId);
+        var activationError = await RetirementFileActivationValidator.ValidateAsync(_unitOfWork, _missingDocuments, fileId);
         if (activationError != null) return ApiResponse<bool>.Fail(activationError);
 
         var currentItems = await LoadCurrentReviewItemsAsync(_unitOfWork.FileReviewItems.Query(), file);
@@ -325,8 +324,7 @@ public class FileReviewService : IFileReviewService
         if (item.Status != FileReviewItemStatusConstants.Pending)
             return ApiResponse<bool>.Fail("تم البت في هذا البند مسبقاً");
 
-        var activationError = await RetirementFileActivationValidator.ApprovedStatusAsync(_unitOfWork, file) == FileStatusConstants.EntitlementEnded ? null
-            : await RetirementFileActivationValidator.ValidateAsync(_unitOfWork, _missingDocuments, item.RetirementFileID);
+        var activationError = await RetirementFileActivationValidator.ValidateAsync(_unitOfWork, _missingDocuments, item.RetirementFileID);
         if (activationError != null) return ApiResponse<bool>.Fail(activationError);
 
         item.Status = FileReviewItemStatusConstants.Approved;

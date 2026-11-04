@@ -31,6 +31,22 @@ public class FinancialEntitlementService : IFinancialEntitlementService
         _logger = logger;
     }
 
+    public async Task<ApiResponse<int>> GetEffectiveRankIdAsync(int retireeId, DateOnly onDate)
+    {
+        var queries = await _access.ForCurrentOperationAsync();
+        var retiree = await queries.Query(_unitOfWork.Retirees).AsNoTracking().Include(r => r.ApprovalItem)
+            .FirstOrDefaultAsync(r => r.RetireeID == retireeId && !r.IsDeleted);
+        if (retiree?.ApprovalItem == null || retiree.ApprovalItem.IsDeleted || !retiree.ApprovalItem.IsProcessed ||
+            retiree.ApprovalItem.RankID is null or <= 0)
+            return ApiResponse<int>.Fail("رتبة الإحالة الأصلية غير متوفرة");
+        var sources = (await GetSettlementsAsync(retiree))
+            .Where(s => SettlementExecutionRules.EffectiveFrom(s.ExecutedAt!.Value) <= onDate)
+            .OrderByDescending(s => s.ExecutedAt).ToList();
+        if (sources.Count > 1 && sources[0].ExecutedAt == sources[1].ExecutedAt)
+            return ApiResponse<int>.Fail("توقيت مصادر الرتبة متعارض؛ يلزم مراجعة السجل");
+        return ApiResponse<int>.Success(sources.FirstOrDefault()?.ProcessedRankID ?? retiree.ApprovalItem.RankID.Value);
+    }
+
     public async Task<ApiResponse<List<FinancialEntitlementDto>>> GetByRetireeIdAsync(int retireeId)
     {
         var queries = await _access.ForCurrentOperationAsync();
@@ -172,14 +188,20 @@ public class FinancialEntitlementService : IFinancialEntitlementService
             {
                 new(approval.Salary.Value, baselineDate, $"المعاش الأساسي — كشف الإحالة رقم {approval.ApprovalItemID}", null, approval.RankID)
             };
-            foreach (var settlement in await GetSettlementsAsync(retiree))
+            var executed = (await GetSettlementsAsync(retiree))
+                .Where(s => SettlementExecutionRules.EffectiveFrom(s.ExecutedAt!.Value) <= PensionMS.Core.Time.YemenTime.Today)
+                .ToList();
+            foreach (var group in executed.GroupBy(s => SettlementExecutionRules.EffectiveFrom(s.ExecutedAt!.Value)))
             {
-                if (settlement.Decision == null || settlement.Decision.DecisionDate.Date == DateTime.MinValue.Date)
-                    return await RejectAsync($"تاريخ قرار التسوية للقيد {settlement.SettlementItemID} مطلوب");
-                if (settlement.ProcessedRank.BaseSalary <= 0 || settlement.ProcessedRank.BaseSalary > 10_000_000)
-                    return await RejectAsync($"معاش الرتبة المعالجة للقيد {settlement.SettlementItemID} غير صالح");
-                plan.Add(new(settlement.ProcessedRank.BaseSalary, settlement.Decision.DecisionDate.Date,
-                    $"تسوية رتبة — قرار رقم {settlement.Decision.DecisionNumber}، قيد {settlement.SettlementItemID}", settlement.SettlementItemID, settlement.ProcessedRankID));
+                var ordered = group.OrderByDescending(s => s.ExecutedAt).ToList();
+                if (ordered.Count > 1 && ordered[0].ExecutedAt == ordered[1].ExecutedAt)
+                    return await RejectAsync("توقيت تنفيذ التسويات متعارض؛ يلزم مراجعة السجل");
+                var settlement = ordered[0];
+                if (settlement.ProcessedRank.BaseSalary <= 0)
+                    return await RejectAsync("راتب رتبة التسوية غير صالح");
+                var from = group.Key.ToDateTime(TimeOnly.MinValue);
+                plan.Add(new(settlement.ProcessedRank.BaseSalary, from,
+                    $"تسوية منفذة — قيد {settlement.SettlementItemID}", settlement.SettlementItemID, settlement.ProcessedRankID));
             }
             plan = plan.OrderBy(p => p.EffectiveDate).ToList();
             if (plan[0].EffectiveDate < baselineDate || plan.Where(p => p.SettlementItemID.HasValue)
@@ -310,14 +332,10 @@ public class FinancialEntitlementService : IFinancialEntitlementService
 
     private async Task<List<SettlementItem>> GetSettlementsAsync(Retiree retiree)
     {
-        var militaryNumber = StringHelpers.NormalizeDigits(retiree.MilitaryNumber);
         return await _unitOfWork.SettlementItems.Query().AsNoTracking()
             .Include(s => s.ProcessedRank).Include(s => s.Decision)
-            .Where(s => !s.IsDeleted && s.ProcessedRank != null &&
-                (s.Decision == null || !s.Decision.IsDeleted) && (s.Batch == null || !s.Batch.IsDeleted) &&
-                (s.RetireeID == retiree.RetireeID ||
-                 !s.RetireeID.HasValue && (s.ApprovalItemID == retiree.ApprovalItemID ||
-                 !s.ApprovalItemID.HasValue && !string.IsNullOrEmpty(militaryNumber) && s.MilitaryNumber == militaryNumber)))
+            .Where(s => !s.IsDeleted && s.ExecutedAt != null && s.RetireeID == retiree.RetireeID &&
+                (s.Decision == null || !s.Decision.IsDeleted) && (s.Batch == null || !s.Batch.IsDeleted))
             .ToListAsync();
     }
 

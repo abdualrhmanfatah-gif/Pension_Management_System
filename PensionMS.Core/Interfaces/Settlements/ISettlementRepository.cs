@@ -22,13 +22,4 @@ public interface ISettlementRepository
     
     Task<List<SettlementItem>> GetItemsByDecisionIdAsync(int decisionId);
     
-    Task ApplyRetireeRankUpdatesAsync(List<RetireeRankUpdate> updates);
-}
-
-// DTO المستخدم محلياً داخل التحديثات
-public class RetireeRankUpdate
-{
-    public int RetireeID { get; set; }
-    public int ProcessedRankID { get; set; }
-    public decimal NewSalary { get; set; }
 }

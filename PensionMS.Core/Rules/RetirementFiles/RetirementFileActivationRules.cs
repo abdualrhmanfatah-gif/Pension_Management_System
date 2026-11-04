@@ -10,7 +10,7 @@ public static class RetirementFileActivationRules
     public enum RejectionReason
     {
         None,
-        MissingEffectiveFinancialEntitlement,
+        MissingFinancialEntitlement,
         IneligibleDirectRetireeRecipient,
         InvalidEntitledRecipients,
         UnsatisfiedDocuments
@@ -24,8 +24,8 @@ public static class RetirementFileActivationRules
 
     public readonly record struct RecipientFacts(int? RetireeID, int? EntitledID, decimal? SharePercent);
 
-    public static Decision EvaluateFinancialPrerequisite(bool hasEffectiveFinancialEntitlement) =>
-        new(hasEffectiveFinancialEntitlement ? RejectionReason.None : RejectionReason.MissingEffectiveFinancialEntitlement);
+    public static Decision EvaluateFinancialPrerequisite(bool hasFinancialEntitlement) =>
+        new(hasFinancialEntitlement ? RejectionReason.None : RejectionReason.MissingFinancialEntitlement);
 
     /// <summary>المستلمون النشطون المختارون للملف؛ تُطلب معرفات المستحقين فقط عند الحاجة إلى فحص حصصهم.</summary>
     public static Decision EvaluateRecipients(int fileRetireeId, bool retireeIsAlive,

@@ -8,6 +8,8 @@ namespace PensionMS.Core.Interfaces;
 /// </summary>
 public interface IFinancialEntitlementService
 {
+    /// <summary>رتبة المصدر المالي النافذ في التاريخ المحدد، دون إنشاء استحقاقات أو تغيير بيانات.</summary>
+    Task<ApiResponse<int>> GetEffectiveRankIdAsync(int retireeId, DateOnly onDate);
     /// <summary>
     /// جلب جميع استحقاقات متقاعد
     /// </summary>

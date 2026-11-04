@@ -11,6 +11,29 @@ namespace PensionMS.Tests.Services;
 public class LookupServiceTests
 {
     [Fact]
+    public async Task Ranks_SortsByLevelRatherThanIdentityOrSalary()
+    {
+        var ranks = new[]
+        {
+            new Rank { RankID = 10, RankName = "فريق أول", RankLevel = 17, BaseSalary = 1 },
+            new Rank { RankID = 1, RankName = "ملازم ثاني", RankLevel = 8, BaseSalary = 2 },
+            new Rank { RankID = 11, RankName = "جندي", RankLevel = 1, BaseSalary = 3 }
+        };
+        var repository = new Mock<IRepository<Rank>>();
+        repository.Setup(r => r.Query()).Returns(new TestAsyncEnumerable<Rank>(ranks));
+        var unit = new Mock<IUnitOfWork>();
+        unit.Setup(u => u.Ranks).Returns(repository.Object);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = new LookupService(unit.Object, TestPensionAccess.All(unit.Object), cache);
+
+        var result = await service.GetRanksAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(new[] { 11, 1, 10 }, result.Data!.Select(r => r.Id));
+        Assert.Equal(new[] { "جندي", "ملازم ثاني", "فريق أول" }, result.Data!.Select(r => r.Name));
+    }
+
+    [Fact]
     public async Task DocumentTypes_SortsByLiveUsage_ThenName_AndKeepsUnusedTypes()
     {
         using var fixture = new Fixture();

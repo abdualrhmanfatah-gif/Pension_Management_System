@@ -35,7 +35,7 @@ public class SettlementQuerySqlTests(SqlTestDatabase database) : IClassFixture<S
 
         var repository = new SettlementRepository(db);
         var matches = await repository.GetByRetireeIdAsync(retiree.RetireeID);
-        Assert.Equal(new[] { direct.SettlementItemID, persian.SettlementItemID, approved.SettlementItemID, spaced.SettlementItemID }.Order(),
+        Assert.Equal(new[] { direct.SettlementItemID }.Order(),
             matches.Select(i => i.SettlementItemID).Order());
         Assert.All(matches, i => { Assert.Equal("test-decision", i.DecisionNumber); Assert.Equal("رتبة اختبار", i.ProcessedRankName); });
         var batchDecision = Assert.Single(await repository.GetBatchDecisionsAsync(batchB.BatchID));

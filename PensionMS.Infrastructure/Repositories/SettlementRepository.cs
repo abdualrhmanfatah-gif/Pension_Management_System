@@ -164,9 +164,10 @@ public class SettlementRepository : ISettlementRepository
             {
                 SettlementItemID = i.SettlementItemID,
                 SerialNumber = i.SerialNumber,
-                MilitaryNumber = i.ApprovalItem != null ? i.ApprovalItem.MilitaryNumber : i.MilitaryNumber,
+                MilitaryNumber = i.MilitaryNumber,
                 RetireeFullName = i.ApprovalItem != null ? i.ApprovalItem.FullName : i.FullName,
                 RetireeID = i.RetireeID,
+                ExecutedAt = i.ExecutedAt,
                 CurrentRankName = i.CurrentRank != null ? i.CurrentRank.RankName : "غير محدد",
                 ProcessedRankName = i.ProcessedRank != null ? i.ProcessedRank.RankName : "غير محدد",
                 ProcessedRankSalary = i.ProcessedRank != null ? i.ProcessedRank.BaseSalary : 0,
@@ -188,9 +189,10 @@ public class SettlementRepository : ISettlementRepository
             {
                 SettlementItemID = i.SettlementItemID,
                 SerialNumber = i.SerialNumber,
-                MilitaryNumber = i.ApprovalItem != null ? i.ApprovalItem.MilitaryNumber : i.MilitaryNumber,
+                MilitaryNumber = i.MilitaryNumber,
                 RetireeFullName = i.ApprovalItem != null ? i.ApprovalItem.FullName : i.FullName,
                 RetireeID = i.RetireeID,
+                ExecutedAt = i.ExecutedAt,
                 CurrentRankName = i.CurrentRank != null ? i.CurrentRank.RankName : "غير محدد",
                 ProcessedRankName = i.ProcessedRank != null ? i.ProcessedRank.RankName : "غير محدد",
                 ProcessedRankSalary = i.ProcessedRank != null ? i.ProcessedRank.BaseSalary : 0,
@@ -255,9 +257,10 @@ public class SettlementRepository : ISettlementRepository
             {
                 SettlementItemID = i.SettlementItemID,
                 SerialNumber = i.SerialNumber,
-                MilitaryNumber = i.ApprovalItem != null ? i.ApprovalItem.MilitaryNumber : i.MilitaryNumber,
+                MilitaryNumber = i.MilitaryNumber,
                 RetireeFullName = i.ApprovalItem != null ? i.ApprovalItem.FullName : i.FullName,
                 RetireeID = i.RetireeID,
+                ExecutedAt = i.ExecutedAt,
                 CurrentRankName = i.CurrentRank != null ? i.CurrentRank.RankName : "غير محدد",
                 ProcessedRankName = i.ProcessedRank != null ? i.ProcessedRank.RankName : "غير محدد",
                 ProcessedRankSalary = i.ProcessedRank != null ? i.ProcessedRank.BaseSalary : 0,
@@ -291,17 +294,17 @@ public class SettlementRepository : ISettlementRepository
         if (retiree == null)
             return new List<SettlementItemDto>();
 
-        var number = SettlementMilitaryNumber.Normalize(retiree.MilitaryNumber);
         return await _context.Set<SettlementItem>().AsNoTracking()
-            .Where(SettlementMilitaryNumber.Matches(retireeId, retiree.ApprovalItemID, number))
+            .Where(i => i.RetireeID == retireeId)
             .OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.SettlementItemID)
             .Select(i => new SettlementItemDto
             {
                 SettlementItemID = i.SettlementItemID,
                 SerialNumber = i.SerialNumber,
-                MilitaryNumber = i.ApprovalItem != null ? i.ApprovalItem.MilitaryNumber : i.MilitaryNumber,
+                MilitaryNumber = i.MilitaryNumber,
                 RetireeFullName = i.ApprovalItem != null ? i.ApprovalItem.FullName : i.FullName,
                 RetireeID = i.RetireeID,
+                ExecutedAt = i.ExecutedAt,
                 CurrentRankName = i.CurrentRank != null ? i.CurrentRank.RankName : "غير محدد",
                 ProcessedRankName = i.ProcessedRank != null ? i.ProcessedRank.RankName : "غير محدد",
                 ProcessedRankSalary = i.ProcessedRank != null ? i.ProcessedRank.BaseSalary : 0,
@@ -325,39 +328,4 @@ public class SettlementRepository : ISettlementRepository
             .ToListAsync();
     }
 
-    public async Task ApplyRetireeRankUpdatesAsync(List<RetireeRankUpdate> updates)
-    {
-        if (updates.Count == 0) return;
-
-        var updatesByRetiree = updates.GroupBy(u => u.RetireeID).ToDictionary(g => g.Key, g => g.First());
-        var retireeIds = updatesByRetiree.Keys.ToList();
-
-        var files = await _context.Set<RetirementFile>()
-            .Where(f => retireeIds.Contains(f.RetireeID) && !f.IsDeleted)
-            .ToListAsync();
-
-        foreach (var file in files)
-        {
-            var update = updatesByRetiree.GetValueOrDefault(file.RetireeID);
-            if (update == null) continue;
-            file.RankID = update.ProcessedRankID;
-            file.UpdatedAt = DateTime.UtcNow;
-        }
-
-        var retirees = await _context.Set<Retiree>()
-            .Include(r => r.ApprovalItem)
-            .Where(r => retireeIds.Contains(r.RetireeID) && !r.IsDeleted)
-            .ToListAsync();
-
-        foreach (var retiree in retirees)
-        {
-            var update = updatesByRetiree.GetValueOrDefault(retiree.RetireeID);
-            if (update == null || retiree.ApprovalItem == null) continue;
-
-            retiree.ApprovalItem.RankID = update.ProcessedRankID;
-            retiree.ApprovalItem.Salary = update.NewSalary;
-        }
-
-        await _context.SaveChangesAsync();
-    }
 }

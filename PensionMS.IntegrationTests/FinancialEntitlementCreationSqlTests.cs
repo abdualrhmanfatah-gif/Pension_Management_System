@@ -54,7 +54,7 @@ public class FinancialEntitlementCreationSqlTests(SqlTestDatabase database) : IC
         Assert.Equal(new DateTime(2025, 12, 31), saved[0].EndDate);
         Assert.Equal(120000m, saved[1].Amount);
         Assert.Null(saved[1].EndDate);
-        Assert.Contains("تسوية رتبة", saved[1].Notes!);
+        Assert.Contains("تسوية منفذة", saved[1].Notes!);
     }
 
     [Fact]
@@ -576,6 +576,7 @@ public class FinancialEntitlementCreationSqlTests(SqlTestDatabase database) : IC
                 Batch = new MinistryApprovalBatch { ImportedByUser = actor, Status = "Test" } } };
         var rank = new Rank { RankName = suffix, BaseSalary = 120000 };
         db.Add(new SettlementItem { Retiree = retiree, CurrentRank = rank, ProcessedRank = rank,
+            ExecutedAt = new DateTime(2025, 12, 1), ExecutedByUser = actor,
             Batch = new SettlementsBatch { CreatedByUser = actor, Status = "Test" },
             Decision = new SettlementDecision { CreatedByUser = actor, DecisionNumber = suffix,
                 DecisionDate = new DateTime(2026, 1, 1) } });

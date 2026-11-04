@@ -92,26 +92,8 @@ public class FileQueryService : IFileQueryService
             .AsNoTracking()
             .AnyAsync(x => x.FileID == id);
 
-        var retireeMilNum = StringHelpers.NormalizeDigits(file.Retiree?.MilitaryNumber);
-        var retireeApprovalId = file.Retiree?.ApprovalItemID ?? 0;
-
-        // Check settlement by RetireeID or ApprovalItemID (translated to SQL)
-        var hasSettlements = await _unitOfWork.SettlementItems.Query()
-            .AsNoTracking()
-            .AnyAsync(s => !s.IsDeleted && (
-                s.RetireeID == file.RetireeID ||
-                (s.ApprovalItemID != null && retireeApprovalId > 0 && s.ApprovalItemID == retireeApprovalId)
-            ));
-
-        // Check by MilitaryNumber using NormalizeDigits (must be evaluated in memory)
-        if (!hasSettlements && !string.IsNullOrEmpty(retireeMilNum))
-        {
-            var milCandidates = await _unitOfWork.SettlementItems.Query()
-                .AsNoTracking()
-                .Where(s => !s.IsDeleted && s.MilitaryNumber != null)
-                .ToListAsync();
-            hasSettlements = milCandidates.Any(s => StringHelpers.NormalizeDigits(s.MilitaryNumber) == retireeMilNum);
-        }
+        var hasSettlements = await _unitOfWork.SettlementItems.Query().AsNoTracking()
+            .AnyAsync(s => !s.IsDeleted && s.RetireeID == file.RetireeID);
 
         var totalMissingCount = compliance.MissingCount;
         var hasPledgesOrExemptions = totalMissingCount > 0 || hasPledges || hasExemptions;

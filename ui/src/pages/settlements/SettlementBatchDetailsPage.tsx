@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Download, FileText, Gavel, RefreshCw, Search, Trash2, Upload, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileText, Gavel, RefreshCw, Search, Upload, XCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate,useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import type { SettlementItemDto } from "@/api/settlements";
 import { settlementApi } from "@/api/settlements";
 import { LinkRetireeDialog } from "@/components/domain/settlements/LinkRetireeDialog";
-import { Button, CrudPageLayout, EmptyState, Loader, PageLayout, StatCard, useConfirm } from "@/components/ui";
+import { Button, CrudPageLayout, EmptyState, Loader, PageLayout, StatCard } from "@/components/ui";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { useApiMutation } from "@/hooks";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
@@ -19,9 +19,7 @@ import { useHasPermission } from "@/stores/authStore";
 export function SettlementBatchDetailsPage() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const canManage = useHasPermission("Settlement.Manage");
     const canExport = useHasPermission("Export.Financial");
-    const { confirm } = useConfirm();
     const queryClient = useQueryClient();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const correctionFileInputRef = useRef<HTMLInputElement>(null);
@@ -88,16 +86,6 @@ export function SettlementBatchDetailsPage() {
 
     const loading = loadingDecision || loadingItems;
 
-    const deleteMutation = useApiMutation(
-        async () => {
-            await settlementApi.deleteDecision(parseInt(id!));
-        },
-        {
-            successMessage: "تم حذف القرار بنجاح",
-            onSuccessCallback: () => navigate("/settlements")
-        }
-    );
-
     const exportMutation = useApiMutation(
         async () => {
             const res = await settlementApi.exportDecision(parseInt(id!));
@@ -163,11 +151,6 @@ export function SettlementBatchDetailsPage() {
         }
     }, [id, queryClient, toast]);
 
-    const handleDelete = async () => {
-        if (!(await confirm({ title: "تأكيد الإجراء", description: "هل أنت متأكد من حذف هذا القرار وجميع بنوده؟", variant: "danger" }))) return;
-        deleteMutation.mutate({});
-    };
-
     const matchedCount = items.filter(i => i.retireeID).length;
     const unmatchedCount = items.filter(i => !i.retireeID).length;
 
@@ -192,7 +175,7 @@ export function SettlementBatchDetailsPage() {
             render: (row: SettlementItemDto) => (
                 <div>
                     <div className="font-medium">{row.retireeFullName}</div>
-                    {row.retireeID ? (
+                    {row.executedAt ? (
                         <div className="text-xs text-success flex items-center gap-1 mt-0.5">
                             <CheckCircle2 className="w-4 h-4" /> مطابق
                         </div>
@@ -230,7 +213,7 @@ export function SettlementBatchDetailsPage() {
             render: (row: SettlementItemDto) => (
                 <div className="flex items-center gap-2">
                     {row.retireeID ? (
-                        <span className="text-xs text-success">الاستحقاق مُنشأ</span>
+                        <span className="text-xs text-success">التسوية منفذة</span>
                     ) : (
                         <Button
                             variant="secondary"
@@ -241,7 +224,7 @@ export function SettlementBatchDetailsPage() {
                                 setLinkDialogOpen(true);
                             }}
                         >
-                            ربط يدوي
+                            تنفيذ التسوية
                         </Button>
                     )}
                 </div>
@@ -338,16 +321,6 @@ export function SettlementBatchDetailsPage() {
                         {canExport && (
                             <Button variant="outline" className="gap-2" onClick={() => exportMutation.mutate(undefined)} loading={exportMutation.isPending}>
                                 <Download className="w-4 h-4" /> تصدير Excel
-                            </Button>
-                        )}
-                        {canManage && (
-                            <Button
-                                variant="destructive"
-                                className="gap-2"
-                                onClick={handleDelete}
-                                loading={deleteMutation.isPending}
-                            >
-                                <Trash2 className="w-4 h-4" /> حذف القرار
                             </Button>
                         )}
                     </>

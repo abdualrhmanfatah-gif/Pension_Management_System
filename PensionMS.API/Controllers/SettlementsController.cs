@@ -55,15 +55,6 @@ public class SettlementsController : ControllerBase
         return result.ToActionResult();
     }
 
-    [HttpDelete("decisions/{id:int}")]
-    [Authorize(Policy = "Settlement.Manage")]
-    public async Task<IActionResult> DeleteDecision(int id)
-    {
-        var userId = this.GetUserId();
-        var result = await _settlementService.DeleteDecisionAsync(id, userId);
-        return result.ToActionResult();
-    }
-
     // ── Batch endpoints (kept for flexibility) ─────────
 
     [HttpGet("batches")]
@@ -110,15 +101,6 @@ public class SettlementsController : ControllerBase
         return result.ToActionResult();
     }
 
-    [HttpDelete("batches/{id:int}")]
-    [Authorize(Policy = "Settlement.Manage")]
-    public async Task<IActionResult> DeleteBatch(int id)
-    {
-        var userId = this.GetUserId();
-        var result = await _settlementService.DeleteBatchAsync(id, userId);
-        return result.ToActionResult();
-    }
-
     [HttpGet("batches/{id:int}/decisions")]
     [Authorize(Policy = "Settlement.View")]
     public async Task<IActionResult> GetBatchDecisions(int id)
@@ -138,12 +120,12 @@ public class SettlementsController : ControllerBase
 
     // ── By Retiree ──────────────────────────────────────
 
-    [HttpPut("items/link")]
+    [HttpPost("items/execute")]
     [Authorize(Policy = "Settlement.Manage")]
-    public async Task<IActionResult> LinkItemToRetiree([FromBody] LinkSettlementItemDto dto)
+    public async Task<IActionResult> ExecuteItem([FromBody] ExecuteSettlementItemDto dto)
     {
         var userId = this.GetUserId();
-        var result = await _settlementService.LinkItemToRetireeAsync(dto, userId);
+        var result = await _settlementService.ExecuteItemAsync(dto, userId);
         return result.ToActionResult();
     }
 

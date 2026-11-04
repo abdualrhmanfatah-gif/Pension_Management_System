@@ -10,9 +10,9 @@ public class RetirementFileActivationRulesTests
     private static readonly DateOnly EvaluationDate = new(2026, 10, 25);
 
     [Theory]
-    [InlineData(false, RejectionReason.MissingEffectiveFinancialEntitlement)]
+    [InlineData(false, RejectionReason.MissingFinancialEntitlement)]
     [InlineData(true, RejectionReason.None)]
-    public void FinancialPrerequisite_UsesTheExistingExistenceFact(bool exists, RejectionReason expected)
+    public void FinancialPrerequisite_RequiresExistenceWithoutAnEffectivenessCondition(bool exists, RejectionReason expected)
     {
         AssertDecision(EvaluateFinancialPrerequisite(exists), expected);
     }

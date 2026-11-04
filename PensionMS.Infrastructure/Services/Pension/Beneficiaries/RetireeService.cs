@@ -445,20 +445,13 @@ public class RetireeService : IRetireeService
             .ToListAsync();
 
         // التسويات
-        var retireeMilNum = StringHelpers.NormalizeDigits(retiree.MilitaryNumber);
-        var approvalIds = approvalItems.Select(a => a.ApprovalItemID).ToList();
-
         var settlements = await queries.Query(_unitOfWork.SettlementItems)
             .AsNoTracking()
             .Include(s => s.Batch)
             .Include(s => s.Decision)
             .Include(s => s.CurrentRank)
             .Include(s => s.ProcessedRank)
-            .Where(s => !s.IsDeleted && (
-                s.RetireeID == id || 
-                (!string.IsNullOrEmpty(retireeMilNum) && s.MilitaryNumber == retireeMilNum) ||
-                (s.ApprovalItemID != null && approvalIds.Contains(s.ApprovalItemID.Value))
-            ))
+            .Where(s => !s.IsDeleted && s.RetireeID == id)
             .OrderByDescending(s => s.CreatedAt)
             .Select(s => new SettlementSummaryDto
             {

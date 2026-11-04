@@ -27,12 +27,14 @@ internal static class RetirementFileActivationValidator
         var file = await uow.RetirementFiles.Query().Include(f => f.Retiree)
             .FirstOrDefaultAsync(f => f.FileID == fileId && !f.IsDeleted);
         if (file == null) return "الملف غير موجود";
+        var hasFinancialEntitlement = await uow.FinancialEntitlements.Query()
+            .AnyAsync(e => e.RetireeID == file.RetireeID && !e.IsDeleted);
+        var financialDecision = RetirementFileActivationRules.EvaluateFinancialPrerequisite(hasFinancialEntitlement);
+        if (!financialDecision.IsAllowed) return RejectionMessage(financialDecision);
+        // اكتمال مراجعة الملف المنتهي لا يعيد تفعيله؛ شرط وجود الاستحقاق يطبق عليه أيضًا.
+        if (await ApprovedStatusAsync(uow, file) == FileStatusConstants.EntitlementEnded) return null;
         var now = DateTime.UtcNow;
         var today = YemenTime.LocalDate(new DateTimeOffset(now));
-        var hasEffectiveEntitlement = await uow.FinancialEntitlements.Query().Where(e => e.RetireeID == file.RetireeID)
-            .AnyAsync(PensionEntitlementRules.EffectiveOn(today));
-        var financialDecision = RetirementFileActivationRules.EvaluateFinancialPrerequisite(hasEffectiveEntitlement);
-        if (!financialDecision.IsAllowed) return RejectionMessage(financialDecision);
         var recipients = await uow.SalaryRecipients.Query().Where(r => r.FileID == fileId && !r.IsDeleted && r.IsActive).ToListAsync();
         var recipientFacts = recipients.Select(r => new RetirementFileActivationRules.RecipientFacts(
             r.RetireeID, r.EntitledID, r.SharePercent)).ToArray();
@@ -63,7 +65,7 @@ internal static class RetirementFileActivationValidator
     private static string? RejectionMessage(RetirementFileActivationRules.Decision decision) => decision.Reason switch
     {
         RetirementFileActivationRules.RejectionReason.None => null,
-        RetirementFileActivationRules.RejectionReason.MissingEffectiveFinancialEntitlement => "لا يمكن اعتماد التفعيل دون استحقاق مالي سارٍ",
+        RetirementFileActivationRules.RejectionReason.MissingFinancialEntitlement => "لا يمكن اعتماد الملف دون استحقاق مالي مسجل",
         RetirementFileActivationRules.RejectionReason.IneligibleDirectRetireeRecipient => "المتقاعد غير مؤهل للاستلام المباشر",
         RetirementFileActivationRules.RejectionReason.InvalidEntitledRecipients => "يجب استكمال مستلمي حصص المستحقين ومجموع النسب 100٪",
         RetirementFileActivationRules.RejectionReason.UnsatisfiedDocuments => "يجب تسوية الوثائق الناقصة بوثائق أو إعفاءات أو تعهدات سارية قبل الاعتماد",

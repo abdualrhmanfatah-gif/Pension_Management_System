@@ -12,15 +12,13 @@ using PensionMS.Core.Interfaces.Accounting;
 namespace PensionMS.Tests.Services;
 
 /// <summary>
-/// اختبارات سلامة مالية لكشف التسوية: بوابة الاعتماد، منع الحذف بعد الاعتماد،
-/// واشتقاق الإجماليات من البنود الفعلية بدل += / -=.
+/// اختبارات بوابات الاستيراد والاعتماد وترحيل مبلغ الكشف عبر التكامل المحاسبي القائم.
 /// </summary>
 public class SettlementBatchFinancialSafetyTests
 {
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
     private readonly Mock<ISettlementRepository> _settlements = new();
     private readonly Mock<IJournalEntryService> _journalEntry = new();
-    private readonly Mock<IImmutableAuditService> _audit = new();
     private readonly List<SettlementsBatch> _batches = new();
     private readonly List<SettlementItem> _items = new();
     private readonly List<SettlementDecision> _decisions = new();
@@ -124,93 +122,10 @@ public class SettlementBatchFinancialSafetyTests
             It.Is<FinancialOperationRequestDto>(r => r.Amount == 300000m && r.SourceReferenceID == 54), 7), Times.Once);
     }
 
-    // ── الحذف ممنوع بعد الاعتماد ──
-
-    [Theory]
-    [InlineData(BatchStatusConstants.Approved)]
-    [InlineData(BatchStatusConstants.LegacyApproved)]
-    [InlineData(BatchStatusConstants.Completed)]
-    public async Task Delete_OnApprovedBatch_IsRejected(string status)
-    {
-        var batch = Batch(60, status, 750000m, 5);
-        Item(900, batch, processedRankId: 2, salary: 750000m);
-
-        var result = await Service().DeleteBatchAsync(60, 7);
-
-        Assert.False(result.IsSuccess);
-        Assert.Contains("لا يمكن حذف كشف معتمد", result.Message);
-        Assert.False(batch.IsDeleted);
-        Assert.False(_items[0].IsDeleted);
-    }
-
-    [Fact]
-    public async Task Delete_OnImportedBatch_RecalculatesTotalsFromItems()
-    {
-        var batch = Batch(61, BatchStatusConstants.Imported, 900000m, 2);
-        var kept = Item(901, batch, processedRankId: 2, salary: 400000m);
-        var removed = Item(902, batch, processedRankId: 3, salary: 500000m);
-
-        var result = await Service().DeleteBatchAsync(61, 7);
-
-        Assert.True(result.IsSuccess, result.Message);
-        Assert.True(batch.IsDeleted);
-        Assert.True(kept.IsDeleted);
-        Assert.True(removed.IsDeleted);
-        // TotalAmount لا ينقص في حذف الكشف — الكشف محذوف ككل.
-        Assert.Equal(900000m, batch.TotalAmount);
-        // كل الوسائط تُمرَّر صراحة: شجرة التعبير لا تقبل وسائط اختيارية مُهمَلة.
-        _audit.Verify(a => a.LogAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
-            It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(),
-            It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<Guid?>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task DeleteDecision_OnBatchApprovedByLink_IsRejected()
-    {
-        var batch = Batch(70, BatchStatusConstants.Approved, 120000m, 1);
-        var decision = new SettlementDecision { DecisionID = 500, DecisionNumber = "ق-9", CreatedAt = DateTime.UtcNow };
-        _decisions.Add(decision);
-        var item = Item(910, batch, processedRankId: 1, salary: 120000m);
-        item.DecisionID = decision.DecisionID;
-        item.Decision = decision;
-        decision.SettlementItems.Add(item);
-
-        var result = await Service().DeleteDecisionAsync(decision.DecisionID, 7);
-
-        Assert.False(result.IsSuccess);
-        Assert.Contains("لا يمكن حذف قرار مرتبط بكشف معتمد", result.Message);
-        Assert.False(decision.IsDeleted);
-        Assert.False(item.IsDeleted);
-    }
-
-    [Fact]
-    public async Task DeleteDecision_OnEditableBatch_SoftDeletesItems_AndRecalculatesBatchTotals()
-    {
-        var batch = Batch(71, BatchStatusConstants.Imported, 900000m, 2);
-        var decision = new SettlementDecision { DecisionID = 501, DecisionNumber = "ق-10", CreatedAt = DateTime.UtcNow };
-        _decisions.Add(decision);
-
-        var kept = Item(920, batch, processedRankId: 2, salary: 400000m);
-        var removed = Item(921, batch, processedRankId: 3, salary: 500000m);
-        removed.DecisionID = decision.DecisionID;
-        removed.Decision = decision;
-        decision.SettlementItems.Add(removed);
-
-        var result = await Service().DeleteDecisionAsync(decision.DecisionID, 7);
-
-        Assert.True(result.IsSuccess, result.Message);
-        Assert.True(decision.IsDeleted);
-        Assert.True(removed.IsDeleted);
-        Assert.False(kept.IsDeleted);
-        // اشتقاق من البنود غير المحذوفة: 1 بند، 400000 — لا 900000 القديم.
-        Assert.Equal(1, batch.TotalCount);
-        Assert.Equal(400000m, batch.TotalAmount);
-    }
-
     // ── Helpers ──
 
     private SettlementService Service() => SettlementServiceFactory.Create(
-        _unitOfWork, settlements: _settlements, journalEntry: _journalEntry, audit: _audit);
+        _unitOfWork, settlements: _settlements, journalEntry: _journalEntry);
 
     private SettlementsBatch Batch(int id, string status, decimal totalAmount, int totalCount)
     {
@@ -226,26 +141,6 @@ public class SettlementBatchFinancialSafetyTests
         };
         _batches.Add(batch);
         return batch;
-    }
-
-    private SettlementItem Item(int id, SettlementsBatch batch, int processedRankId, decimal salary)
-    {
-        var item = new SettlementItem
-        {
-            SettlementItemID = id,
-            BatchID = batch.BatchID,
-            Batch = batch,
-            MilitaryNumber = $"M-{id}",
-            FullName = $"اسم {id}",
-            CurrentRankID = 1,
-            ProcessedRankID = processedRankId,
-            ProcessedRank = new Rank { RankID = processedRankId, BaseSalary = salary },
-            Amount = salary,
-            CreatedAt = DateTime.UtcNow
-        };
-        batch.SettlementItems.Add(item);
-        _items.Add(item);
-        return item;
     }
 
     /// <summary>ملف xlsx صالح بسطر بيانات واحد — يسمح للاختبار بتجاوز فحص الملف.</summary>

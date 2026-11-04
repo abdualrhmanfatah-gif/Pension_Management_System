@@ -18,15 +18,15 @@ public interface ISettlementService
     Task<ApiResponse<int>> ImportExcelAsync(int batchId, ImportSettlementExcelDto dto, int userId);
     Task<ApiResponse<List<SettlementItemDto>>> GetBatchItemsAsync(int batchId);
     Task<ApiResponse<bool>> ApproveBatchAsync(int id, int userId);
-    Task<ApiResponse<bool>> DeleteBatchAsync(int id, int userId);
 
     // Decisions per batch
     Task<ApiResponse<List<SettlementDecisionDto>>> GetBatchDecisionsAsync(int batchId);
     Task<ApiResponse<SettlementDecisionDto>> CreateDecisionAsync(int batchId, CreateSettlementDecisionDto dto, int userId);
-    Task<ApiResponse<bool>> DeleteDecisionAsync(int decisionId, int userId);
 
     // By retiree
-    Task<ApiResponse<bool>> LinkItemToRetireeAsync(LinkSettlementItemDto dto, int userId);
+    Task<ApiResponse<bool>> ExecuteItemAsync(ExecuteSettlementItemDto dto, int userId);
+    /// <summary>ينفذ البنود المطابقة ضمن معاملة معالجة الإحالة وبصلاحيتها، دون طلب صلاحية التسويات.</summary>
+    Task<ApiResponse<int>> ExecuteMatchingItemsAsync(int retireeId, int userId);
     Task<ApiResponse<List<SettlementItemDto>>> GetByRetireeIdAsync(int retireeId);
 
     // Export

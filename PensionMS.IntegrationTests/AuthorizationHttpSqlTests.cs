@@ -20,6 +20,8 @@ using PensionMS.API.Middleware;
 using PensionMS.API.Security;
 using PensionMS.Core.Constants;
 using PensionMS.Core.Entities;
+using PensionMS.Core.DTOs.Common;
+using PensionMS.Core.DTOs.Settlements;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Interfaces.Reporting;
 using PensionMS.Core.Reporting;
@@ -39,12 +41,13 @@ public class AuthorizationHttpSqlTests(SqlTestDatabase database) : IClassFixture
     public async Task HttpPipeline_EnforcesBranchScopeAndRejectsDeletedUsersOldToken()
     {
         int branchA, branchB, userA, userB, hqId, missingBranchId, deniedId;
+        var settlementIds = new List<(int BatchId, int DecisionId, int ItemId)>();
         await using (var db = database.OpenContext())
         {
             var a = new PensionFundBranch { BranchName = "اختبار أ" };
             var b = new PensionFundBranch { BranchName = "اختبار ب" };
             var role = new Role { RoleName = "HTTP-test" };
-            foreach (var code in new[] { "Dashboard.View", "Report.Pension.View" })
+            foreach (var code in new[] { "Dashboard.View", "Report.Pension.View", "Settlement.View", "Settlement.Manage" })
                 role.RolePermissions.Add(new RolePermission { Permission = new Permission { Code = code } });
             User Make(string name, PensionFundBranch? branch, bool allowed = true) => new()
             { Username = name, FullName = name, PasswordHash = "test", Branch = branch, Role = allowed ? role : null };
@@ -69,6 +72,18 @@ public class AuthorizationHttpSqlTests(SqlTestDatabase database) : IClassFixture
             await db.SaveChangesAsync();
             (branchA, branchB, userA, userB, hqId, missingBranchId, deniedId) =
                 (a.PensionBranchID, b.PensionBranchID, ua.UserID, ub.UserID, hq.UserID, missing.UserID, denied.UserID);
+            foreach (var status in new[] { BatchStatusConstants.Imported, BatchStatusConstants.Approved })
+            {
+                var decision = new SettlementDecision { DecisionNumber = "http-" + status, CreatedByUser = hq };
+                var rank = new Rank { RankName = "رتبة اختبار " + status, BaseSalary = 500 };
+                var item = new SettlementItem { Decision = decision, CurrentRank = rank, ProcessedRank = rank,
+                    CreatedByUser = hq, FullName = "اختبار حفظ التسوية",
+                    Batch = new SettlementsBatch { BatchNumber = "http-" + status, Status = status,
+                        CreatedByUser = hq, TotalAmount = 500, TotalCount = 1 } };
+                db.Add(item);
+                await db.SaveChangesAsync();
+                settlementIds.Add((item.BatchID, decision.DecisionID, item.SettlementItemID));
+            }
         }
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
@@ -87,6 +102,10 @@ public class AuthorizationHttpSqlTests(SqlTestDatabase database) : IClassFixture
         builder.Services.AddMemoryCache();
         builder.Services.AddScoped<IDashboardService, DashboardService>();
         builder.Services.AddSingleton(Mock.Of<IMissingDocumentService>());
+        var settlements = new Mock<ISettlementService>(MockBehavior.Strict);
+        settlements.Setup(s => s.GetDecisionByIdAsync(It.IsAny<int>()))
+            .ReturnsAsync((int id) => ApiResponse<SettlementDecisionDto>.Success(new SettlementDecisionDto { DecisionID = id }));
+        builder.Services.AddSingleton(settlements.Object);
         builder.Services.AddScoped<IReportService, ReportService>();
         builder.Services.AddScoped<IReportDataService, ReportDataService>();
         builder.Services.AddSingleton<IReportRegistry, ReportRegistry>();
@@ -106,7 +125,7 @@ public class AuthorizationHttpSqlTests(SqlTestDatabase database) : IClassFixture
         });
         builder.Services.AddAuthorization(options =>
         {
-            foreach (var code in new[] { "Dashboard.View", "Report.Pension.View" })
+            foreach (var code in new[] { "Dashboard.View", "Report.Pension.View", "Settlement.View", "Settlement.Manage" })
                 options.AddPolicy(code, p => p.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement(code)));
         });
         await using var app = builder.Build();
@@ -154,6 +173,32 @@ public class AuthorizationHttpSqlTests(SqlTestDatabase database) : IClassFixture
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         using (var response = await Get("invalid-token", "/api/Dashboard/stats"))
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+        // A permitted operator can read the record, but neither old DELETE route exists.
+        foreach (var (batchId, decisionId, _) in settlementIds)
+        {
+            using (var response = await Get(Token(hqId, null, true), $"/api/settlements/decisions/{decisionId}"))
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            foreach (var path in new[] { $"batches/{batchId}", $"decisions/{decisionId}" })
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Delete, "/api/settlements/" + path);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(hqId, null, true));
+                using var response = await client.SendAsync(request);
+                Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+            }
+        }
+        settlements.Verify(s => s.GetDecisionByIdAsync(It.IsAny<int>()), Times.Exactly(settlementIds.Count));
+        settlements.VerifyNoOtherCalls();
+        await using (var verify = database.OpenContext())
+            foreach (var (batchId, decisionId, itemId) in settlementIds)
+            {
+                Assert.False((await verify.SettlementDecisions.FindAsync(decisionId))!.IsDeleted);
+                Assert.False((await verify.SettlementItems.FindAsync(itemId))!.IsDeleted);
+                var batch = (await verify.SettlementsBatches.FindAsync(batchId))!;
+                Assert.False(batch.IsDeleted);
+                Assert.Equal(1, batch.TotalCount);
+                Assert.Equal(500m, batch.TotalAmount);
+            }
 
         await using (var db = database.OpenContext())
         using (var uow = new UnitOfWork(db))

@@ -8,7 +8,7 @@ import type { SettlementItemDto } from "@/api/settlements";
 import { settlementApi } from "@/api/settlements";
 import { Badge,BaseFormDialog, Button, Input, Text } from "@/components/ui";
 import { useApiMutation } from "@/hooks";
-import { cn } from "@/lib/utils";
+import { cn, normalizeArabicDigits } from "@/lib/utils";
 
 interface LinkRetireeDialogProps {
     open: boolean;
@@ -22,6 +22,8 @@ export function LinkRetireeDialog({ open, onOpenChange, item, onLinked }: LinkRe
     const [searchTerm, setSearchTerm] = useState("");
     const [debouncedSearch, setDebouncedSearch] = useState("");
     const [selectedRetireeId, setSelectedRetireeId] = useState<number | null>(null);
+    const sameMilitaryNumber = (number?: string | null) => !!item?.militaryNumber?.trim()
+        && normalizeArabicDigits(item.militaryNumber).trim() === normalizeArabicDigits(number ?? "").trim();
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -52,13 +54,13 @@ export function LinkRetireeDialog({ open, onOpenChange, item, onLinked }: LinkRe
         async () => {
             if (!item || !selectedRetireeId) return;
             
-            await settlementApi.linkItem({
+            await settlementApi.executeItem({
                 settlementItemID: item.settlementItemID,
                 retireeID: selectedRetireeId
             });
         },
         {
-            successMessage: "تم ربط المتقاعد بنجاح",
+            successMessage: "تم تنفيذ التسوية بنجاح",
             onSuccessCallback: () => {
                 if (selectedRetireeId) {
                     queryClient.invalidateQueries({ queryKey: ["financial-entitlements", selectedRetireeId] });
@@ -76,7 +78,7 @@ export function LinkRetireeDialog({ open, onOpenChange, item, onLinked }: LinkRe
     );
 
     const handleLink = () => {
-        if (!selectedRetireeId) return;
+        if (!selectedRetireeId || !searchResults?.items.some(r => r.retireeID === selectedRetireeId && sameMilitaryNumber(r.militaryNumber))) return;
         linkMutation.mutate({}); // Passing empty object to satisfy type requirement
     };
 
@@ -84,7 +86,7 @@ export function LinkRetireeDialog({ open, onOpenChange, item, onLinked }: LinkRe
         <BaseFormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title="ربط قيد بملف متقاعد"
+            title="تنفيذ تسوية المتقاعد"
             size="md"
             footer={
                 <div className="flex justify-end gap-2 w-full">
@@ -93,10 +95,10 @@ export function LinkRetireeDialog({ open, onOpenChange, item, onLinked }: LinkRe
                         className="gap-2"
                         onClick={handleLink}
                         loading={linkMutation.isPending}
-                        disabled={!selectedRetireeId}
+                        disabled={!selectedRetireeId || !searchResults?.items.some(r => r.retireeID === selectedRetireeId && sameMilitaryNumber(r.militaryNumber))}
                     >
                         <LinkIcon className="w-4 h-4" />
-                        اعتماد الربط
+                        تنفيذ التسوية
                     </Button>
                 </div>
             }
@@ -154,12 +156,14 @@ export function LinkRetireeDialog({ open, onOpenChange, item, onLinked }: LinkRe
                             {searchResults?.items.map((retiree: RetireeListItem) => (
                                 <div
                                     key={retiree.retireeID}
-                                    onClick={() => setSelectedRetireeId(retiree.retireeID)}
-                                    onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedRetireeId(retiree.retireeID); } }}
+                                    onClick={() => { if (sameMilitaryNumber(retiree.militaryNumber)) setSelectedRetireeId(retiree.retireeID); }}
+                                    onKeyDown={(e: React.KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && sameMilitaryNumber(retiree.militaryNumber)) { e.preventDefault(); setSelectedRetireeId(retiree.retireeID); } }}
                                     role="button"
-                                    tabIndex={0}
+                                    aria-disabled={!sameMilitaryNumber(retiree.militaryNumber)}
+                                    tabIndex={sameMilitaryNumber(retiree.militaryNumber) ? 0 : -1}
                                     className={cn(
                                         "p-3 flex items-start gap-3 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset hover:bg-muted/40",
+                                        !sameMilitaryNumber(retiree.militaryNumber) && "opacity-50 cursor-not-allowed",
                                         selectedRetireeId === retiree.retireeID ? "bg-primary/5 border-e-[3px] border-e-primary" : ""
                                     )}
                                 >
@@ -168,6 +172,7 @@ export function LinkRetireeDialog({ open, onOpenChange, item, onLinked }: LinkRe
                                     </div>
                                     <div className="flex-1 space-y-1 text-sm text-start">
                                         <p className="font-bold">{retiree.fullName}</p>
+                                        {!sameMilitaryNumber(retiree.militaryNumber) && <Text variant="caption">الرقم العسكري مختلف؛ لا يمكن اختياره.</Text>}
                                         <div className="flex flex-wrap gap-2">
                                             {retiree.militaryNumber && (
                                                 <span className="text-muted-foreground text-xs">الرقم العسكري: <span className="font-mono" dir="ltr">{retiree.militaryNumber}</span></span>

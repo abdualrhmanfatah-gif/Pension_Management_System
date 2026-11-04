@@ -23,9 +23,9 @@ public class SettlementTransactionSqlTests(SqlTestDatabase database) : IClassFix
                 new PensionMS.Infrastructure.Reporting.Exporters.ExcelReportTemplate()), PensionMS.Testing.TestPensionAccess.All(uow));
 
     [Fact]
-    public async Task DecisionCreationAndDeletion_RollBackIdentityLinksAndBatchTotalsTogether()
+    public async Task DecisionCreation_RollsBackIdentityLinks_AndAllowsRetry()
     {
-        int batchId, itemId, userId, decisionId;
+        int batchId, itemId, userId;
         await using (var db = database.OpenContext())
         {
             var user = new User { Username = "decision-tx", FullName = "اختبار", PasswordHash = "test" };
@@ -48,31 +48,9 @@ public class SettlementTransactionSqlTests(SqlTestDatabase database) : IClassFix
             Assert.Null((await db.SettlementItems.FindAsync(itemId))!.DecisionID);
             var created = await Service(uow, db).CreateDecisionAsync(batchId, dto, userId);
             Assert.True(created.IsSuccess, created.Message);
-            decisionId = created.Data!.DecisionID;
-        }
-        var audit = new Mock<IImmutableAuditService>();
-        audit.Setup(a => a.LogAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
-            It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<Guid?>()))
-            .ThrowsAsync(new InvalidOperationException("فشل بعد حذف القرار وتحديث الإجماليات"));
-        await using (var db = database.OpenContext())
-        using (var uow = new UnitOfWork(db))
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Service(uow, db, audit.Object).DeleteDecisionAsync(decisionId, userId));
-        await using (var db = database.OpenContext())
-        using (var uow = new UnitOfWork(db))
-        {
-            Assert.False((await db.SettlementDecisions.FindAsync(decisionId))!.IsDeleted);
-            Assert.False((await db.SettlementItems.FindAsync(itemId))!.IsDeleted);
-            Assert.Equal(500, (await db.SettlementsBatches.FindAsync(batchId))!.TotalAmount);
-            Assert.True((await Service(uow, db).DeleteDecisionAsync(decisionId, userId)).IsSuccess);
-        }
-        await using (var db = database.OpenContext())
-        {
-            Assert.Empty(await db.SettlementDecisions.ToListAsync());
-            Assert.Empty(await db.SettlementItems.ToListAsync());
-            var batch = await db.SettlementsBatches.FindAsync(batchId);
-            Assert.Equal(0, batch!.TotalCount);
-            Assert.Equal(0, batch.TotalAmount);
-            Assert.True((await db.SettlementDecisions.IgnoreQueryFilters().SingleAsync())!.IsDeleted);
+            Assert.Equal(created.Data!.DecisionID, (await db.SettlementItems.FindAsync(itemId))!.DecisionID);
+            Assert.Equal(1, (await db.SettlementsBatches.FindAsync(batchId))!.TotalCount);
+            Assert.Equal(500m, (await db.SettlementsBatches.FindAsync(batchId))!.TotalAmount);
         }
     }
 

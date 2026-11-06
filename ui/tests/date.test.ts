@@ -53,6 +53,15 @@ test("toDateOnlyYemen: midnight boundary in Yemen", () => {
     assert.strictEqual(toDateOnlyYemen(new Date("2026-09-21T21:30:00Z")), "2026-09-22");
 });
 
+test("entitlement period dates from JSON keep their calendar day in every browser zone", () => {
+    const moduleUrl = new URL("../src/lib/date.ts", import.meta.url).href;
+    const script = `import { formatDateOnly } from ${JSON.stringify(moduleUrl)}; process.stdout.write(JSON.stringify(["2026-11-05T00:00:00Z", "2026-11-05T00:00:00", "2026-11-05", null].map(formatDateOnly)));`;
+    for (const tz of ["UTC", "Asia/Aden", "America/Los_Angeles", "Asia/Tokyo"])
+        assert.deepEqual(JSON.parse(execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
+            env: { ...process.env, TZ: tz }, encoding: "utf8",
+        })), ["05/11/2026", "05/11/2026", "05/11/2026", ""]);
+});
+
 test("toDateOnlyYemen: year boundary in Yemen", () => {
     assert.strictEqual(toDateOnlyYemen(new Date("2025-12-31T20:59:59Z")), "2025-12-31");
     assert.strictEqual(toDateOnlyYemen(new Date("2025-12-31T21:00:00Z")), "2026-01-01");

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { DollarSign,Eye, Receipt } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -13,13 +13,14 @@ import {
     InfoPair,
     StatCard,
 } from "@/components/ui";
+import { useApiMutation } from "@/hooks/useApiMutation";
+import { formatDateOnly } from "@/lib/date";
 
 export function FinancialEntitlementsPage() {
-    const queryClient = useQueryClient();
     const searchInputRef = useRef<HTMLInputElement>(null);
     const [searchQuery, setSearchQuery] = useState("");
     const [activeSearch, setActiveSearch] = useState("");
-    const [selected, setSelected] = useState<FinancialEntitlementDto | null>(null);
+    const [selectedId, setSelectedId] = useState<number | null>(null);
 
     const { data: entitlements = [], isLoading } = useQuery({
         queryKey: ["financial-entitlements-search", activeSearch],
@@ -27,17 +28,13 @@ export function FinancialEntitlementsPage() {
         enabled: !!activeSearch,
     });
 
-    const endMutation = useMutation({
-        mutationFn: ({ id, endDate }: { id: number; endDate: string }) =>
+    const selected = entitlements.find(e => e.entitlementID === selectedId) ?? null;
+
+    const endMutation = useApiMutation(
+        ({ id, endDate }: { id: number; endDate: string }) =>
             financialEntitlementsApi.end(id, { endDate }),
-        onSuccess: () => {
-            toast.success("تم إنهاء الاستحقاق بنجاح");
-            queryClient.invalidateQueries({ queryKey: ["financial-entitlements-search"] });
-        },
-        onError: () => {
-            toast.error("خطأ في إنهاء الاستحقاق");
-        },
-    });
+        { successMessage: "تم إنهاء الاستحقاق بنجاح" }
+    );
 
     const handleSearch = () => {
         const q = searchQuery.trim();
@@ -95,6 +92,11 @@ export function FinancialEntitlementsPage() {
             ),
         },
         {
+            key: "rankName",
+            header: "رتبة الاستحقاق",
+            render: (row: FinancialEntitlementDto) => row.rankName || "—",
+        },
+        {
             key: "amount",
             header: "المبلغ",
             render: (row: FinancialEntitlementDto) => (
@@ -108,7 +110,7 @@ export function FinancialEntitlementsPage() {
             header: "الحالة",
             render: (row: FinancialEntitlementDto) => (
                 <Badge variant={row.isActive ? "success" : "destructive"}>
-                    {row.isActive ? "نشط" : "منتهي"}
+                    {row.status}
                 </Badge>
             ),
         },
@@ -123,7 +125,7 @@ export function FinancialEntitlementsPage() {
                         title="عرض التفاصيل"
                         onClick={(e) => {
                             e.stopPropagation();
-                            setSelected(row);
+                            setSelectedId(row.entitlementID);
                         }}
                     >
                         <Eye className="w-4 h-4" />
@@ -196,10 +198,10 @@ export function FinancialEntitlementsPage() {
             <BaseFormDialog
                 title="تفاصيل الاستحقاق"
                 isOpen={!!selected}
-                onClose={() => setSelected(null)}
+                onClose={() => setSelectedId(null)}
                 size="md"
                 submitLabel="إغلاق"
-                onSubmit={() => setSelected(null)}
+                onSubmit={() => setSelectedId(null)}
             >
                 {selected && (
                     <div className="space-y-4">
@@ -218,21 +220,22 @@ export function FinancialEntitlementsPage() {
                             <InfoPair label="هاتف المتتقاعد" value={selected.phone || "—"} />
                             <InfoPair label="اسم الوكيل" value={selected.agentName || "—"} />
                             <InfoPair label="المبلغ" value={formatCurrency(selected.amount)} />
+                            <InfoPair label="رتبة الاستحقاق" value={selected.rankName || "—"} />
                             <InfoPair
                                 label="الحالة"
                                 value={
                                     <Badge variant={selected.isActive ? "success" : "destructive"}>
-                                        {selected.isActive ? "نشط" : "منتهي"}
+                                        {selected.status}
                                     </Badge>
                                 }
                             />
                             <InfoPair
                                 label="تاريخ البدء"
-                                value={selected.effectiveDate ? new Date(selected.effectiveDate).toLocaleDateString("ar-SA") : "—"}
+                                value={formatDateOnly(selected.effectiveDate) || "—"}
                             />
                             <InfoPair
                                 label="تاريخ الانتهاء"
-                                value={selected.endDate ? new Date(selected.endDate).toLocaleDateString("ar-SA") : "—"}
+                                value={formatDateOnly(selected.endDate) || "—"}
                             />
                         </div>
                         {selected.notes && (
@@ -250,7 +253,7 @@ export function FinancialEntitlementsPage() {
                                         const endDate = prompt("أدخل تاريخ الانتهاء (YYYY-MM-DD):");
                                         if (endDate) {
                                             endMutation.mutate({ id: selected.entitlementID, endDate });
-                                            setSelected(null);
+                                            setSelectedId(null);
                                         }
                                     }}
                                 >

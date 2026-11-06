@@ -43,6 +43,14 @@ public class SettlementItemConfiguration : IEntityTypeConfiguration<SettlementIt
     public void Configure(EntityTypeBuilder<SettlementItem> builder)
     {
         builder.HasKey(e => e.SettlementItemID);
+        builder.HasOne<FinancialEntitlement>().WithMany()
+            .HasForeignKey(e => new { e.FinancialEntitlementID, e.RetireeID })
+            .HasPrincipalKey(e => new { e.EntitlementID, e.RetireeID })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => e.FinancialEntitlementID).IsUnique()
+            .HasFilter("[FinancialEntitlementID] IS NOT NULL");
+        builder.ToTable(t => t.HasCheckConstraint("CK_SettlementItems_FinancialLink",
+            "[FinancialEntitlementID] IS NULL OR ([RetireeID] IS NOT NULL AND [ExecutedAt] IS NOT NULL AND [ExecutedByUserID] IS NOT NULL)"));
 
         builder.Property(e => e.Amount).HasPrecision(18, 2).IsRequired();
         builder.Property(e => e.Deductions).HasPrecision(18, 2);

@@ -1,4 +1,6 @@
 
+import type { EntitlementSummary } from "@/types/retirement";
+
 // ─── Shared Print Types ────────────────────────────────
 
 export interface RetireeDto {
@@ -60,14 +62,6 @@ export interface SettlementSummary {
     processedRankName: string | null;
     notes: string | null;
     createdAt: string;
-}
-
-export interface EntitlementSummary {
-    entitlementID: number;
-    rankName: string | null;
-    amount: number;
-    effectiveDate: string;
-    endDate: string | null;
 }
 
 export interface EntitledForPrint {

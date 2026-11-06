@@ -48,6 +48,12 @@ public class FinancialEntitlementConfiguration : IEntityTypeConfiguration<Financ
     {
         builder.HasKey(e => e.EntitlementID);
         builder.Property(e => e.Amount).HasPrecision(18, 2);
+        builder.HasOne(e => e.Rank).WithMany().HasForeignKey(e => e.RankID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasAlternateKey(e => new { e.EntitlementID, e.RetireeID });
+        builder.HasIndex(e => new { e.RetireeID, e.EffectiveDate, e.RankID, e.Amount })
+            .IsUnique().HasFilter("[RankID] IS NOT NULL");
+        builder.ToTable(t => t.HasCheckConstraint("CK_FinancialEntitlements_KnownRank",
+            "[RankID] IS NULL OR ([Amount] > 0 AND [EffectiveDate] = CONVERT(date, [EffectiveDate]))"));
         builder.HasOne(fe => fe.Retiree).WithMany(r => r.FinancialEntitlements).HasForeignKey(fe => fe.RetireeID);
         builder.HasIndex(e => new { e.RetireeID, e.EffectiveDate, e.EndDate, e.IsDeleted });
     }

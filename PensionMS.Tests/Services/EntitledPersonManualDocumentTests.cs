@@ -436,7 +436,8 @@ public class EntitledPersonManualDocumentTests
             review.Setup(r => r.RequestReviewAsync(1, 9, It.IsAny<DateTime?>())).ReturnsAsync(ApiResponse<bool>.Success(true));
             Service = new EntitledPersonService(Unit.Object, storage.Object, documents.Object,
                 Mock.Of<IEntitlementEngine>(), Mock.Of<IMissingDocumentService>(), review.Object,
-                NullLogger<EntitledPersonService>.Instance, TestPensionAccess.All(Unit.Object));
+                NullLogger<EntitledPersonService>.Instance, TestPensionAccess.All(Unit.Object),
+                Mock.Of<IFinancialEntitlementService>());
         }
 
         public Document AddIdentity(string path)

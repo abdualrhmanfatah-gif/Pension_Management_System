@@ -269,7 +269,7 @@ public class SalaryPaymentBatchService : ISalaryPaymentBatchService
         foreach (var fileId in savedFileIds) await _unitOfWork.LockFileReviewAsync(fileId);
         if (await queries.Query(_unitOfWork.RetirementFiles).AnyAsync(f => savedFileIds.Contains(f.FileID) &&
             f.StatusID == FileStatusConstants.Pending && f.PreviousStatusID == FileStatusConstants.New))
-            return ApiResponse<bool>.Fail("تُحفظ مبالغ الملفات الجديدة في المسودة؛ يجب اعتماد مراجعتها الأولى قبل اعتماد كشفها محاسبيًا");
+            return ApiResponse<bool>.Fail("يتضمن الكشف ملفًا لم يعتمد للمرة الأولى؛ أعد توليد الكشف لاستبعاد الملفات غير المعتمدة");
         var current = await _payrollGenerationService.GenerateForBatchAsync(batch, DateTime.UtcNow, userId);
         var currentItems = current.GeneratedItems.Where(i => savedFileIds.Contains(i.FileID)).ToList();
         if (savedItems.Count == 0 || savedItems.Count != currentItems.Count || savedItems.Any(old =>

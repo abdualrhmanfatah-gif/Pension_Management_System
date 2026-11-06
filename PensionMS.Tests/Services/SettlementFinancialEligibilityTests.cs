@@ -40,7 +40,12 @@ public class SettlementFinancialEligibilityTests
         _unit.Setup(u => u.CommitAsync()).Callback(() => _active = false).Returns(Task.CompletedTask);
         _unit.Setup(u => u.RollbackAsync()).Callback(() => _active = false).Returns(Task.CompletedTask);
         _unit.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
-        _financial.Setup(f => f.GetEffectiveRankIdAsync(10, It.IsAny<DateOnly>())).ReturnsAsync(ApiResponse<int>.Success(1));
+        var files = new Mock<IRepository<RetirementFile>>();
+        files.Setup(r => r.Query()).Returns(() => new TestAsyncEnumerable<RetirementFile>(Array.Empty<RetirementFile>()));
+        _unit.Setup(u => u.RetirementFiles).Returns(files.Object);
+        _financial.Setup(f => f.ApplySettlementAsync(20, 10, 7, It.IsAny<DateTime>()))
+            .ReturnsAsync(() => ApiResponse<PensionMS.Core.DTOs.Financial.SettlementEntitlementResult>.Success(new(
+                new PensionMS.Core.DTOs.Financial.FinancialEntitlementDto { EntitlementID = 90 }, _item.ExecutedAt.HasValue)));
     }
     private SettlementService Service() => SettlementServiceFactory.Create(_unit, entitlements: _financial, audit: _audit);
     private Task<ApiResponse<bool>> Execute() => Service().ExecuteItemAsync(
@@ -57,11 +62,11 @@ public class SettlementFinancialEligibilityTests
         Assert.Null(_item.RetireeID);
         Assert.Null(_item.ExecutedAt);
         _unit.Verify(u => u.SaveChangesAsync(), Times.Never);
-        _financial.Verify(f => f.GetEffectiveRankIdAsync(It.IsAny<int>(), It.IsAny<DateOnly>()), Times.Never);
+        _financial.Verify(f => f.ApplySettlementAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<DateTime>()), Times.Never);
     }
 
     [Fact]
-    public async Task Execute_PreservesSourceNumber_RecordsActor_AndDoesNotCreateFinancialPeriod()
+    public async Task Execute_PreservesSourceNumber_RecordsActor_AndLinksFinancialEffect()
     {
         var result = await Execute();
         Assert.True(result.IsSuccess, result.Message);
@@ -71,7 +76,8 @@ public class SettlementFinancialEligibilityTests
         Assert.NotNull(_item.ExecutedAt);
         Assert.Equal(DateTimeKind.Utc, _item.ExecutedAt.Value.Kind);
         Assert.Equal(7, _item.ExecutedByUserID);
-        _financial.Verify(f => f.CreateAsync(It.IsAny<PensionMS.Core.DTOs.Financial.CreateFinancialEntitlementDto>(), It.IsAny<int>()), Times.Never);
+        Assert.Equal(90, _item.FinancialEntitlementID);
+        _financial.Verify(f => f.ApplySettlementAsync(20, 10, 7, It.IsAny<DateTime>()), Times.Once);
         _unit.Verify(u => u.CommitAsync(), Times.Once);
     }
 
@@ -89,7 +95,8 @@ public class SettlementFinancialEligibilityTests
     [Fact]
     public async Task LowerRank_IsRejected()
     {
-        _item.ProcessedRank.RankLevel = 7;
+        _financial.Setup(f => f.ApplySettlementAsync(20, 10, 7, It.IsAny<DateTime>()))
+            .ReturnsAsync(ApiResponse<PensionMS.Core.DTOs.Financial.SettlementEntitlementResult>.Fail("لا يمكن تنفيذ تسوية تخفض الرتبة"));
         Assert.False((await Execute()).IsSuccess);
         Assert.Null(_item.ExecutedAt);
         _unit.Verify(u => u.SaveChangesAsync(), Times.Never);

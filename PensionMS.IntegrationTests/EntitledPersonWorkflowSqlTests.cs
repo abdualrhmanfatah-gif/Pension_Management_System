@@ -22,6 +22,7 @@ using PensionMS.Core.DTOs.Documents;
 using PensionMS.Core.DTOs.EntitledPersons;
 using PensionMS.Core.DTOs.SalaryRecipients;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Exceptions;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Time;
 using PensionMS.API.Controllers;
@@ -68,6 +69,11 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
             var missing = new MissingDocument { FileID = foreign.File, EntitledID = foreign.Person,
                 DocumentTypeID = DocumentTypeConstants.NationalId, Status = MissingDocumentStatusConstants.Pending };
             db.Add(missing);
+            db.FinancialEntitlements.AddRange(
+                new FinancialEntitlement { RetireeID = (await db.RetirementFiles.FindAsync(own.File))!.RetireeID,
+                    Amount = 120000, EffectiveDate = YemenTime.TodayDateTime.AddDays(-1) },
+                new FinancialEntitlement { RetireeID = (await db.RetirementFiles.FindAsync(own.File))!.RetireeID,
+                    Amount = 150000, EffectiveDate = YemenTime.TodayDateTime.AddDays(2) });
             await db.SaveChangesAsync();
             missingId = missing.MissingDocumentID;
         }
@@ -90,6 +96,7 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
         builder.Services.AddScoped<IFileReviewService, FileReviewService>();
         builder.Services.AddScoped<IDocumentService, DocumentService>();
         builder.Services.AddScoped<IEntitledPersonService, EntitledPersonService>();
+        builder.Services.AddScoped<IFinancialEntitlementService, FinancialEntitlementService>();
         var storage = new Mock<IFileStorageService>();
         storage.Setup(s => s.SaveFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(),
             It.IsAny<string[]?>(), It.IsAny<long?>())).ReturnsAsync("documents/http-proof-" + own.Person + ".pdf");
@@ -105,7 +112,8 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
         });
         builder.Services.AddAuthorization(o =>
         {
-            foreach (var code in codes) o.AddPolicy(code, p => p.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement(code)));
+            foreach (var code in codes.Append("File.View.Sensitive"))
+                o.AddPolicy(code, p => p.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement(code)));
         });
         await using var app = builder.Build();
         app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -148,6 +156,14 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         }
         Authenticate(own.Reviewer);
+        using (var response = await client.GetAsync($"/api/financial-entitlements/active/{(await GetRetireeIdAsync(own.File))}"))
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        using (var form = new MultipartFormDataContent())
+        {
+            form.Add(new StringContent("30000"), "entitledAmount");
+            using var response = await client.PutAsync($"/api/entitled-persons/{own.Person}", form);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        }
         using (var form = new MultipartFormDataContent())
         {
             form.Add(new StringContent("false"), "isEligible");
@@ -167,6 +183,7 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
             Assert.True(person.IsActive);
             Assert.Equal("اسم متكرر", person.FullName);
             Assert.Equal(SocialStatusConstants.Divorced, person.SocialStatusID);
+            Assert.Equal(25m, person.SharePercent);
             Assert.True(await db.Documents.AnyAsync(d => d.EntitledID == own.Person && d.DocumentTypeID == DocumentTypeConstants.DivorceCertificate));
         }
         await app.StopAsync();
@@ -404,6 +421,153 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
         Assert.Equal(0, (await verify.RetirementFiles.FindAsync(seed.File))!.MissingDocumentsCount);
     }
 
+    public static IEnumerable<object[]> AmountConversionCases()
+    {
+        foreach (var operation in new[] { "create", "update", "recipient" })
+            foreach (var scenario in new[] { "active", "same-day", "ended", "future-only", "missing", "exceeds" })
+                yield return [operation, scenario];
+    }
+
+    [Theory]
+    [MemberData(nameof(AmountConversionCases))]
+    public async Task AmountConversion_UsesActiveFinancialOwner_AndPersistsOrRejectsWithoutPartialEffects(string operation, string scenario)
+    {
+        var seed = await SeedAsync(active: true, recipient: false);
+        var foreign = await SeedAsync(active: true, recipient: false);
+        var day = YemenTime.TodayDateTime;
+        await using (var db = database.OpenContext())
+        {
+            var retireeId = (await db.RetirementFiles.FindAsync(seed.File))!.RetireeID;
+            var rank = new Rank { RankName = "رتبة مرجع الحصة", RankLevel = 1, BaseSalary = 999999 };
+            db.Ranks.Add(rank);
+            if (scenario is not ("missing" or "future-only"))
+            {
+                db.FinancialEntitlements.Add(new FinancialEntitlement { RetireeID = retireeId, Rank = rank, Amount = 90000,
+                    EffectiveDate = day.AddDays(scenario == "same-day" ? -2 : -10) });
+                await db.SaveChangesAsync();
+                db.FinancialEntitlements.Add(new FinancialEntitlement { RetireeID = retireeId, Rank = rank, Amount = 120000,
+                    EffectiveDate = day.AddDays(-2), EndDate = day.AddDays(scenario == "ended" ? -1 : 0) });
+                await db.SaveChangesAsync();
+            }
+            if (scenario != "missing")
+                db.FinancialEntitlements.Add(new FinancialEntitlement { RetireeID = retireeId, Rank = rank,
+                    Amount = 150000, EffectiveDate = day.AddDays(2) });
+            db.FinancialEntitlements.AddRange(
+                new FinancialEntitlement { RetireeID = retireeId, Rank = rank, Amount = 999999,
+                    EffectiveDate = day, IsDeleted = true, DeletedAt = DateTime.UtcNow, DeletedByUserID = seed.Actor },
+                new FinancialEntitlement { RetireeID = (await db.RetirementFiles.FindAsync(foreign.File))!.RetireeID,
+                    Amount = 888888, EffectiveDate = day });
+            await db.SaveChangesAsync();
+        }
+        var before = await ShareConversionProofAsync(seed.File);
+        var shouldSucceed = scenario is "active" or "same-day";
+        var amount = scenario == "exceeds" ? 130000m : 30000m;
+        int savedPersonId;
+        using (var services = new Services(database.OpenContext()))
+        {
+            var active = await services.Financial.GetActiveByRetireeIdAsync(await GetRetireeIdAsync(seed.File));
+            Assert.True(active.IsSuccess, active.Message);
+            if (scenario is "active" or "same-day" or "exceeds")
+            {
+                Assert.Equal(120000m, active.Data!.Amount);
+                Assert.True(active.Data.IsActive);
+                Assert.Equal("رتبة مرجع الحصة", active.Data.RankName);
+            }
+            else Assert.Null(active.Data);
+            var result = await ApplyAmountAsync(services, seed, operation, amount);
+            Assert.Equal(shouldSucceed, result.Success);
+            if (!shouldSucceed)
+                Assert.Contains(scenario == "exceeds" ? "يتجاوز" : "سارٍ", result.Message!);
+            savedPersonId = result.PersonId;
+        }
+        if (!shouldSucceed)
+            Assert.Equal(before, await ShareConversionProofAsync(seed.File));
+        else
+        {
+            await using var verify = database.OpenContext();
+            var share = operation == "recipient"
+                ? (await verify.SalaryRecipients.AsNoTracking().SingleAsync(r => r.FileID == seed.File)).SharePercent
+                : (await verify.EntitledPersons.AsNoTracking().SingleAsync(e => e.EntitledID == savedPersonId)).SharePercent;
+            Assert.Equal(25m, share);
+            var file = await verify.RetirementFiles.AsNoTracking().SingleAsync(f => f.FileID == seed.File);
+            Assert.Equal(FileReviewStatus.PendingReview, file.ReviewStatus);
+            Assert.True(await verify.PensionSuspensions.AnyAsync(s => s.FileID == seed.File && s.Status == SuspensionStatusConstants.Active));
+        }
+        await using var financialVerify = database.OpenContext();
+        var amounts = await financialVerify.FinancialEntitlements.AsNoTracking()
+            .Where(e => e.RetireeID == (financialVerify.RetirementFiles.Where(f => f.FileID == seed.File).Select(f => f.RetireeID).First()))
+            .OrderBy(e => e.EntitlementID).Select(e => e.Amount).ToListAsync();
+        Assert.Equal(scenario == "missing" ? Array.Empty<decimal>() : scenario == "future-only" ? new[] { 150000m } : new[] { 90000m, 120000m, 150000m }, amounts);
+    }
+
+    [Theory]
+    [InlineData("create")]
+    [InlineData("update")]
+    [InlineData("recipient")]
+    public async Task AmountConversion_RejectsForeignFileBeforeReadingOrSaving(string operation)
+    {
+        var seed = await SeedAsync(active: true, recipient: false);
+        var foreign = await SeedAsync();
+        int foreignBranch;
+        await using (var db = database.OpenContext())
+            foreignBranch = (await db.RetirementFiles.FindAsync(foreign.File))!.PensionBranchID;
+        var before = await ShareConversionProofAsync(seed.File);
+        using (var services = new Services(database.OpenContext(), branchId: foreignBranch))
+        {
+            Assert.Null((await services.Financial.GetActiveByRetireeIdAsync(await GetRetireeIdAsync(seed.File))).Data);
+            if (operation == "create")
+                await Assert.ThrowsAsync<EntityNotFoundException>(() => ApplyAmountAsync(services, seed, operation, 30000m));
+            else Assert.False((await ApplyAmountAsync(services, seed, operation, 30000m)).Success);
+        }
+        Assert.Equal(before, await ShareConversionProofAsync(seed.File));
+    }
+
+    private static async Task<(bool Success, string? Message, int PersonId)> ApplyAmountAsync(Services services, Seed seed, string operation, decimal amount)
+    {
+        if (operation == "create")
+        {
+            var result = await services.People.CreateAsync(new CreateEntitledPersonDto { FileID = seed.File,
+                FullName = "مستحق حصة", NationalID = "share-" + Guid.NewGuid().ToString("N")[..12], RelationshipID = 3,
+                DateOfBirth = YemenTime.Today.AddYears(-30), SocialStatusID = SocialStatusConstants.Divorced,
+                HealthStatusID = HealthStatusConstants.Healthy, EntitledAmount = amount }, seed.Actor);
+            return (result.IsSuccess, result.Message, result.Data?.EntitledID ?? 0);
+        }
+        if (operation == "update")
+        {
+            var result = await services.People.UpdateAsync(seed.Person, new UpdateEntitledPersonDto { EntitledAmount = amount }, seed.Actor);
+            return (result.IsSuccess, result.Message, seed.Person);
+        }
+        var recipient = await services.Recipients.CreateAsync(new CreateSalaryRecipientDto { FileID = seed.File,
+            EntitledID = seed.Person, StartDate = DateTime.UtcNow, EntitledAmount = amount }, seed.Actor);
+        return (recipient.IsSuccess, recipient.Message, seed.Person);
+    }
+
+    private async Task<int> GetRetireeIdAsync(int fileId)
+    {
+        await using var db = database.OpenContext();
+        return await db.RetirementFiles.Where(f => f.FileID == fileId).Select(f => f.RetireeID).SingleAsync();
+    }
+
+    private async Task<string> ShareConversionProofAsync(int fileId)
+    {
+        await using var db = database.OpenContext();
+        var retireeId = await db.RetirementFiles.Where(f => f.FileID == fileId).Select(f => f.RetireeID).SingleAsync();
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Financial = await db.FinancialEntitlements.AsNoTracking().Where(e => e.RetireeID == retireeId)
+                .OrderBy(e => e.EntitlementID).Select(e => new { e.EntitlementID, e.Amount, e.EffectiveDate, e.EndDate, e.RowVersion }).ToListAsync(),
+            File = await db.RetirementFiles.AsNoTracking().Where(f => f.FileID == fileId)
+                .Select(f => new { f.StatusID, f.ReviewStatus, f.LastReviewedFileState, f.RowVersion }).SingleAsync(),
+            People = await db.EntitledPersons.AsNoTracking().Where(e => e.FileID == fileId)
+                .OrderBy(e => e.EntitledID).Select(e => new { e.EntitledID, e.SharePercent, e.RowVersion }).ToListAsync(),
+            Recipients = await db.SalaryRecipients.CountAsync(r => r.FileID == fileId),
+            Reviews = await db.FileReviewItems.CountAsync(i => i.RetirementFileID == fileId),
+            Holds = await db.PensionSuspensions.CountAsync(s => s.FileID == fileId),
+            Audit = await db.ImmutableAuditLogs.CountAsync(), Notifications = await db.Notifications.CountAsync(),
+            Outbox = await db.NotificationOutbox.CountAsync()
+        });
+    }
+
     private async Task<Seed> SeedAsync(bool active = false, bool recipient = true)
     {
         await using var db = database.OpenContext();
@@ -452,10 +616,13 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
         public DocumentService Documents { get; }
         public EntitledPersonService People { get; }
         public SalaryRecipientService Recipients { get; }
-        public Services(PensionDbContext db, IEntitlementEngine? documentEngine = null)
+        public FinancialEntitlementService Financial { get; }
+        public Services(PensionDbContext db, IEntitlementEngine? documentEngine = null, int? branchId = null)
         {
             _unit = new(db);
-            var access = TestPensionAccess.All(_unit);
+            var scope = new Mock<ITestBranchScope>();
+            scope.Setup(s => s.GetCurrentBranchId()).Returns(branchId);
+            var access = branchId.HasValue ? TestPensionAccess.From(_unit, scope.Object) : TestPensionAccess.All(_unit);
             Engine = new(_unit);
             var missing = Missing = new MissingDocumentService(_unit, Engine, NullLogger<MissingDocumentService>.Instance, access);
             var review = new FileReviewService(_unit, access, missing);
@@ -464,8 +631,9 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
             Storage.Setup(s => s.DeleteFileAsync(It.IsAny<string>())).ReturnsAsync(true);
             Storage.Setup(s => s.GetFileUrl(It.IsAny<string>())).Returns((string p) => "/uploads/" + p);
             Documents = new(_unit, Storage.Object, documentEngine ?? Engine, review, access, Mock.Of<IImmutableAuditService>(), NullLogger<DocumentService>.Instance, missing);
-            People = new(_unit, Storage.Object, Documents, Engine, missing, review, NullLogger<EntitledPersonService>.Instance, access);
-            Recipients = new(_unit, Storage.Object, Documents, Engine, review, Mock.Of<INotificationService>(), access);
+            Financial = new(_unit, Mock.Of<INotificationService>(), Mock.Of<IImmutableAuditService>(), access);
+            People = new(_unit, Storage.Object, Documents, Engine, missing, review, NullLogger<EntitledPersonService>.Instance, access, Financial);
+            Recipients = new(_unit, Storage.Object, Documents, Engine, review, Mock.Of<INotificationService>(), access, Financial);
         }
         public void Dispose() => _unit.Dispose();
     }

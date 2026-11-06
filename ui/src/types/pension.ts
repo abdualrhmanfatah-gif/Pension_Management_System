@@ -319,23 +319,8 @@ export interface SuspensionStats {
 }
 
 // ══════════════════════════════════════════════════════════════
-// 5. الاستحقاقات المالية
+// 5. كشوفات الصرف
 // ══════════════════════════════════════════════════════════════
-
-/** استحقاق مالي */
-export interface FinancialEntitlementDetail {
-  entitlementID: number;
-  retireeId: number;
-  retireeName: string | null;
-  rankName: string | null;
-  amount: number;
-  effectiveDate: string;
-  endDate: string | null;
-  isActive: boolean;
-  isExpired: boolean;
-  notes: string | null;
-  createdAt: string;
-}
 
 /** كشف رواتب */
 export interface SalaryBatchDetail {
@@ -550,15 +535,6 @@ export interface CreateExemptionDto {
   directiveSource: string;
   exemptionDate: string;
   missingDocumentTypeIds?: number[];
-  notes?: string;
-}
-
-/** إنشاء استحقاق مالي */
-export interface CreateFinancialEntitlementDto {
-  retireeId: number;
-  amount: number;
-  effectiveDate: string;
-  endDate?: string;
   notes?: string;
 }
 

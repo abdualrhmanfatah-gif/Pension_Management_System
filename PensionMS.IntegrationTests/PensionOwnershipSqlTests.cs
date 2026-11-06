@@ -8,8 +8,10 @@ using PensionMS.Core.Entities;
 using PensionMS.Core.Exceptions;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Security;
+using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Repositories;
 using PensionMS.Infrastructure.Services.Pension.Beneficiaries;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 
 namespace PensionMS.IntegrationTests;
 
@@ -151,6 +153,108 @@ public class PensionOwnershipSqlTests(SqlTestDatabase database) : IClassFixture<
         Assert.Empty(statement.Entitlements);
         await Assert.ThrowsAsync<BranchScopeAccessException>(() => service.UpdateAsync(file.RetireeID,
             new PensionMS.Core.DTOs.Retirees.UpdateRetireeDto { FullName = "تعديل غير مسموح" }, 1));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task StatementAndFinancialReads_AgreeWithoutPricingWritingOrLeakingScope(int scenario)
+    {
+        await using var db = database.OpenContext();
+        var (file, other, _) = await SeedAsync(db, "statement-" + scenario);
+        var savedRank = new Rank { RankName = "رتبة الأثر " + scenario, RankLevel = 1, BaseSalary = 120 };
+        file.Rank = new Rank { RankName = "رتبة الملف " + scenario, RankLevel = 2, BaseSalary = 999 };
+        db.Add(savedRank);
+        await db.SaveChangesAsync();
+        var day = YemenTime.TodayDateTime;
+        var rows = new List<FinancialEntitlement>();
+        if (scenario < 2)
+        {
+            rows.Add(new() { RetireeID = file.RetireeID, Amount = 17, EffectiveDate = day.AddDays(-20),
+                EndDate = day.AddDays(-10) });
+            rows.Add(new() { RetireeID = file.RetireeID, Rank = savedRank, Amount = 90,
+                EffectiveDate = day.AddDays(-2), EndDate = day.AddDays(3) });
+            rows.Add(new() { RetireeID = file.RetireeID, Rank = savedRank, Amount = 120,
+                EffectiveDate = day.AddDays(-2), EndDate = day.AddDays(scenario == 0 ? 2 : -1) });
+            // Save in application order; identity is the existing same-day tie-breaker.
+            foreach (var row in rows)
+            {
+                db.FinancialEntitlements.Add(row);
+                await db.SaveChangesAsync();
+            }
+        }
+        if (scenario < 3)
+        {
+            var future = new FinancialEntitlement { RetireeID = file.RetireeID, Rank = savedRank,
+                Amount = 140, EffectiveDate = day.AddDays(1) };
+            db.FinancialEntitlements.Add(future);
+            await db.SaveChangesAsync();
+            rows.Add(future);
+        }
+        savedRank.BaseSalary = 999999;
+        await db.SaveChangesAsync();
+        var expected = rows.Select(e => (e.EntitlementID, e.RankID, e.Amount, e.EffectiveDate, e.EndDate)).ToArray();
+        db.ChangeTracker.Clear();
+        using var unit = new UnitOfWork(db);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var access = Access(unit, PermissionScope.Restricted([file.PensionBranchID]));
+        var retirees = new RetireeService(unit, Mock.Of<IFileStorageService>(), Mock.Of<IDocumentService>(),
+            Mock.Of<IMissingDocumentService>(), NullLogger<RetireeService>.Instance, cache, access);
+        var financial = new FinancialEntitlementService(unit, Mock.Of<INotificationService>(),
+            Mock.Of<IImmutableAuditService>(), access);
+
+        var statement = (await retirees.GetStatementAsync(file.RetireeID)).Data!;
+        var history = (await financial.GetByRetireeIdAsync(file.RetireeID)).Data!;
+        var search = (await financial.SearchAsync(file.Retiree.FullName)).Data!;
+        Assert.Equal(history.Select(e => e.EntitlementID), statement.Entitlements.Select(e => e.EntitlementID));
+        Assert.Equal(expected.Length, history.Count);
+        foreach (var summary in statement.Entitlements)
+        {
+            var detail = (await financial.GetByIdAsync(summary.EntitlementID)).Data!;
+            var listed = history.Single(e => e.EntitlementID == summary.EntitlementID);
+            var found = search.Single(e => e.EntitlementID == summary.EntitlementID);
+            var facts = (summary.RankName, summary.Amount, summary.EffectiveDate, summary.EndDate, summary.IsActive, summary.Status);
+            Assert.Equal(facts, (detail.RankName, detail.Amount, detail.EffectiveDate, detail.EndDate, detail.IsActive, detail.Status));
+            Assert.Equal(facts, (listed.RankName, listed.Amount, listed.EffectiveDate, listed.EndDate, listed.IsActive, listed.Status));
+            Assert.Equal(facts, (found.RankName, found.Amount, found.EffectiveDate, found.EndDate, found.IsActive, found.Status));
+            Assert.Equal(detail.RankID.HasValue ? savedRank.RankName : null, summary.RankName);
+            Assert.Equal(expected.Single(e => e.EntitlementID == detail.EntitlementID).Amount, detail.Amount);
+        }
+        var active = (await financial.GetActiveByRetireeIdAsync(file.RetireeID)).Data;
+        if (scenario == 0)
+        {
+            Assert.Equal(rows[2].EntitlementID, active!.EntitlementID);
+            Assert.Equal(120, active.Amount);
+            Assert.Equal("ساري", Assert.Single(statement.Entitlements.Where(e => e.IsActive)).Status);
+        }
+        else
+        {
+            Assert.Null(active);
+            Assert.DoesNotContain(statement.Entitlements, e => e.IsActive);
+        }
+        if (scenario == 1)
+            Assert.Equal("منتهٍ", statement.Entitlements.Single(e => e.EntitlementID == rows[2].EntitlementID).Status);
+        if (scenario < 3)
+            Assert.Equal("مستقبلي", statement.Entitlements.First().Status);
+
+        Assert.DoesNotContain(db.ChangeTracker.Entries(), e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+        await using var verified = database.OpenContext();
+        var persisted = await verified.FinancialEntitlements.Where(e => e.RetireeID == file.RetireeID)
+            .OrderBy(e => e.EntitlementID).ToListAsync();
+        Assert.Equal(expected, persisted.Select(e => (e.EntitlementID, e.RankID, e.Amount, e.EffectiveDate, e.EndDate)));
+
+        var foreignAccess = Access(unit, PermissionScope.Restricted([other.PensionBranchID]));
+        var foreignRetirees = new RetireeService(unit, Mock.Of<IFileStorageService>(), Mock.Of<IDocumentService>(),
+            Mock.Of<IMissingDocumentService>(), NullLogger<RetireeService>.Instance, cache, foreignAccess);
+        var foreignFinancial = new FinancialEntitlementService(unit, Mock.Of<INotificationService>(),
+            Mock.Of<IImmutableAuditService>(), foreignAccess);
+        Assert.Empty((await foreignRetirees.GetStatementAsync(file.RetireeID)).Data!.Entitlements);
+        Assert.Empty((await foreignFinancial.GetByRetireeIdAsync(file.RetireeID)).Data!);
+        Assert.Empty((await foreignFinancial.SearchAsync(file.Retiree.FullName)).Data!);
+        Assert.Null((await foreignFinancial.GetActiveByRetireeIdAsync(file.RetireeID)).Data);
+        if (rows.Count > 0) Assert.False((await foreignFinancial.GetByIdAsync(rows[0].EntitlementID)).IsSuccess);
     }
 
     private static IAccessiblePensionRepository Access(IUnitOfWork unit, PermissionScope scope)

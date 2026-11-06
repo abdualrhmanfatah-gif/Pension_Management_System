@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PensionMS.Core.Rules.Entitlements;
+using PensionMS.Core.Time;
 using PensionMS.Core.Entities;
 using Microsoft.Extensions.Caching.Memory;
 using PensionMS.Core.Constants;
@@ -77,8 +79,8 @@ public partial class DashboardService : IDashboardService
         var totalOpExpensesThisYear = await queries.Query(_unitOfWork.OperationalExpenses)
             .AsNoTracking().Where(e => !e.IsDeleted && e.ExpenseDate >= yearStart).SumAsync(e => (decimal?)e.Amount);
 
-        var activeEntitlements = await queries.Query(_unitOfWork.FinancialEntitlements)
-            .AsNoTracking().Where(e => !e.IsDeleted && e.EffectiveDate <= now && (e.EndDate == null || e.EndDate > now)).CountAsync();
+        var activeEntitlements = await PensionEntitlementRules.SelectOn(queries.Query(_unitOfWork.FinancialEntitlements), YemenTime.Today)
+            .AsNoTracking().CountAsync();
 
         var pendingSettlementsCount = await queries.Query(_unitOfWork.SettlementsBatches)
             .AsNoTracking().Where(b => !b.IsDeleted && b.Status != BatchStatusConstants.Approved && b.Status != BatchStatusConstants.LegacyApproved).CountAsync();
@@ -151,9 +153,8 @@ public partial class DashboardService : IDashboardService
         var activeGuardians = await queries.Query(_unitOfWork.Guardians)
             .AsNoTracking().CountAsync(g => !g.IsDeleted && g.IsActive);
 
-        var totalMonthlyAmount = await queries.Query(_unitOfWork.FinancialEntitlements)
+        var totalMonthlyAmount = await PensionEntitlementRules.SelectOn(queries.Query(_unitOfWork.FinancialEntitlements), YemenTime.Today)
             .AsNoTracking()
-            .Where(e => !e.IsDeleted && e.EndDate == null)
             .SumAsync(e => (decimal?)e.Amount) ?? 0m;
 
         var rankDist = (await files

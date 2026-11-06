@@ -225,6 +225,7 @@ public interface IUnitOfWork : IDisposable
     Task LockPayrollPeriodAsync(DateTime month);
     /// <summary>يحجز الاستحقاقات المالية للمتقاعد داخل معاملة نشطة لمنع تكرار الإنشاء المتزامن.</summary>
     Task LockRetireeEntitlementsAsync(int retireeId);
+    Task LockMilitaryNumberAsync(string normalizedNumber);
     /// <summary>Only the transaction owner commits. Does not implicitly call SaveChanges.</summary>
     Task CommitAsync();
     /// <summary>Only the transaction owner rolls back. Discard the operation context after failure; tracked values are not restored.</summary>

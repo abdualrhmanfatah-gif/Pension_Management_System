@@ -146,6 +146,8 @@ public class SettlementSummaryDto
 
 public class EntitlementSummaryDto
 {
+    public bool IsActive { get; set; }
+    public string Status { get; set; } = string.Empty;
     public int EntitlementID { get; set; }
     public string? RankName { get; set; }
     public decimal Amount { get; set; }

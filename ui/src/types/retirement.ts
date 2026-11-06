@@ -452,9 +452,17 @@ export interface NoteItem {
 }
 
 export interface FinancialEntitlement {
+    rankID: number | null;
+    rankName: string | null;
+    status: string;
+    fileID?: number | null;
+    fileNumber?: string | null;
+    militaryNumber?: string | null;
+    phone?: string | null;
+    agentName?: string | null;
     entitlementID: number;
     retireeID: number;
-    retireeFullName?: string;
+    retireeFullName?: string | null;
     amount: number;
     effectiveDate: string;
     endDate?: string | null;
@@ -462,6 +470,9 @@ export interface FinancialEntitlement {
     notes?: string | null;
     createdAt: string;
 }
+
+export type EntitlementSummary = Pick<FinancialEntitlement,
+    'entitlementID' | 'rankName' | 'amount' | 'effectiveDate' | 'endDate' | 'isActive' | 'status'>;
 
 export interface SalaryPaymentBatch {
     batchID: number;

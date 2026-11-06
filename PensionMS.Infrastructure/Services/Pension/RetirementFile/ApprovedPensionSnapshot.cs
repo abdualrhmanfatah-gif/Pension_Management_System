@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.EntityFrameworkCore;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
@@ -24,6 +25,20 @@ public sealed class ApprovedPensionSnapshot
         ReferenceHandler = ReferenceHandler.IgnoreCycles
     };
 
+    private static readonly JsonSerializerOptions PayrollJsonOptions = CreatePayrollOptions();
+
+    private static JsonSerializerOptions CreatePayrollOptions()
+    {
+        var resolver = new DefaultJsonTypeInfoResolver();
+        resolver.Modifiers.Add(type =>
+        {
+            if (type.Type != typeof(ApprovedPensionSnapshot)) return;
+            var financialEvidence = type.Properties.First(p => p.Name == nameof(Entitlements));
+            type.Properties.Remove(financialEvidence);
+        });
+        return new JsonSerializerOptions(JsonOptions) { TypeInfoResolver = resolver };
+    }
+
     public string Serialize() => JsonSerializer.Serialize(this, JsonOptions);
 
     public void MarkReviewed()
@@ -40,7 +55,12 @@ public sealed class ApprovedPensionSnapshot
         }
     }
 
-    public static ApprovedPensionSnapshot? Read(string? json)
+    public static ApprovedPensionSnapshot? Read(string? json) => Read(json, JsonOptions);
+
+    // Payroll consumes approved people/representation; financial evidence is read from its owner.
+    public static ApprovedPensionSnapshot? ReadForPayroll(string? json) => Read(json, PayrollJsonOptions);
+
+    private static ApprovedPensionSnapshot? Read(string? json, JsonSerializerOptions options)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;
         try
@@ -49,7 +69,7 @@ public sealed class ApprovedPensionSnapshot
             return document.RootElement.ValueKind == JsonValueKind.Object &&
                 document.RootElement.TryGetProperty(nameof(Version), out var version) &&
                 version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out var number) && number == 1
-                ? JsonSerializer.Deserialize<ApprovedPensionSnapshot>(json, JsonOptions) : null;
+                ? JsonSerializer.Deserialize<ApprovedPensionSnapshot>(json, options) : null;
         }
         catch (JsonException) { return null; }
     }

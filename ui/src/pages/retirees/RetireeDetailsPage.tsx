@@ -23,8 +23,10 @@ import {
     Skeleton} from "@/components/ui";
 import { BADGE_VARIANT,RETIREE_TAB } from "@/constants";
 import { useApiMutation } from "@/hooks";
+import { formatDateOnly } from "@/lib/date";
 import { formatDate, getDefaultDeceasedAvatar, getPhotoUrl, resolvePersonalPhotoPath } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
+import type { EntitlementSummary } from "@/types/retirement";
 
 // ─── Types ─────────────────────────────────────────────
 
@@ -54,7 +56,7 @@ interface Statement {
     approvalItems: ApprovalItem[];
     retirementFiles: RetirementFile[];
     settlements: Settlement[];
-    entitlements: Entitlement[];
+    entitlements: EntitlementSummary[];
 }
 
 interface ApprovalItem {
@@ -92,16 +94,6 @@ interface Settlement {
     processedRankName: string;
     notes: string;
     createdAt: string;
-}
-
-interface Entitlement {
-    entitlementTypeName: React.ReactNode;
-    isActive: boolean;
-    entitlementID: number;
-    rankName: string;
-    amount: number;
-    effectiveDate: string;
-    endDate: string | null;
 }
 
 /**
@@ -448,15 +440,15 @@ export function RetireeDetailsPage() {
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-border">
-                                            {statement.entitlements?.map((e: Entitlement) => (
+                                            {statement.entitlements?.map((e) => (
                                                 <tr key={e.entitlementID} className="hover:bg-muted/20 transition-colors text-start">
                                                     <td className="px-4 py-3 font-bold">{e.rankName || "—"}</td>
                                                     <td className="px-4 py-3 font-mono font-black text-primary">{e.amount.toLocaleString()} ر.ي</td>
-                                                    <td className="px-4 py-3 text-muted-foreground font-mono">{formatDate(e.effectiveDate)}</td>
-                                                    <td className="px-4 py-3 text-muted-foreground font-mono">{e.endDate ? formatDate(e.endDate) : "—"}</td>
+                                                    <td className="px-4 py-3 text-muted-foreground font-mono">{formatDateOnly(e.effectiveDate)}</td>
+                                                    <td className="px-4 py-3 text-muted-foreground font-mono">{e.endDate ? formatDateOnly(e.endDate) : "—"}</td>
                                                     <td className="px-4 py-3 text-start">
-                                                        <Badge variant={!e.endDate ? BADGE_VARIANT.SUCCESS : BADGE_VARIANT.GHOST} className="rounded-lg">
-                                                            {!e.endDate ? "نشط" : "منتهي"}
+                                                        <Badge variant={e.isActive ? BADGE_VARIANT.SUCCESS : BADGE_VARIANT.GHOST} className="rounded-lg">
+                                                            {e.status}
                                                         </Badge>
                                                     </td>
                                                 </tr>

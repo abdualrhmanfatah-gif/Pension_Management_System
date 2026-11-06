@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
     ArrowLeft,
     CheckCircle,
@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
 
 import { hrApi } from "@/api/hr";
 import {
@@ -55,7 +54,6 @@ const GENDER_OPTIONS = [
 export function MinistryReferralsPage() {
     const navigate = useNavigate();
     const canManage = useHasPermission("Ministry.Manage", "System.Admin");
-    const queryClient = useQueryClient();
     const { searchTerm, setSearchTerm, debouncedValue } =
         useDebouncedSearch();
     const searchInputRef = useRef<HTMLInputElement>(null);
@@ -221,22 +219,10 @@ export function MinistryReferralsPage() {
         return result;
     }, [items, processedFilter, categoryId, rankId, governorate, unitName, categories, ranks]);
 
-    const processMutation = useMutation({
-        mutationFn: (itemId: number) => ministryApi.processItem(itemId),
-        onSuccess: () => {
-            toast.success("تم التعليق كمعالج");
-            queryClient.invalidateQueries({
-                queryKey: ["ministry-batch-items"],
-            });
-            queryClient.invalidateQueries({
-                queryKey: ["ministry-all-items"],
-            });
-            queryClient.invalidateQueries({ queryKey: ["ministry-stats"] });
-        },
-        onError: () => {
-            toast.error("خطأ في المعالجة");
-        },
-    });
+    const processMutation = useApiMutation(
+        (itemId: number) => ministryApi.processItem(itemId),
+        { successMessage: "تمت معالجة الإحالة والتسويات التابعة" }
+    );
 
     const deleteItemMutation = useApiMutation(
         (itemId: number) => ministryApi.deleteManualItem(itemId),

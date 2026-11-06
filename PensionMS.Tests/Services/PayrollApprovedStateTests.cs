@@ -15,7 +15,7 @@ public class PayrollApprovedStateTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ApprovedState_IsTheOnlyCalculationSource_EvenDuringReview(bool pending)
+    public async Task StoredFinancialAmount_AndApprovedPeople_AreUsedDuringReview(bool pending)
     {
         var f = new RetirementLifecycleFixture();
         await SaveApprovedState(f);
@@ -33,7 +33,7 @@ public class PayrollApprovedStateTests
 
         Assert.Empty(result.SkippedItems);
         var item = Assert.Single(result.GeneratedItems);
-        Assert.Equal(1000m, item.Amount);
+        Assert.Equal(9000m, item.Amount);
         Assert.Equal(6, item.PaymentBookID);
         Assert.Equal(3, item.RecipientID);
         Assert.Equal(TransactionStatusConstants.PendingSend, item.StatusID);
@@ -55,8 +55,6 @@ public class PayrollApprovedStateTests
     public async Task UnreadableState_SkipsOnlyThisFile_WithoutLiveFallback(string json)
     {
         var f = new RetirementLifecycleFixture();
-        // Even a first-review file must not silently replace a stored, unreadable version.
-        f.File.PreviousStatusID = FileStatusConstants.New;
         f.File.LastReviewedFileState = json;
 
         var result = await Generate(f);
@@ -70,7 +68,6 @@ public class PayrollApprovedStateTests
 
     [Theory]
     [InlineData("Retiree")]
-    [InlineData("Entitlements")]
     [InlineData("Books")]
     [InlineData("Recipients")]
     [InlineData("EntitledPersons")]
@@ -92,7 +89,6 @@ public class PayrollApprovedStateTests
 
     [Theory]
     [InlineData("Retiree")]
-    [InlineData("Entitlements")]
     [InlineData("Books")]
     [InlineData("Recipients")]
     [InlineData("EntitledPersons")]
@@ -114,7 +110,6 @@ public class PayrollApprovedStateTests
 
     [Theory]
     [InlineData("Retiree")]
-    [InlineData("Entitlements")]
     [InlineData("Books")]
     [InlineData("Recipients")]
     [InlineData("EntitledPersons")]
@@ -125,7 +120,6 @@ public class PayrollApprovedStateTests
         await SaveApprovedState(f);
         var state = JsonNode.Parse(f.File.LastReviewedFileState!)!;
         if (section == "Retiree") state[section]!["RetireeID"] = 99;
-        else if (section == "Entitlements") state[section]![0]!["RetireeID"] = 99;
         else if (section is "Books" or "Recipients") state[section]![0]!["FileID"] = 99;
         else state[section] = JsonNode.Parse("[null]");
         f.File.LastReviewedFileState = state.ToJsonString();
@@ -138,10 +132,10 @@ public class PayrollApprovedStateTests
     }
 
     [Theory]
-    [InlineData(FileStatusConstants.Active, FileStatusConstants.New, FileReviewStatus.Approved)]
-    [InlineData(FileStatusConstants.Pending, FileStatusConstants.Active, FileReviewStatus.PendingReview)]
-    [InlineData(FileStatusConstants.Pending, FileStatusConstants.New, FileReviewStatus.Rejected)]
-    public async Task MissingApprovedState_OutsideFirstReview_SkipsFile(int status, int previous, FileReviewStatus review)
+    [InlineData(FileStatusConstants.Active, FileStatusConstants.New, FileReviewStatus.Approved, "لا توجد نسخة")]
+    [InlineData(FileStatusConstants.Pending, FileStatusConstants.Active, FileReviewStatus.PendingReview, "لا توجد نسخة")]
+    [InlineData(FileStatusConstants.Pending, FileStatusConstants.New, FileReviewStatus.Rejected, "لم يعتمد الملف")]
+    public async Task MissingApprovedState_SkipsFile(int status, int previous, FileReviewStatus review, string reason)
     {
         var f = new RetirementLifecycleFixture();
         f.File.StatusID = status;
@@ -151,30 +145,36 @@ public class PayrollApprovedStateTests
         var result = await Generate(f);
 
         Assert.Empty(result.GeneratedItems);
-        Assert.Contains("لا توجد نسخة", Assert.Single(result.SkippedItems).Reason);
+        Assert.Contains(reason, Assert.Single(result.SkippedItems).Reason);
         VerifyReadOnlySnapshotCalculation(f);
     }
 
-    [Fact]
-    public async Task FirstReview_ProducesOnlyAnUnsavedDraft_WithoutInventingAnApproval()
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("readable")]
+    [InlineData("corrupt")]
+    public async Task FirstReview_IsExcluded_WithoutCreatingDraftOrApproval(string evidence)
     {
         var f = new RetirementLifecycleFixture();
         f.File.PreviousStatusID = FileStatusConstants.New;
+        if (evidence == "readable") await SaveApprovedState(f);
+        if (evidence == "corrupt") f.File.LastReviewedFileState = "{";
+        var stored = f.File.LastReviewedFileState;
 
         var result = await Generate(f);
 
-        Assert.Empty(result.SkippedItems);
-        var item = Assert.Single(result.GeneratedItems);
-        Assert.Equal(1000m, item.Amount);
-        Assert.Equal(TransactionStatusConstants.PendingSend, item.StatusID);
-        Assert.Null(f.File.LastReviewedFileState);
+        Assert.Empty(result.GeneratedItems);
+        Assert.Contains("لم يعتمد الملف", Assert.Single(result.SkippedItems).Reason);
+        Assert.Equal(stored, f.File.LastReviewedFileState);
         Assert.Equal(FileReviewStatus.PendingReview, f.File.ReviewStatus);
         Assert.Equal(FileStatusConstants.Pending, f.File.StatusID);
-        f.Unit.Verify(u => u.SaveChangesAsync(), Times.Never);
+        VerifyReadOnlySnapshotCalculation(f);
     }
 
-    [Fact]
-    public async Task OneCorruptFile_DoesNotBlockOtherFilesInTheBatch()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OneUnapprovedOrCorruptFile_DoesNotBlockApprovedFilesInTheBatch(bool firstReview)
     {
         var f = new RetirementLifecycleFixture();
         var state = await ApprovedPensionSnapshot.CaptureAsync(f.Unit.Object, 1, 2);
@@ -187,7 +187,8 @@ public class PayrollApprovedStateTests
             StatusID = FileStatusConstants.Active, ReviewStatus = FileReviewStatus.Approved,
             LastReviewedFileState = state.Serialize()
         };
-        f.File.LastReviewedFileState = "{";
+        f.File.LastReviewedFileState = firstReview ? null : "{";
+        if (firstReview) f.File.PreviousStatusID = FileStatusConstants.New;
         Mock.Get(f.Unit.Object.RetirementFiles).Setup(r => r.Query())
             .Returns(new TestAsyncEnumerable<RetirementFile>([f.File, valid]));
         f.Unit.Invocations.Clear();
@@ -200,12 +201,12 @@ public class PayrollApprovedStateTests
     }
 
     [Fact]
-    public async Task Approval_ReplacesTheSourceForSubsequentGeneration()
+    public async Task Approval_DoesNotOwnTheFinancialPrice()
     {
         var f = new RetirementLifecycleFixture();
         await SaveApprovedState(f);
         f.Entitlements[0].Amount = 2000;
-        Assert.Equal(1000m, Assert.Single((await Generate(f)).GeneratedItems).Amount);
+        Assert.Equal(2000m, Assert.Single((await Generate(f)).GeneratedItems).Amount);
         f.AddItem();
 
         var approval = await f.Service.ApproveReviewAsync(1, 7);
@@ -214,12 +215,36 @@ public class PayrollApprovedStateTests
         Assert.Equal(2000m, Assert.Single((await Generate(f)).GeneratedItems).Amount);
     }
 
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("null")]
+    [InlineData("foreign")]
+    [InlineData("malformed")]
+    public async Task FinancialSnapshotEvidence_DoesNotSupplyOrBlockPayroll(string condition)
+    {
+        var f = new RetirementLifecycleFixture();
+        await SaveApprovedState(f);
+        var state = JsonNode.Parse(f.File.LastReviewedFileState!)!.AsObject();
+        if (condition == "missing") state.Remove("Entitlements");
+        else if (condition == "null") state["Entitlements"] = null;
+        else if (condition == "foreign") state["Entitlements"]![0]!["RetireeID"] = 99;
+        else state["Entitlements"] = "invalid financial evidence";
+        f.File.LastReviewedFileState = state.ToJsonString();
+        f.Entitlements[0].Amount = 2500;
+
+        var result = await Generate(f);
+
+        Assert.Equal(2500m, Assert.Single(result.GeneratedItems).Amount);
+        Assert.Empty(result.SkippedItems);
+        VerifyReadOnlySnapshotCalculation(f);
+    }
+
     private static async Task SaveApprovedState(RetirementLifecycleFixture f)
     {
         var state = await ApprovedPensionSnapshot.CaptureAsync(f.Unit.Object, f.File.FileID, f.File.RetireeID);
         state.MarkReviewed();
         f.File.LastReviewedFileState = state.Serialize();
-        // Verify generation itself does not read mutable financial tables.
+        // Generation must retain approved people and representation.
         f.Unit.Invocations.Clear();
     }
 
@@ -229,7 +254,8 @@ public class PayrollApprovedStateTests
 
     private static void VerifyReadOnlySnapshotCalculation(RetirementLifecycleFixture f)
     {
-        f.Unit.VerifyGet(u => u.FinancialEntitlements, Times.Never);
+        Mock.Get(f.Unit.Object.FinancialEntitlements).Verify(r => r.AddAsync(It.IsAny<FinancialEntitlement>()), Times.Never);
+        Mock.Get(f.Unit.Object.FinancialEntitlements).Verify(r => r.Update(It.IsAny<FinancialEntitlement>()), Times.Never);
         f.Unit.VerifyGet(u => u.SalaryRecipients, Times.Never);
         f.Unit.VerifyGet(u => u.PaymentBooks, Times.Never);
         f.Unit.VerifyGet(u => u.EntitledPersons, Times.Never);

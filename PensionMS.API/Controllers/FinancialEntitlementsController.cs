@@ -63,20 +63,6 @@ public class FinancialEntitlementsController : ControllerBase
     }
 
     /// <summary>
-    /// إنشاء استحقاق مالي جديد
-    /// </summary>
-    [HttpPost]
-    [Authorize(Policy = "File.Edit.FinancialData")]
-    public async Task<IActionResult> Create([FromBody] CreateFinancialEntitlementDto dto)
-    {
-        var userId = this.GetUserId();
-        var result = await _service.CreateAsync(dto, userId);
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetById), new { id = result.Data!.EntitlementID }, result)
-            : BadRequest(result);
-    }
-
-    /// <summary>
     /// إنهاء استحقاق مالي
     /// </summary>
     [HttpPut("{id:int}/end")]

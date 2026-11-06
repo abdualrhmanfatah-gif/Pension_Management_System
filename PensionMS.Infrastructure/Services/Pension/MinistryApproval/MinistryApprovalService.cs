@@ -20,14 +20,16 @@ public class MinistryApprovalService : IMinistryApprovalService
     private readonly ExcelReportExporter _excelExporter;
     private readonly PdfReportExporter _pdfExporter;
     private readonly ISettlementService _settlements;
+    private readonly IAccessiblePensionRepository _access;
 
-    public MinistryApprovalService(IUnitOfWork unitOfWork, INotificationService notificationService, ExcelReportExporter excelExporter, PdfReportExporter pdfExporter, ISettlementService settlements)
+    public MinistryApprovalService(IUnitOfWork unitOfWork, INotificationService notificationService, ExcelReportExporter excelExporter, PdfReportExporter pdfExporter, ISettlementService settlements, IAccessiblePensionRepository access)
     {
         _unitOfWork = unitOfWork;
         _notificationService = notificationService;
         _excelExporter = excelExporter;
         _pdfExporter = pdfExporter;
         _settlements = settlements;
+        _access = access;
     }
 
     public async Task<ApiResponse<List<MinistryApprovalBatchDto>>> GetAllBatchesAsync()
@@ -555,7 +557,11 @@ public class MinistryApprovalService : IMinistryApprovalService
         _unitOfWork.MinistryApprovalBatches.Update(batch);
     }
 
-    public async Task<ApiResponse<object>> ProcessItemAsync(int itemId, int processedByUserId)
+    public Task<ApiResponse<object>> ProcessItemAsync(int itemId, int processedByUserId) =>
+        PensionMS.Infrastructure.Data.UnitOfWorkTransaction.ExecuteAsync(_unitOfWork,
+            () => ProcessItemCoreAsync(itemId, processedByUserId));
+
+    private async Task<ApiResponse<object>> ProcessItemCoreAsync(int itemId, int processedByUserId)
     {
         var item = await _unitOfWork.MinistryApprovalItems.Query()
             .Include(i => i.Batch)
@@ -563,50 +569,51 @@ public class MinistryApprovalService : IMinistryApprovalService
         if (item == null) return ApiResponse<object>.Fail("القيد غير موجود");
         if (item.IsProcessed) return ApiResponse<object>.Fail("هذا القيد تمت معالجته مسبقاً");
 
-        await _unitOfWork.BeginTransactionAsync();
-        try
+        var access = await _access.ForPermissionAsync("Ministry.Manage");
+        var number = PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(item.MilitaryNumber);
+        if (string.IsNullOrWhiteSpace(number))
+        { return ApiResponse<object>.Fail("الرقم العسكري للإحالة مطلوب"); }
+        await _unitOfWork.LockMilitaryNumberAsync(number);
+        await _unitOfWork.MinistryApprovalItems.ReloadAsync(item);
+        if (item.IsProcessed || item.IsDeleted || PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(item.MilitaryNumber) != number)
+        { return ApiResponse<object>.Fail("القيد تمت معالجته بالتزامن"); }
+        var match = await access.FindEditableRetireeByMilitaryNumberAsync(number);
+        if (!match.IsSuccess)
+        { return ApiResponse<object>.Fail(match.Message!); }
+        var retiree = match.Data;
+        if (retiree == null)
         {
-            var retiree = await _unitOfWork.Retirees.Query().FirstOrDefaultAsync(r => r.MilitaryNumber == item.MilitaryNumber && !r.IsDeleted);
-            if (retiree == null)
-            {
-                retiree = Retiree.CreateFromApprovalItem(item);
-                await _unitOfWork.Retirees.AddAsync(retiree);
-                await _unitOfWork.SaveChangesAsync();
-            }
+            retiree = Retiree.CreateFromApprovalItem(item);
+            retiree.MilitaryNumber = number;
+            await _unitOfWork.Retirees.AddAsync(retiree);
+            await _unitOfWork.SaveChangesAsync();
+        }
 
-            item.IsProcessed = true;
-            item.ProcessedAt = DateTime.UtcNow;
-            item.ProcessedByUserID = processedByUserId;
-            _unitOfWork.MinistryApprovalItems.Update(item);
+        item.IsProcessed = true;
+        item.ProcessedAt = DateTime.UtcNow;
+        item.ProcessedByUserID = processedByUserId;
+        _unitOfWork.MinistryApprovalItems.Update(item);
+
+        await _unitOfWork.SaveChangesAsync();
+        var execution = await _settlements.ExecuteMatchingItemsAsync(retiree.RetireeID, processedByUserId);
+        if (!execution.IsSuccess)
+        {
+            return ApiResponse<object>.Fail(execution.Message!);
+        }
+
+        var batch = item.Batch;
+        if (batch != null)
+        {
+            batch.ProcessedCount = await _unitOfWork.MinistryApprovalItems.Query().CountAsync(i => i.BatchID == batch.BatchID && i.IsProcessed && !i.IsDeleted);
+            if (batch.ProcessedCount >= batch.TotalCount) batch.Status = BatchStatusConstants.Completed;
+            else batch.Status = BatchStatusConstants.Processing;
+            batch.UpdatedAt = DateTime.UtcNow;
+            _unitOfWork.MinistryApprovalBatches.Update(batch);
 
             await _unitOfWork.SaveChangesAsync();
-            var execution = await _settlements.ExecuteMatchingItemsAsync(retiree.RetireeID, processedByUserId);
-            if (!execution.IsSuccess)
-            {
-                await _unitOfWork.RollbackAsync();
-                return ApiResponse<object>.Fail(execution.Message!);
-            }
-
-            var batch = item.Batch;
-            if (batch != null)
-            {
-                batch.ProcessedCount = await _unitOfWork.MinistryApprovalItems.Query().CountAsync(i => i.BatchID == batch.BatchID && i.IsProcessed && !i.IsDeleted);
-                if (batch.ProcessedCount >= batch.TotalCount) batch.Status = BatchStatusConstants.Completed;
-                else batch.Status = BatchStatusConstants.Processing;
-                batch.UpdatedAt = DateTime.UtcNow;
-                _unitOfWork.MinistryApprovalBatches.Update(batch);
-                
-                await _unitOfWork.SaveChangesAsync();
-            }
-
-            await _unitOfWork.CommitAsync();
-            return ApiResponse<object>.Success(new { retireeID = retiree.RetireeID }, "تمت معالجة القيد بنجاح");
         }
-        catch (Exception ex)
-        {
-            await _unitOfWork.RollbackAsync();
-            return ApiResponse<object>.Fail("خطأ في معالجة القيد. يرجى المحاولة لاحقاً");
-        }
+
+        return ApiResponse<object>.Success(new { retireeID = retiree.RetireeID }, "تمت معالجة القيد بنجاح");
     }
 
     public async Task<ApiResponse<bool>> DeleteBatchAsync(int id, int userId)
@@ -745,73 +752,85 @@ public class MinistryApprovalService : IMinistryApprovalService
         return ApiResponse<PagedResult<ReconciliationRowDto>>.Success(result);
     }
 
-    public async Task<ApiResponse<int>> ProcessBulkApprovalsAsync(List<int> approvalIds, int userId)
+    public Task<ApiResponse<int>> ProcessBulkApprovalsAsync(List<int> approvalIds, int userId) =>
+        PensionMS.Infrastructure.Data.UnitOfWorkTransaction.ExecuteAsync(_unitOfWork,
+            () => ProcessBulkApprovalsCoreAsync(approvalIds, userId));
+
+    private async Task<ApiResponse<int>> ProcessBulkApprovalsCoreAsync(List<int> approvalIds, int userId)
     {
         if (approvalIds == null || !approvalIds.Any()) return ApiResponse<int>.Fail("لم يتم تحديد قيود");
-        await _unitOfWork.BeginTransactionAsync();
-        try {
-            var items = await _unitOfWork.MinistryApprovalItems.Query()
-                .Include(i => i.Batch)
-                .Where(i => approvalIds.Contains(i.ApprovalItemID) && !i.IsProcessed && !i.IsDeleted)
-                .ToListAsync();
-            if (!items.Any()) { await _unitOfWork.RollbackAsync(); return ApiResponse<int>.Fail("لا توجد قيود صالحة"); }
-            
-            var militaryNumbers = items.Select(i => i.MilitaryNumber).ToList();
-            var existingRetirees = await _unitOfWork.Retirees.Query()
-                .Where(r => militaryNumbers.Contains(r.MilitaryNumber!) && !r.IsDeleted)
-                .ToDictionaryAsync(r => r.MilitaryNumber!);
+        var items = await _unitOfWork.MinistryApprovalItems.Query()
+            .Include(i => i.Batch)
+            .Where(i => approvalIds.Contains(i.ApprovalItemID) && !i.IsProcessed && !i.IsDeleted)
+            .ToListAsync();
+        if (!items.Any()) { return ApiResponse<int>.Fail("لا توجد قيود صالحة"); }
 
-            foreach (var item in items) {
-                if (!existingRetirees.TryGetValue(item.MilitaryNumber, out var retiree)) {
+        var access = await _access.ForPermissionAsync("Ministry.Manage");
+        var numbers = items.Select(i => PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(i.MilitaryNumber)).ToList();
+        if (numbers.Any(string.IsNullOrWhiteSpace))
+        { return ApiResponse<int>.Fail("الرقم العسكري للإحالة مطلوب"); }
+        foreach (var number in numbers.Select(n => n!).Distinct().OrderBy(n => n, StringComparer.Ordinal))
+            await _unitOfWork.LockMilitaryNumberAsync(number);
+        var existingRetirees = new Dictionary<string, Retiree>(StringComparer.Ordinal);
+
+        foreach (var item in items) {
+            await _unitOfWork.MinistryApprovalItems.ReloadAsync(item);
+            if (item.IsProcessed || item.IsDeleted || !numbers.Contains(PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(item.MilitaryNumber)))
+            { return ApiResponse<int>.Fail("قيد تمت معالجته بالتزامن؛ أعد الطلب"); }
+            var number = PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(item.MilitaryNumber)!;
+            if (!existingRetirees.TryGetValue(number, out var retiree)) {
+                var match = await access.FindEditableRetireeByMilitaryNumberAsync(number);
+                if (!match.IsSuccess)
+                { return ApiResponse<int>.Fail(match.Message!); }
+                retiree = match.Data;
+                if (retiree == null)
+                {
                     retiree = Retiree.CreateFromApprovalItem(item);
+                    retiree.MilitaryNumber = number;
                     await _unitOfWork.Retirees.AddAsync(retiree);
-                    existingRetirees[item.MilitaryNumber] = retiree;
                 }
-                item.IsProcessed = true; item.ProcessedAt = DateTime.UtcNow; item.ProcessedByUserID = userId;
-                _unitOfWork.MinistryApprovalItems.Update(item);
-                
+                existingRetirees[number] = retiree;
             }
-            // تثبيت معرفات المتقاعدين وحالة الإحالة قبل تجهيز التسويات التابعة.
-            await _unitOfWork.SaveChangesAsync();
-            foreach (var retiree in existingRetirees.Values.DistinctBy(r => r.RetireeID))
+            item.IsProcessed = true; item.ProcessedAt = DateTime.UtcNow; item.ProcessedByUserID = userId;
+            _unitOfWork.MinistryApprovalItems.Update(item);
+
+        }
+        // تثبيت معرفات المتقاعدين وحالة الإحالة قبل تجهيز التسويات التابعة.
+        await _unitOfWork.SaveChangesAsync();
+        foreach (var retiree in existingRetirees.Values.DistinctBy(r => r.RetireeID).OrderBy(r => r.RetireeID))
+        {
+            var execution = await _settlements.ExecuteMatchingItemsAsync(retiree.RetireeID, userId);
+            if (!execution.IsSuccess)
             {
-                var execution = await _settlements.ExecuteMatchingItemsAsync(retiree.RetireeID, userId);
-                if (!execution.IsSuccess)
-                {
-                    await _unitOfWork.RollbackAsync();
-                    return ApiResponse<int>.Fail(execution.Message!);
-                }
+                return ApiResponse<int>.Fail(execution.Message!);
             }
+        }
 
-            foreach (var b in items.Select(i => i.Batch).Distinct()) {
-                if (b != null)
-                {
-                    b.ProcessedCount = await _unitOfWork.MinistryApprovalItems.Query().CountAsync(i => i.BatchID == b.BatchID && i.IsProcessed && !i.IsDeleted);
-                    if (b.ProcessedCount >= b.TotalCount) b.Status = BatchStatusConstants.Completed;
-                    _unitOfWork.MinistryApprovalBatches.Update(b);
-                }
-            }
-            await _unitOfWork.SaveChangesAsync();
-            await _unitOfWork.CommitAsync();
-
-            try
+        foreach (var b in items.Select(i => i.Batch).Distinct()) {
+            if (b != null)
             {
-                await _notificationService.NotifyRoleAsync("Admin", new CreateNotificationDto
-                {
-                    UserID = 0,
-                    Title = "معالجة جماعية لقيود الإحالة",
-                    Message = $"تمت معالجة {items.Count} قيد إحالة بنجاح.",
-                    Type = NotificationConstants.Types.Success,
-                    Category = NotificationConstants.Categories.Workflow,
-                    Priority = NotificationConstants.Priorities.Normal,
-                    ActorID = userId,
-                    RelatedRecordID = items.FirstOrDefault()?.BatchID ?? 0
-                });
+                b.ProcessedCount = await _unitOfWork.MinistryApprovalItems.Query().CountAsync(i => i.BatchID == b.BatchID && i.IsProcessed && !i.IsDeleted);
+                if (b.ProcessedCount >= b.TotalCount) b.Status = BatchStatusConstants.Completed;
+                _unitOfWork.MinistryApprovalBatches.Update(b);
             }
-            catch { }
+        }
+        await _unitOfWork.SaveChangesAsync();
 
-            return ApiResponse<int>.Success(items.Count, $"تمت معالجة {items.Count} قيد");
-        } catch (Exception ex) { await _unitOfWork.RollbackAsync(); return ApiResponse<int>.Fail("حدث خطأ أثناء العملية. يرجى المحاولة لاحقاً"); }
+        await _notificationService.EnqueueRoleAsync("Admin", new CreateNotificationDto
+        {
+            UserID = 0,
+            Title = "معالجة جماعية لقيود الإحالة",
+            Message = $"تمت معالجة {items.Count} قيد إحالة بنجاح.",
+            Type = NotificationConstants.Types.Success,
+            Category = NotificationConstants.Categories.Workflow,
+            Priority = NotificationConstants.Priorities.Normal,
+            ActorID = userId,
+            RelatedRecordID = items.FirstOrDefault()?.BatchID ?? 0
+        });
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return ApiResponse<int>.Success(items.Count, $"تمت معالجة {items.Count} قيد");
     }
 
     public async Task<ApiResponse<List<ForceAuditLogDto>>> GetBatchAuditTrailAsync(int batchId)

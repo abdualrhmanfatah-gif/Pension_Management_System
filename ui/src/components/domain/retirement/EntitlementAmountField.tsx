@@ -3,7 +3,7 @@ import { Percent } from "lucide-react";
 import { useId } from "react";
 import type { Ref } from "react";
 
-import { retirementApi } from "@/api/retirement";
+import { financialEntitlementsApi } from "@/api/financial-entitlements";
 import { FormField, Input } from "@/components/ui";
 
 interface EntitlementAmountFieldProps {
@@ -21,12 +21,11 @@ const numberFormat = new Intl.NumberFormat("ar-YE", { maximumFractionDigits: 2 }
 export function EntitlementAmountField({ retireeId, value, onChange, onBlur, inputRef, savedSharePercent, error }: EntitlementAmountFieldProps) {
     const id = useId();
     const { data, isLoading, isError, refetch } = useQuery({
-        queryKey: ["financial-entitlements", retireeId],
-        queryFn: () => retirementApi.getFinancialEntitlements(retireeId!),
+        queryKey: ["active-entitlement", retireeId],
+        queryFn: () => financialEntitlementsApi.getActive(retireeId!).then(response => response.data),
         enabled: !!retireeId,
     });
-    // The API returns the latest entitlement first, matching amount conversion on save.
-    const pensionAmount = data?.find(item => item.entitlementID > 0)?.amount;
+    const pensionAmount = data?.amount;
     const hasPension = pensionAmount != null && pensionAmount > 0;
     const savedAmount = hasPension && savedSharePercent != null
         ? (pensionAmount * savedSharePercent / 100).toFixed(2) : "";
@@ -54,7 +53,7 @@ export function EntitlementAmountField({ retireeId, value, onChange, onBlur, inp
             <p className="text-xs text-muted-foreground">
                 {isLoading ? "جارٍ تحميل إجمالي المعاش…" : isError ? "تعذر تحميل إجمالي المعاش." : hasPension
                     ? `من إجمالي معاش ${numberFormat.format(pensionAmount)} ريال. تُحسب النسبة تلقائياً عند الحفظ.`
-                    : "يجب تسجيل الاستحقاق المالي للمتقاعد أولاً لحساب حصة المستحق."}
+                    : "يجب وجود استحقاق مالي سارٍ للمتقاعد لحساب حصة المستحق."}
             </p>
             {savedSharePercent != null && <p className="text-xs text-muted-foreground">الحصة المحفوظة: {numberFormat.format(savedSharePercent)}٪. ترك المبلغ فارغاً يحافظ عليها.</p>}
             {isError && <button type="button" onClick={() => void refetch()} className="min-h-11 text-sm text-primary underline">إعادة المحاولة</button>}

@@ -191,18 +191,28 @@ public class RetirementFileEligibilityConsistencyTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Payroll_IncludesTheWholeEndDate_WithInitialDraftOrApprovedData(bool snapshot)
+    public async Task Payroll_IncludesMonthEnd_OnlyAfterFirstApproval(bool snapshot)
     {
         var f = new RetirementLifecycleFixture();
         f.File.StatusID = snapshot ? FileStatusConstants.Active : FileStatusConstants.Pending;
         f.File.PreviousStatusID = snapshot ? null : FileStatusConstants.New;
         f.File.ReviewStatus = snapshot ? FileReviewStatus.Approved : FileReviewStatus.PendingReview;
-        f.Entitlements[0].EndDate = YemenTime.TodayDateTime;
+        var today = YemenTime.Today;
+        f.Entitlements[0].EndDate = new DateTime(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month));
         if (snapshot)
             f.File.LastReviewedFileState = (await ApprovedPensionSnapshot.CaptureAsync(f.Unit.Object, 1, 2)).Serialize();
         var generated = await new PayrollGenerationService(f.Unit.Object).GenerateForBatchAsync(
             new SalaryPaymentBatch { BatchID = 1, BatchMonth = YemenTime.TodayDateTime }, DateTime.UtcNow, 7);
-        Assert.Equal(1000m, Assert.Single(generated.GeneratedItems).Amount);
+        if (snapshot)
+        {
+            Assert.Equal(1000m, Assert.Single(generated.GeneratedItems).Amount);
+            Assert.Empty(generated.SkippedItems);
+        }
+        else
+        {
+            Assert.Empty(generated.GeneratedItems);
+            Assert.Contains("لم يعتمد الملف", Assert.Single(generated.SkippedItems).Reason);
+        }
     }
 
     [Fact]

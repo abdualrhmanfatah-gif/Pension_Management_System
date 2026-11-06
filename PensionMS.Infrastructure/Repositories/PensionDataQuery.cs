@@ -291,6 +291,35 @@ internal sealed class PensionDataQuery(IUnitOfWork unitOfWork, PermissionScope s
             f.RetireeID == retireeId && !branches.Contains(f.PensionBranchID));
     }
 
+    public IQueryable<Retiree> EditableRetirees()
+    {
+        ResolveBranch();
+        var rows = unitOfWork.Retirees.Query().Where(r => !r.IsDeleted);
+        if (scope.AllBranches) return rows;
+        var branches = scope.BranchIds.ToArray();
+        return rows.Where(r => !unitOfWork.RetirementFiles.Query().Any(f => !f.IsDeleted &&
+            f.RetireeID == r.RetireeID && !branches.Contains(f.PensionBranchID)));
+    }
+
+    public async Task<PensionMS.Core.DTOs.Common.ApiResponse<Retiree?>> FindEditableRetireeByMilitaryNumberAsync(string militaryNumber)
+    {
+        var number = PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(militaryNumber);
+        if (string.IsNullOrWhiteSpace(number))
+            return PensionMS.Core.DTOs.Common.ApiResponse<Retiree?>.Fail("الرقم العسكري مطلوب");
+        var candidates = await unitOfWork.Retirees.Query().IgnoreQueryFilters().AsNoTracking()
+            .Where(PensionMS.Core.Helpers.StringHelpers.RetireeMilitaryNumberMayMatch(number))
+            .Select(r => new { r.RetireeID, r.MilitaryNumber, r.IsDeleted }).ToListAsync();
+        var matches = candidates.Where(r => PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(r.MilitaryNumber) == number)
+            .Take(2).ToList();
+        if (matches.Count > 1)
+            return PensionMS.Core.DTOs.Common.ApiResponse<Retiree?>.Fail("الرقم العسكري يطابق أكثر من هوية؛ تعذر إثبات المتقاعد");
+        var row = matches.SingleOrDefault();
+        if (row != null && (row.IsDeleted || !await CanEditRetireeAsync(row.RetireeID)))
+            throw new BranchScopeAccessException();
+        var retiree = row == null ? null : await EditableRetirees().FirstOrDefaultAsync(r => r.RetireeID == row.RetireeID);
+        return PensionMS.Core.DTOs.Common.ApiResponse<Retiree?>.Success(retiree);
+    }
+
     private IQueryable<AuditLog> ScopeAudit(IQueryable<AuditLog> query, int? branch)
     {
         // Audit payloads contain whole aggregate snapshots. A mixed-branch batch

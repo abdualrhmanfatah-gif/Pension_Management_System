@@ -501,6 +501,20 @@ public class UnitOfWork : IUnitOfWork
     public async Task BeginTransactionAsync()
         => _transaction = await _context.Database.BeginTransactionAsync();
 
+    public async Task LockMilitaryNumberAsync(string normalizedNumber)
+    {
+        if (!HasActiveTransaction) throw new InvalidOperationException("قفل الرقم العسكري يتطلب معاملة نشطة");
+        var normalized = PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(normalizedNumber);
+        if (string.IsNullOrWhiteSpace(normalized)) throw new ArgumentException("الرقم العسكري مطلوب", nameof(normalizedNumber));
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalized)));
+        var resource = $"PensionMS:MilitaryNumber:{digest}";
+        await _context.Database.ExecuteSqlInterpolatedAsync($@"
+            DECLARE @result int;
+            EXEC @result = sys.sp_getapplock @Resource={resource}, @LockMode='Exclusive',
+                @LockOwner='Transaction', @LockTimeout=30000;
+            IF @result < 0 THROW 51000, N'تعذر حجز هوية المتقاعد؛ أعد المحاولة', 1;");
+    }
+
     public void OnRollback(Func<Task> compensation)
     {
         if (!HasActiveTransaction) throw new InvalidOperationException("تسجيل التعويض يستلزم معاملة نشطة");

@@ -22,7 +22,7 @@ using PensionMS.Testing;
 
 namespace PensionMS.IntegrationTests;
 
-public class SettlementReferralPreservationSqlTests(SqlTestDatabase database) : IClassFixture<SqlTestDatabase>
+public partial class SettlementReferralPreservationSqlTests(SqlTestDatabase database) : IClassFixture<SqlTestDatabase>
 {
     [Theory]
     [InlineData("manual")]
@@ -30,7 +30,7 @@ public class SettlementReferralPreservationSqlTests(SqlTestDatabase database) : 
     [InlineData("upload")]
     [InlineData("individual")]
     [InlineData("bulk")]
-    public async Task EveryEntry_ExecutesOnce_PreservesReferralAndDefersFinancialChanges(string entry)
+    public async Task EveryEntry_ExecutesOnce_PreservesReferralAndCreatesLinkedFinancialEffect(string entry)
     {
         var scenario = await SeedAsync(entry);
         await using (var db = database.OpenContext())
@@ -45,19 +45,31 @@ public class SettlementReferralPreservationSqlTests(SqlTestDatabase database) : 
         Assert.Equal(scenario.ActorId, item.ExecutedByUserID);
         Assert.Equal(scenario.Number, item.MilitaryNumber);
         var from = SettlementExecutionRules.EffectiveFrom(item.ExecutedAt.Value);
-        Assert.True(from > PensionMS.Core.Time.YemenTime.Today);
+        Assert.Equal(PensionMS.Core.Time.YemenTime.Today, from);
+        Assert.NotNull(item.FinancialEntitlementID);
         var approval = await verify.MinistryApprovalItems.SingleAsync(a => a.ApprovalItemID == scenario.ApprovalId);
         Assert.Equal(scenario.OriginalRankId, approval.RankID);
         Assert.Equal(90000m, approval.Salary);
         Assert.Single(await verify.ImmutableAuditLogs.Where(a => a.EntityType == nameof(SettlementItem) && a.EntityId == item.SettlementItemID).ToListAsync());
-        Assert.False(await verify.FileReviewItems.AnyAsync());
-        Assert.False(await verify.PensionSuspensions.AnyAsync());
-        var periods = await verify.FinancialEntitlements.Where(e => e.RetireeID == retiree.RetireeID).ToListAsync();
-        if (scenario.RetireeId == 0) Assert.Empty(periods);
-        else
+        var file = await verify.RetirementFiles.SingleOrDefaultAsync(f => f.RetireeID == retiree.RetireeID);
+        if (file != null)
         {
-            Assert.Equal(90000m, Assert.Single(periods).Amount);
-            Assert.Null(periods[0].EndDate);
+            Assert.Equal(FileStatusConstants.Pending, file.StatusID);
+            Assert.Equal(FileReviewStatus.PendingReview, file.ReviewStatus);
+            Assert.True(await verify.FileReviewItems.AnyAsync(r => r.RetirementFileID == file.FileID));
+            Assert.True(await verify.PensionSuspensions.AnyAsync(h => h.FileID == file.FileID));
+        }
+        var periods = await verify.FinancialEntitlements.Where(e => e.RetireeID == retiree.RetireeID).ToListAsync();
+        Assert.Equal(2, periods.Count);
+        var effect = Assert.Single(periods.Where(e => e.EntitlementID == item.FinancialEntitlementID));
+        Assert.Equal(120000m, effect.Amount);
+        Assert.Equal(item.ProcessedRankID, effect.RankID);
+        Assert.Equal(from.ToDateTime(TimeOnly.MinValue), effect.EffectiveDate);
+        var baseline = Assert.Single(periods.Where(e => e.EntitlementID != effect.EntitlementID));
+        Assert.Equal(90000m, baseline.Amount);
+        Assert.Equal(effect.EffectiveDate.AddDays(-1), baseline.EndDate);
+        if (scenario.RetireeId != 0)
+        {
             Assert.Equal(scenario.OriginalRankId, (await verify.RetirementFiles.SingleAsync(f => f.RetireeID == retiree.RetireeID)).RankID);
         }
     }
@@ -138,7 +150,7 @@ public class SettlementReferralPreservationSqlTests(SqlTestDatabase database) : 
         var retiree = await db.Retirees.SingleAsync(r => r.MilitaryNumber == scenario.Number);
         await Assert.ThrowsAsync<PensionMS.Core.Exceptions.BranchScopeAccessException>(() => service.ExecuteItemAsync(
             new() { SettlementItemID = scenario.ItemId, RetireeID = retiree.RetireeID }, scenario.ActorId));
-        access.Verify(a => a.ForPermissionAsync("Ministry.Manage"), Times.Once);
+        access.Verify(a => a.ForPermissionAsync("Ministry.Manage"), Times.Exactly(2));
     }
 
     [Fact]
@@ -162,14 +174,20 @@ public class SettlementReferralPreservationSqlTests(SqlTestDatabase database) : 
     {
         access ??= TestPensionAccess.All(unit);
         var audit = new ImmutableAuditService(db);
-        var financial = new FinancialEntitlementService(unit, Mock.Of<IMissingDocumentService>(),
-            Mock.Of<INotificationService>(), audit, NullLogger<FinancialEntitlementService>.Instance, access);
-        return new(unit, new SettlementRepository(db), financial, Mock.Of<INotificationService>(),
+        var notifications = Notifications(unit);
+        var financial = new FinancialEntitlementService(unit, notifications, audit, access);
+        return new(unit, new SettlementRepository(db), financial, notifications,
             Mock.Of<IJournalEntryService>(), audit, new MemoryCache(new MemoryCacheOptions()),
             Mock.Of<IMissingDocumentService>(), new ExcelReportExporter(new ExcelReportTemplate()), access);
     }
+    private static INotificationService Notifications(IUnitOfWork unit) =>
+        new PensionMS.Infrastructure.Services.Notifications.NotificationService(unit,
+            Mock.Of<Microsoft.AspNetCore.SignalR.IHubContext<PensionMS.Infrastructure.Services.Notifications.NotificationHub,
+                PensionMS.Core.Interfaces.Notifications.INotificationClient>>(),
+            Mock.Of<IFileStorageService>(), TestPensionAccess.AllowAllPermissions());
+
     private static MinistryApprovalService Ministry(IUnitOfWork unit, ISettlementService service) =>
-        new(unit, Mock.Of<INotificationService>(), new ExcelReportExporter(new ExcelReportTemplate()), new PdfReportExporter(), service);
+        new(unit, Notifications(unit), new ExcelReportExporter(new ExcelReportTemplate()), new PdfReportExporter(), service, TestPensionAccess.All(unit));
 
     private static async Task<bool> ApplyAsync(IUnitOfWork unit, PensionDbContext db, Scenario scenario, string entry)
     {
@@ -219,10 +237,10 @@ public class SettlementReferralPreservationSqlTests(SqlTestDatabase database) : 
         if (item != null) db.Add(item);
         if (retiree != null)
         {
-            db.Add(new RetirementFile { Retiree = retiree, Rank = original, FileNumber = suffix,
+            db.Add(new RetirementFile { Retiree = retiree, Rank = original, FileNumber = suffix, AssignedEmployee = user,
                 PensionBranch = new PensionFundBranch { BranchName = suffix, IsActive = true },
                 StatusID = FileStatusConstants.Active, ReviewStatus = FileReviewStatus.Approved });
-            db.Add(new FinancialEntitlement { Retiree = retiree, Amount = 90000, EffectiveDate = new(2020, 1, 1) });
+            db.Add(new FinancialEntitlement { Retiree = retiree, Rank = original, Amount = 90000, EffectiveDate = new(2020, 1, 1) });
         }
         await db.SaveChangesAsync();
         return new(user.UserID, approval.ApprovalItemID, retiree?.RetireeID ?? 0, item?.SettlementItemID ?? 0,

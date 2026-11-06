@@ -7,7 +7,6 @@ import type { RecentActivity } from "@/types/dashboard";
 import type {
   CreateEntitledPersonDto,
   CreateExemptionDto,
-  CreateFinancialEntitlementDto,
   CreateSuspensionDto,
   DocumentUploadStats,
   EndSuspensionDto,
@@ -15,7 +14,6 @@ import type {
   EntitledPersonDetail,
   ExemptionDetail,
   // الاستحقاقات
-  FinancialEntitlementDetail,
   // التسوية  MinistryApprovalBatch,
   MinistryReferral,
   // أنواع مشتركة
@@ -351,35 +349,8 @@ export const exemptionApi = {
 };
 
 // ══════════════════════════════════════════════════════════════
-// 5. الاستحقاقات المالية
+// 5. كشوفات الصرف
 // ══════════════════════════════════════════════════════════════
-
-export const financialEntitlementApi = {
-  /** جلب الاستحقاقات لمتقاعد */
-  getByRetireeId: (retireeId: number) =>
-    api.get<{ data: FinancialEntitlementDetail[] }>(`/financial-entitlements/by-retiree/${retireeId}`)
-      .then(r => r.data.data),
-
-  /** جلب تفاصيل استحقاق */
-  getById: (id: number) =>
-    api.get<{ data: FinancialEntitlementDetail }>(`/financial-entitlements/${id}`)
-      .then(r => r.data.data),
-
-  /** إنشاء استحقاق */
-  create: (dto: CreateFinancialEntitlementDto) =>
-    api.post<{ data: FinancialEntitlementDetail }>("/financial-entitlements", dto)
-      .then(r => r.data.data),
-
-  /** تحديث استحقاق */
-  update: (id: number, dto: Partial<CreateFinancialEntitlementDto>) =>
-    api.put<{ data: boolean }>(`/financial-entitlements/${id}`, dto)
-      .then(r => r.data.data),
-
-  /** إنهاء استحقاق */
-  end: (id: number, data: { endDate: string; reason?: string }) =>
-    api.put<{ data: boolean }>(`/financial-entitlements/${id}/end`, data)
-      .then(r => r.data.data),
-};
 
 export const salaryBatchApi = {
   /** جلب كشوفات الصرف */

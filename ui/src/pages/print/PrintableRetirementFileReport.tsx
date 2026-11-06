@@ -6,8 +6,10 @@ import type {
     RetirementFileSummary,
     SalaryRecipientForPrint} from "@/components/domain/print/print.types";
 import { PRINT_STYLES } from "@/components/domain/print/print.utils";
+import { formatDateOnly } from "@/lib/date";
 import { formatDate, getDocumentUrl } from "@/lib/utils";
 import { useAuthStore } from "@/stores/authStore";
+import type { FinancialEntitlement } from "@/types/retirement";
 
 const { TB, CELL, LBL, VAL, SECTION_HEADER } = PRINT_STYLES;
 
@@ -33,7 +35,7 @@ interface PrintableRetirementFileReportProps {
     entitled: EntitledForPrint[];
     agents: AgentForPrint[];
     guardians: GuardianForPrint[];
-    financial: { totalAmount?: number; amount?: number; effectiveDate?: string } | null | undefined;
+    financial: Pick<FinancialEntitlement, 'amount' | 'effectiveDate'> | null | undefined;
     recipients: SalaryRecipientForPrint[];
     paymentBooks?: { bookNumber?: string; status?: string; bookType?: string; recipientName?: string | null; issueDate?: string; expiryDate?: string }[];
 }
@@ -285,11 +287,11 @@ export function PrintableRetirementFileReport({
                                     <td className={`${LBL} ${TB}`}>إجمالي المعاش التقاعدي</td>
 
                                     <td className={`${VAL} text-[16px] font-black text-primary ${TB}`}>
-                                        {financial.totalAmount?.toLocaleString("ar-YE") || financial.amount?.toLocaleString("ar-YE") || 0} ر.ي
+                                        {financial.amount.toLocaleString("ar-YE")} ر.ي
                                     </td>
                                     <td className={`${LBL} ${TB}`}>تاريخ السريان</td>
                                     <td className={`${VAL}`}>
-                                        {financial.effectiveDate ? formatDate(financial.effectiveDate) : "---"}
+                                        {formatDateOnly(financial.effectiveDate)}
                                     </td>
                                 </tr>
                             )}

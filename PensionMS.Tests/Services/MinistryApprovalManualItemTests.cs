@@ -188,7 +188,7 @@ public class MinistryApprovalManualItemTests
             unitOfWork.Object,
             notifications.Object,
             new ExcelReportExporter(new ExcelReportTemplate()),
-            new PdfReportExporter(), Mock.Of<ISettlementService>());
+            new PdfReportExporter(), Mock.Of<ISettlementService>(), PensionMS.Testing.TestPensionAccess.All(unitOfWork.Object));
 
         return (service, batch, items);
     }

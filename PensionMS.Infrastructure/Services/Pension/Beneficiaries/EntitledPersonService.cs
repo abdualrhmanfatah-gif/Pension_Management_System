@@ -20,6 +20,7 @@ public class EntitledPersonService : IEntitledPersonService
     private readonly IFileStorageService _fileStorage;
     private readonly IDocumentService _documentService;
     private readonly IEntitlementEngine _entitlementEngine;
+    private readonly IFinancialEntitlementService _financialEntitlementService;
     private readonly IMissingDocumentService _missingDocumentService;
     private readonly IFileReviewService _reviewService;
     private readonly ILogger<EntitledPersonService> _logger;
@@ -31,13 +32,15 @@ public class EntitledPersonService : IEntitledPersonService
         IEntitlementEngine entitlementEngine,
         IMissingDocumentService missingDocumentService,
         IFileReviewService reviewService,
-        ILogger<EntitledPersonService> logger, IAccessiblePensionRepository access)
+        ILogger<EntitledPersonService> logger, IAccessiblePensionRepository access,
+        IFinancialEntitlementService financialEntitlementService)
     {
         _access = access;
         _unitOfWork = unitOfWork;
         _fileStorage = fileStorage;
         _documentService = documentService;
         _entitlementEngine = entitlementEngine;
+        _financialEntitlementService = financialEntitlementService;
         _missingDocumentService = missingDocumentService;
         _reviewService = reviewService;
         _logger = logger;
@@ -127,15 +130,13 @@ public class EntitledPersonService : IEntitledPersonService
         decimal? sharePercent = dto.SharePercent;
         if (dto.EntitledAmount.HasValue && dto.EntitledAmount > 0)
         {
-            // جلب آخر حق مالي نشط للمتقاعد
-            var entitlement = await queries.Query(_unitOfWork.FinancialEntitlements)
-                .AsNoTracking()
-                .Where(e => e.RetireeID == file.RetireeID && !e.IsDeleted)
-                .OrderByDescending(e => e.EffectiveDate)
-                .FirstOrDefaultAsync();
+            var financial = await _financialEntitlementService.GetActiveByRetireeIdAsync(file.RetireeID);
+            if (!financial.IsSuccess)
+                return ApiResponse<EntitledPersonDto>.Fail(financial.Message!);
+            var entitlement = financial.Data;
 
             if (entitlement == null || entitlement.Amount <= 0)
-                return ApiResponse<EntitledPersonDto>.Fail("يجب تسجيل معاش مالي للمتقاعد قبل إدخال مبلغ المستحق");
+                return ApiResponse<EntitledPersonDto>.Fail("يجب وجود استحقاق مالي سارٍ للمتقاعد قبل إدخال مبلغ المستحق");
             if (dto.EntitledAmount > entitlement.Amount)
                 return ApiResponse<EntitledPersonDto>.Fail("مبلغ المستحق لا يمكن أن يتجاوز إجمالي المعاش");
             sharePercent = Math.Round((dto.EntitledAmount.Value / entitlement.Amount) * 100, 2);
@@ -282,14 +283,13 @@ public class EntitledPersonService : IEntitledPersonService
 
             if (file != null)
             {
-                var entitlement = await queries.Query(_unitOfWork.FinancialEntitlements)
-                    .AsNoTracking()
-                    .Where(e => e.RetireeID == file.RetireeID && !e.IsDeleted)
-                    .OrderByDescending(e => e.EffectiveDate)
-                    .FirstOrDefaultAsync();
+                var financial = await _financialEntitlementService.GetActiveByRetireeIdAsync(file.RetireeID);
+                if (!financial.IsSuccess)
+                    return ApiResponse<EntitledPersonDto>.Fail(financial.Message!);
+                var entitlement = financial.Data;
 
                 if (entitlement == null || entitlement.Amount <= 0)
-                    return ApiResponse<EntitledPersonDto>.Fail("يجب تسجيل معاش مالي للمتقاعد قبل إدخال مبلغ المستحق");
+                    return ApiResponse<EntitledPersonDto>.Fail("يجب وجود استحقاق مالي سارٍ للمتقاعد قبل إدخال مبلغ المستحق");
                 if (dto.EntitledAmount > entitlement.Amount)
                     return ApiResponse<EntitledPersonDto>.Fail("مبلغ المستحق لا يمكن أن يتجاوز إجمالي المعاش");
                 ep.SharePercent = Math.Round((dto.EntitledAmount.Value / entitlement.Amount) * 100, 2);

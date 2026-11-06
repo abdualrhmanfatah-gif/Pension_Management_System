@@ -48,6 +48,7 @@ public class SettlementItem : ISoftDeletable
     public DateTime? UpdatedAt { get; set; }
 
     public DateTime? ExecutedAt { get; set; }
+    public int? FinancialEntitlementID { get; set; }
     public int? ExecutedByUserID { get; set; }
     public virtual User? ExecutedByUser { get; set; }
 

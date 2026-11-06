@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller,useForm } from "react-hook-form";
 import { z } from "zod";
 
-import api from "@/api/axios";
+import { financialEntitlementsApi } from "@/api/financial-entitlements";
 import { BaseFormDialog } from "@/components/ui/BaseFormDialog";
 import { FormField } from "@/components/ui/FormField";
 import { DateInput } from "@/components/ui/Input";
@@ -30,7 +30,7 @@ export function EndFinancialEntitlementDialog({ open, onOpenChange, onSaved, ent
     });
 
     const mutation = useApiMutation(
-        (data: FormValues) => api.put(`/financial-entitlements/${entitlementId}/end`, data),
+        (data: FormValues) => financialEntitlementsApi.end(entitlementId!, data),
         {
             successMessage: "تم إنهاء الاستحقاق",
             onSuccess: () => {

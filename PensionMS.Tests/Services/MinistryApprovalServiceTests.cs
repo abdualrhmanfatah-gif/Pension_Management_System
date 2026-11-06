@@ -122,6 +122,6 @@ public class MinistryApprovalServiceTests
         return new MinistryApprovalService(unit.Object, Mock.Of<INotificationService>(),
             new PensionMS.Infrastructure.Reporting.Exporters.ExcelReportExporter(
                 new PensionMS.Infrastructure.Reporting.Exporters.ExcelReportTemplate()),
-            new PensionMS.Infrastructure.Reporting.Exporters.PdfReportExporter(), Mock.Of<ISettlementService>());
+            new PensionMS.Infrastructure.Reporting.Exporters.PdfReportExporter(), Mock.Of<ISettlementService>(), PensionMS.Testing.TestPensionAccess.All(unit.Object));
     }
 }

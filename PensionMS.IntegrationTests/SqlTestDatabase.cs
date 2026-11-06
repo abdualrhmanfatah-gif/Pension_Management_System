@@ -25,7 +25,10 @@ public sealed class SqlTestDatabase : IAsyncLifetime
             .UseSqlServer(_connectionString, sql => sql.CommandTimeout(120))
             .AddInterceptors(interceptors).Options);
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync() => InitializeAsync(options => new PensionDbContext(options));
+
+    public async Task InitializeAsync<TContext>(Func<DbContextOptions<PensionDbContext>, TContext> factory)
+        where TContext : PensionDbContext
     {
         var configured = Environment.GetEnvironmentVariable("PENSIONMS_TEST_SQLSERVER");
         if (string.IsNullOrWhiteSpace(configured))
@@ -41,7 +44,7 @@ public sealed class SqlTestDatabase : IAsyncLifetime
         _connectionString = builder.ConnectionString;
         try
         {
-            await using var db = OpenContext();
+            await using var db = OpenContext(factory);
             // Use the real relational schema. Legacy RolePermissions seed data refers to
             // permissions absent from HasData; authorization tests seed their own roles.
             var model = db.GetService<IDesignTimeModel>().Model;

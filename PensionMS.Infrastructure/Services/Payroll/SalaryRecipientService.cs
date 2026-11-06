@@ -19,16 +19,18 @@ public class SalaryRecipientService : ISalaryRecipientService
     private readonly IFileStorageService _fileStorage;
     private readonly IDocumentService _documentService;
     private readonly IEntitlementEngine _entitlementEngine;
+    private readonly IFinancialEntitlementService _financialEntitlementService;
     private readonly IFileReviewService _reviewService;
     private readonly INotificationService _notificationService;
     private readonly IAccessiblePensionRepository _access;
 
-    public SalaryRecipientService(IUnitOfWork unitOfWork, IFileStorageService fileStorage, IDocumentService documentService, IEntitlementEngine entitlementEngine, IFileReviewService reviewService, INotificationService notificationService, IAccessiblePensionRepository access)
+    public SalaryRecipientService(IUnitOfWork unitOfWork, IFileStorageService fileStorage, IDocumentService documentService, IEntitlementEngine entitlementEngine, IFileReviewService reviewService, INotificationService notificationService, IAccessiblePensionRepository access, IFinancialEntitlementService financialEntitlementService)
     {
         _unitOfWork = unitOfWork;
         _fileStorage = fileStorage;
         _documentService = documentService;
         _entitlementEngine = entitlementEngine;
+        _financialEntitlementService = financialEntitlementService;
         _reviewService = reviewService;
         _notificationService = notificationService;
         _access = access;
@@ -148,13 +150,12 @@ public class SalaryRecipientService : ISalaryRecipientService
         decimal? calculatedSharePercent = dto.SharePercent;
         if (dto.EntitledID.HasValue && dto.EntitledAmount.HasValue)
         {
-            var entitlement = await _unitOfWork.FinancialEntitlements.Query()
-                .AsNoTracking()
-                .Where(e => e.RetireeID == file.RetireeID && !e.IsDeleted)
-                .OrderByDescending(e => e.EffectiveDate)
-                .FirstOrDefaultAsync();
+            var financial = await _financialEntitlementService.GetActiveByRetireeIdAsync(file.RetireeID);
+            if (!financial.IsSuccess)
+                return ApiResponse<SalaryRecipientDto>.Fail(financial.Message!);
+            var entitlement = financial.Data;
             if (entitlement == null || entitlement.Amount <= 0)
-                return ApiResponse<SalaryRecipientDto>.Fail("يجب تسجيل معاش مالي للمتقاعد قبل إدخال مبلغ المستحق");
+                return ApiResponse<SalaryRecipientDto>.Fail("يجب وجود استحقاق مالي سارٍ للمتقاعد قبل إدخال مبلغ المستحق");
             if (dto.EntitledAmount > entitlement.Amount)
                 return ApiResponse<SalaryRecipientDto>.Fail("مبلغ المستحق لا يمكن أن يتجاوز إجمالي المعاش");
             calculatedSharePercent = Math.Round((dto.EntitledAmount.Value / entitlement.Amount) * 100, 2);

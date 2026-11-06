@@ -21,4 +21,7 @@ public interface IPensionDataQuery
     bool IsRestricted(int? branchId = null);
     Task<bool> CanAccessDocumentOwnerAsync(Document owner);
     Task<bool> CanEditRetireeAsync(int retireeId);
+    /// <summary>نطاق أوامر المتقاعد، بما فيها الهوية قبل الملف، دون توسيع القراءات العامة.</summary>
+    IQueryable<Retiree> EditableRetirees();
+    Task<PensionMS.Core.DTOs.Common.ApiResponse<Retiree?>> FindEditableRetireeByMilitaryNumberAsync(string militaryNumber);
 }

@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using PensionMS.Core.Constants;
 using PensionMS.Core.Rules.Entitlements;
 using PensionMS.Core.DTOs.Common;
@@ -7,8 +6,6 @@ using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
-using PensionMS.Core.Helpers;
-using PensionMS.Core.Rules.RetirementFiles;
 
 namespace PensionMS.Infrastructure.Services.Pension.Entitlements;
 
@@ -16,378 +13,264 @@ public class FinancialEntitlementService : IFinancialEntitlementService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAccessiblePensionRepository _access;
-    private readonly IMissingDocumentService _missingDocumentService;
     private readonly INotificationService _notificationService;
     private readonly IImmutableAuditService _auditService;
-    private readonly ILogger<FinancialEntitlementService> _logger;
 
-    public FinancialEntitlementService(IUnitOfWork unitOfWork, IMissingDocumentService missingDocumentService, INotificationService notificationService, IImmutableAuditService auditService, ILogger<FinancialEntitlementService> logger, IAccessiblePensionRepository access)
+    public FinancialEntitlementService(IUnitOfWork unitOfWork, INotificationService notificationService, IImmutableAuditService auditService, IAccessiblePensionRepository access)
     {
         _access = access;
         _unitOfWork = unitOfWork;
-        _missingDocumentService = missingDocumentService;
         _notificationService = notificationService;
         _auditService = auditService;
-        _logger = logger;
-    }
-
-    public async Task<ApiResponse<int>> GetEffectiveRankIdAsync(int retireeId, DateOnly onDate)
-    {
-        var queries = await _access.ForCurrentOperationAsync();
-        var retiree = await queries.Query(_unitOfWork.Retirees).AsNoTracking().Include(r => r.ApprovalItem)
-            .FirstOrDefaultAsync(r => r.RetireeID == retireeId && !r.IsDeleted);
-        if (retiree?.ApprovalItem == null || retiree.ApprovalItem.IsDeleted || !retiree.ApprovalItem.IsProcessed ||
-            retiree.ApprovalItem.RankID is null or <= 0)
-            return ApiResponse<int>.Fail("رتبة الإحالة الأصلية غير متوفرة");
-        var sources = (await GetSettlementsAsync(retiree))
-            .Where(s => SettlementExecutionRules.EffectiveFrom(s.ExecutedAt!.Value) <= onDate)
-            .OrderByDescending(s => s.ExecutedAt).ToList();
-        if (sources.Count > 1 && sources[0].ExecutedAt == sources[1].ExecutedAt)
-            return ApiResponse<int>.Fail("توقيت مصادر الرتبة متعارض؛ يلزم مراجعة السجل");
-        return ApiResponse<int>.Success(sources.FirstOrDefault()?.ProcessedRankID ?? retiree.ApprovalItem.RankID.Value);
     }
 
     public async Task<ApiResponse<List<FinancialEntitlementDto>>> GetByRetireeIdAsync(int retireeId)
     {
         var queries = await _access.ForCurrentOperationAsync();
-        var entitlements = await queries.Query(_unitOfWork.FinancialEntitlements)
-            .AsNoTracking()
-            .Where(e => e.RetireeID == retireeId && !e.IsDeleted)
-            .Include(e => e.Retiree)
-            .OrderByDescending(e => e.EffectiveDate)
-            .Select(e => MapToDto(e))
-            .ToListAsync();
-
-        // جلب المعاش الأساسي قبل التسوية من كشف الإحالة
-        var retiree = await queries.Query(_unitOfWork.Retirees)
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .Include(r => r.ApprovalItem)
-            .FirstOrDefaultAsync(r => r.RetireeID == retireeId && !r.IsDeleted && r.ApprovalItem != null && !r.ApprovalItem.IsDeleted && r.ApprovalItem.IsProcessed);
-
-        if (entitlements.Count == 0 && retiree?.ApprovalItem?.Salary != null)
-        {
-            var firstEntitlement = entitlements.OrderBy(e => e.EffectiveDate).FirstOrDefault();
-            DateTime? endDate = firstEntitlement != null 
-                ? firstEntitlement.EffectiveDate.AddDays(-1) 
-                : null;
-
-            entitlements.Add(new FinancialEntitlementDto
-            {
-                EntitlementID = -1, // معرف وهمي
-                RetireeID = retireeId,
-                RetireeFullName = retiree.FullName,
-                Amount = retiree.ApprovalItem.Salary.Value,
-                EffectiveDate = retiree.ApprovalItem.RetirementDate?.ToDateTime(TimeOnly.MinValue) ?? PensionMS.Core.Time.YemenTime.LocalTime(new DateTimeOffset(DateTime.SpecifyKind(retiree.ApprovalItem.CreatedAt, DateTimeKind.Utc))).Date,
-                EndDate = endDate,
-                Notes = "المعاش الأساسي (من كشف الإحالة)",
-                CreatedAt = retiree.ApprovalItem.CreatedAt
-            });
-
-            // إعادة ترتيب القائمة بحيث تكون الأحدث أولاً
-            entitlements = entitlements.OrderByDescending(e => e.EffectiveDate).ToList();
-        }
-
-        return ApiResponse<List<FinancialEntitlementDto>>.Success(entitlements);
+        var onDate = PensionMS.Core.Time.YemenTime.Today;
+        var rows = await queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking()
+            .Include(e => e.Retiree).Include(e => e.Rank).Where(e => e.RetireeID == retireeId && !e.IsDeleted)
+            .OrderByDescending(e => e.EffectiveDate).ThenByDescending(e => e.EntitlementID).ToListAsync();
+        return ApiResponse<List<FinancialEntitlementDto>>.Success(MapHistory(rows, onDate));
     }
 
     public async Task<ApiResponse<FinancialEntitlementDto?>> GetActiveByRetireeIdAsync(int retireeId)
     {
         var queries = await _access.ForCurrentOperationAsync();
-        var today = PensionMS.Core.Time.YemenTime.Today;
-        var entitlement = await queries.Query(_unitOfWork.FinancialEntitlements)
-            .AsNoTracking()
-            .Where(e => e.RetireeID == retireeId)
-            .Where(PensionEntitlementRules.EffectiveOn(today))
-            .Include(e => e.Retiree)
-            .OrderByDescending(e => e.EffectiveDate)
-            .FirstOrDefaultAsync();
-
-        if (entitlement == null && !await queries.Query(_unitOfWork.FinancialEntitlements)
-            .AnyAsync(e => e.RetireeID == retireeId && !e.IsDeleted))
-        {
-            // الاعتماد على المعاش الأساسي قبل التسوية إذا لم توجد استحقاقات مسجلة
-            var retiree = await queries.Query(_unitOfWork.Retirees)
-                .AsNoTracking()
-                .IgnoreQueryFilters()
-                .Include(r => r.ApprovalItem)
-                .FirstOrDefaultAsync(r => r.RetireeID == retireeId && !r.IsDeleted && r.ApprovalItem != null && !r.ApprovalItem.IsDeleted && r.ApprovalItem.IsProcessed);
-
-            if (retiree?.ApprovalItem?.Salary != null)
-            {
-                return ApiResponse<FinancialEntitlementDto?>.Success(new FinancialEntitlementDto
-                {
-                    EntitlementID = -1,
-                    RetireeID = retireeId,
-                    RetireeFullName = retiree.FullName,
-                    Amount = retiree.ApprovalItem.Salary.Value,
-                    EffectiveDate = retiree.ApprovalItem.RetirementDate?.ToDateTime(TimeOnly.MinValue) ?? PensionMS.Core.Time.YemenTime.LocalTime(new DateTimeOffset(DateTime.SpecifyKind(retiree.ApprovalItem.CreatedAt, DateTimeKind.Utc))).Date,
-                    EndDate = null,
-                    Notes = "المعاش الأساسي (من كشف الإحالة)",
-                    CreatedAt = retiree.ApprovalItem.CreatedAt
-                });
-            }
-        }
-
-        return ApiResponse<FinancialEntitlementDto?>.Success(
-            entitlement != null ? MapToDto(entitlement) : null);
+        var onDate = PensionMS.Core.Time.YemenTime.Today;
+        var row = await PensionEntitlementRules.SelectOn(queries.Query(_unitOfWork.FinancialEntitlements), onDate)
+            .AsNoTracking().Include(e => e.Retiree).Include(e => e.Rank)
+            .FirstOrDefaultAsync(e => e.RetireeID == retireeId);
+        var dto = row == null ? null : MapToDto(row, true, onDate);
+        return ApiResponse<FinancialEntitlementDto?>.Success(dto);
     }
 
     public async Task<ApiResponse<FinancialEntitlementDto>> GetByIdAsync(int id)
     {
         var queries = await _access.ForCurrentOperationAsync();
+        var onDate = PensionMS.Core.Time.YemenTime.Today;
         var entitlement = await queries.Query(_unitOfWork.FinancialEntitlements)
             .AsNoTracking()
             .Include(e => e.Retiree)
+            .Include(e => e.Rank)
             .FirstOrDefaultAsync(e => e.EntitlementID == id && !e.IsDeleted);
 
         if (entitlement == null)
             return ApiResponse<FinancialEntitlementDto>.Fail("الاستحقاق المالي غير موجود");
 
-        return ApiResponse<FinancialEntitlementDto>.Success(MapToDto(entitlement));
+        var activeId = await PensionEntitlementRules.SelectOn(queries.Query(_unitOfWork.FinancialEntitlements), onDate)
+            .Where(e => e.RetireeID == entitlement.RetireeID).Select(e => (int?)e.EntitlementID).FirstOrDefaultAsync();
+        var dto = MapToDto(entitlement, activeId == entitlement.EntitlementID, onDate);
+        return ApiResponse<FinancialEntitlementDto>.Success(dto);
     }
 
-    public Task<ApiResponse<FinancialEntitlementDto>> CreateAsync(CreateFinancialEntitlementDto dto, int userId) =>
-        CreateCoreAsync(dto, userId);
+    public async Task<ApiResponse<SettlementEntitlementResult>> ApplySettlementAsync(int itemId, int retireeId, int userId, DateTime appliedAtUtc)
+    {
+        RequireTransaction();
+        await _unitOfWork.LockRetireeEntitlementsAsync(retireeId);
+        var queries = await _access.ForCurrentOperationAsync();
+        if (!await queries.CanEditRetireeAsync(retireeId)) throw new PensionMS.Core.Exceptions.BranchScopeAccessException();
+        var retiree = await queries.EditableRetirees().Include(r => r.ApprovalItem)
+            .FirstOrDefaultAsync(r => r.RetireeID == retireeId && !r.IsDeleted);
+        if (retiree == null) return ApiResponse<SettlementEntitlementResult>.Fail("المتقاعد غير موجود ضمن نطاق العملية");
+        var source = await _unitOfWork.SettlementItems.Query().AsNoTracking()
+            .FirstOrDefaultAsync(s => s.SettlementItemID == itemId && !s.IsDeleted);
+        if (source == null || source.RetireeID.HasValue && source.RetireeID != retireeId ||
+            !SettlementExecutionRules.MilitaryNumbersMatch(source.MilitaryNumber, retiree.MilitaryNumber))
+            return ApiResponse<SettlementEntitlementResult>.Fail("بند التسوية لا يطابق المتقاعد");
+        // Resolve a committed identity before loading current prices or validating a new application.
+        if (source.ExecutedAt.HasValue)
+        {
+            var effect = source.FinancialEntitlementID.HasValue
+                ? await _unitOfWork.FinancialEntitlements.Query().AsNoTracking().Include(e => e.Retiree).Include(e => e.Rank)
+                    .FirstOrDefaultAsync(e => e.EntitlementID == source.FinancialEntitlementID &&
+                        e.RetireeID == retireeId && !e.IsDeleted)
+                : null;
+            if (source.ExecutedByUserID == null || !HasMatchingSettlementEffect(retireeId,
+                source.ProcessedRankID, source.ExecutedAt.Value, effect))
+                return ApiResponse<SettlementEntitlementResult>.Fail("تنفيذ سابق بلا أثر مالي موثوق؛ لا يمكن إعادة ربطه بالتخمين");
+            return ApiResponse<SettlementEntitlementResult>.Success(new(MapToDto(effect), true));
+        }
+        if (source.FinancialEntitlementID.HasValue)
+            return ApiResponse<SettlementEntitlementResult>.Fail("بند غير منفذ يحمل رابطًا ماليًا غير متسق");
+        if (retiree.ApprovalItem == null || retiree.ApprovalItem.IsDeleted || !retiree.ApprovalItem.IsProcessed || retiree.ApprovalItem.RankID is null or <= 0)
+            return ApiResponse<SettlementEntitlementResult>.Fail("الإحالة الأصلية المعالجة ورتبتها مطلوبة للتطبيق الجديد");
+        var baseline = await EnsureBaselineAsync(retiree, userId);
+        if (!baseline.IsSuccess) return ApiResponse<SettlementEntitlementResult>.Fail(baseline.Message!);
+        var day = SettlementExecutionRules.EffectiveFrom(appliedAtUtc);
+        var history = await HistoryAsync(retireeId);
+        var current = PensionEntitlementRules.LatestStarted(history, day) ?? baseline.Data!;
+        if (await HasUnprovenExecutionAsync(retiree, current, history, appliedAtUtc))
+            return ApiResponse<SettlementEntitlementResult>.Fail("توجد تسوية تاريخية مؤثرة بلا أثر مالي موثوق؛ تعذر إثبات الرتبة المرجعية");
+        if (!current.RankID.HasValue)
+            return ApiResponse<SettlementEntitlementResult>.Fail("رتبة الاستحقاق المرجعي التاريخي غير مثبتة؛ تعذر تقييم التسوية");
+        var ranks = await _unitOfWork.Ranks.Query().AsNoTracking()
+            .Where(r => r.RankID == current.RankID || r.RankID == source.ProcessedRankID).ToListAsync();
+        var currentRank = ranks.FirstOrDefault(r => r.RankID == current.RankID);
+        var rank = ranks.FirstOrDefault(r => r.RankID == source.ProcessedRankID);
+        var rankDecision = PensionEntitlementRules.EvaluateSettlementRank(currentRank?.RankLevel, rank?.RankLevel);
+        if (!rankDecision.IsAllowed) return ApiResponse<SettlementEntitlementResult>.Fail(rankDecision.Message!);
+        var saved = await CreateSourceAsync(retiree, rank!, day, userId, $"تسوية منفذة — قيد {itemId}", source.BatchID, history);
+        return saved.IsSuccess
+            ? ApiResponse<SettlementEntitlementResult>.Success(new(MapToDto(saved.Data!), false))
+            : ApiResponse<SettlementEntitlementResult>.Fail(saved.Message!);
+    }
 
     public async Task<ApiResponse<FinancialEntitlementDto>> CreateForFileAsync(int fileId, int userId)
     {
-        if (!_unitOfWork.HasActiveTransaction)
-            throw new InvalidOperationException("تجهيز استحقاقات فتح الملف يتطلب معاملة نشطة");
+        RequireTransaction();
         var queries = await _access.ForCurrentOperationAsync();
         var file = await queries.Query(_unitOfWork.RetirementFiles)
             .FirstOrDefaultAsync(f => f.FileID == fileId && !f.IsDeleted);
         if (file == null) return ApiResponse<FinancialEntitlementDto>.Fail("الملف غير موجود ضمن نطاق الصلاحية");
+        await _unitOfWork.LockRetireeEntitlementsAsync(file.RetireeID);
+        if (!await queries.CanEditRetireeAsync(file.RetireeID)) throw new PensionMS.Core.Exceptions.BranchScopeAccessException();
         if (file.StatusID != FileStatusConstants.New || file.ReviewStatus != FileReviewStatus.None)
-            return ApiResponse<FinancialEntitlementDto>.Fail("تهيئة استحقاقات فتح الملف متاحة للملف الجديد فقط");
-        return await CreateCoreAsync(new CreateFinancialEntitlementDto { RetireeID = file.RetireeID }, userId, fileId);
-    }
-
-    private async Task<ApiResponse<FinancialEntitlementDto>> CreateCoreAsync(CreateFinancialEntitlementDto dto, int userId, int? openingFileId = null)
-    {
-        var queries = await _access.ForCurrentOperationAsync();
-        var retiree = await queries.Query(_unitOfWork.Retirees).IgnoreQueryFilters().Include(r => r.ApprovalItem)
-            .FirstOrDefaultAsync(r => r.RetireeID == dto.RetireeID && !r.IsDeleted);
+            return ApiResponse<FinancialEntitlementDto>.Fail("تهيئة الاستحقاق متاحة لفتح الملف الجديد فقط");
+        var retiree = await queries.EditableRetirees().Include(r => r.ApprovalItem)
+            .FirstOrDefaultAsync(r => r.RetireeID == file.RetireeID && !r.IsDeleted);
         if (retiree == null) return ApiResponse<FinancialEntitlementDto>.Fail("المتقاعد غير موجود");
-        if (retiree.ApprovalItem == null || retiree.ApprovalItem.IsDeleted || !retiree.ApprovalItem.IsProcessed)
-            return ApiResponse<FinancialEntitlementDto>.Fail("المتقاعد لم تُستكمل معالجته في كشف الإحالة");
-        if (!await queries.CanEditRetireeAsync(dto.RetireeID))
-            throw new PensionMS.Core.Exceptions.BranchScopeAccessException();
-        var ownsTransaction = !_unitOfWork.HasActiveTransaction;
-        if (ownsTransaction) await _unitOfWork.BeginTransactionAsync();
-        try
-        {
-            await _unitOfWork.LockRetireeEntitlementsAsync(dto.RetireeID);
-            var approval = retiree.ApprovalItem;
-            if (!approval.Salary.HasValue || approval.Salary <= 0 || approval.Salary > 10_000_000)
-                return await RejectAsync("معاش كشف الإحالة يجب أن يكون أكبر من صفر وألا يتجاوز 10 ملايين");
-            if (!approval.RetirementDate.HasValue || approval.RetirementDate.Value == default)
-                return await RejectAsync("تاريخ التقاعد في كشف الإحالة مطلوب لإنشاء الاستحقاق الأساسي");
-            var baselineDate = approval.RetirementDate.Value.ToDateTime(TimeOnly.MinValue);
-            var plan = new List<EntitlementSource>
-            {
-                new(approval.Salary.Value, baselineDate, $"المعاش الأساسي — كشف الإحالة رقم {approval.ApprovalItemID}", null, approval.RankID)
-            };
-            var executed = (await GetSettlementsAsync(retiree))
-                .Where(s => SettlementExecutionRules.EffectiveFrom(s.ExecutedAt!.Value) <= PensionMS.Core.Time.YemenTime.Today)
-                .ToList();
-            foreach (var group in executed.GroupBy(s => SettlementExecutionRules.EffectiveFrom(s.ExecutedAt!.Value)))
-            {
-                var ordered = group.OrderByDescending(s => s.ExecutedAt).ToList();
-                if (ordered.Count > 1 && ordered[0].ExecutedAt == ordered[1].ExecutedAt)
-                    return await RejectAsync("توقيت تنفيذ التسويات متعارض؛ يلزم مراجعة السجل");
-                var settlement = ordered[0];
-                if (settlement.ProcessedRank.BaseSalary <= 0)
-                    return await RejectAsync("راتب رتبة التسوية غير صالح");
-                var from = group.Key.ToDateTime(TimeOnly.MinValue);
-                plan.Add(new(settlement.ProcessedRank.BaseSalary, from,
-                    $"تسوية منفذة — قيد {settlement.SettlementItemID}", settlement.SettlementItemID, settlement.ProcessedRankID));
-            }
-            plan = plan.OrderBy(p => p.EffectiveDate).ToList();
-            if (plan[0].EffectiveDate < baselineDate || plan.Where(p => p.SettlementItemID.HasValue)
-                .GroupBy(p => p.EffectiveDate).Any(g => g.Count() > 1))
-                return await RejectAsync("تواريخ التسويات يجب أن تلي تاريخ التقاعد وألا تتكرر في اليوم نفسه");
-            DateTime? openingDate = null;
-            if (openingFileId.HasValue)
-            {
-                var file = await queries.Query(_unitOfWork.RetirementFiles)
-                    .FirstOrDefaultAsync(f => f.FileID == openingFileId.Value &&
-                        f.RetireeID == retiree.RetireeID && !f.IsDeleted);
-                if (file == null) return await RejectAsync("الملف غير موجود ضمن نطاق الصلاحية");
-                // تاريخ الفتح يحدد المعاش والرتبة المعادين للملف فقط؛ الفترات تتبع تواريخ مصادرها.
-                DateOnly? openingDay = file.FileOpenDate == default ? null : PensionMS.Core.Time.YemenTime.LocalDate(
-                    new DateTimeOffset(DateTime.SpecifyKind(file.FileOpenDate, DateTimeKind.Utc)));
-                var openingDecision = RetirementFileOpeningRules.EvaluateSource(new(
-                    true, retiree.IsDeleted, true, approval.IsDeleted, approval.IsProcessed,
-                    approval.EnrollmentDate, approval.RetirementDate), openingDay);
-                if (!openingDecision.IsAllowed) return await RejectAsync(openingDecision.Message!);
-                openingDate = openingDay!.Value.ToDateTime(TimeOnly.MinValue);
-            }
-            if (plan.Select(p => p.EffectiveDate).Distinct().Count() != plan.Count)
-                return await RejectAsync("تواريخ مصادر الاستحقاق متعارضة في اليوم نفسه");
-            var selectedIndex = openingDate.HasValue
-                ? plan.FindLastIndex(p => p.EffectiveDate <= openingDate.Value)
-                : plan.Count - 1;
-            if (openingFileId.HasValue && (plan[selectedIndex].RankID is null or <= 0 ||
-                !await _unitOfWork.Ranks.Query().AnyAsync(r => r.RankID == plan[selectedIndex].RankID)))
-                return await RejectAsync("رتبة مصدر المعاش غير موجودة؛ صحح كشف الإحالة أو التسوية قبل فتح الملف");
-            var existing = await queries.Query(_unitOfWork.FinancialEntitlements)
-                .Where(e => e.RetireeID == retiree.RetireeID && !e.IsDeleted).ToListAsync();
-            if (existing.Any(e => e.EndDate.HasValue && e.EndDate.Value.Date < e.EffectiveDate.Date))
-                return await RejectAsync("توجد فترة استحقاق غير صحيحة؛ راجع السجل المالي");
-            if (existing.GroupBy(e => new { e.Amount, Day = e.EffectiveDate.Date }).Any(g => g.Count() > 1))
-                return await RejectAsync("توجد استحقاقات مكررة؛ راجع السجل المالي");
-            var rows = new List<FinancialEntitlement>();
-            foreach (var source in plan)
-            {
-                var matches = existing.Where(e => e.Amount == source.Amount && e.EffectiveDate.Date == source.EffectiveDate).ToList();
-                if (matches.Count > 1) return await RejectAsync("توجد استحقاقات مكررة لنفس المبلغ والتاريخ؛ راجع السجل المالي");
-                rows.Add(matches.SingleOrDefault() ?? new FinancialEntitlement
-                {
-                    RetireeID = retiree.RetireeID, Amount = source.Amount, EffectiveDate = source.EffectiveDate,
-                    Notes = source.Notes, Retiree = retiree
-                });
-            }
-            if (existing.Any(e => !rows.Contains(e) &&
-                (!e.EndDate.HasValue || e.EndDate.Value.Date >= baselineDate)))
-                return await RejectAsync("توجد استحقاقات تتعارض مع كشف الإحالة أو التسويات؛ راجع السجل المالي قبل المتابعة");
-
-            // تحقق من الخطة كاملة قبل تعديل أي سجل. لا تعاد إتاحة فترة أُغلقت سابقاً.
-            var oldValues = System.Text.Json.JsonSerializer.Serialize(existing.Select(e => new
-                { e.EntitlementID, e.Amount, e.EffectiveDate, e.EndDate }));
-            var changed = false;
-            for (var i = 0; i < rows.Count; i++)
-            {
-                var row = rows[i];
-                if (i + 1 < rows.Count)
-                {
-                    var endDate = rows[i + 1].EffectiveDate.Date.AddDays(-1);
-                    if (!row.EndDate.HasValue || row.EndDate.Value.Date > endDate)
-                    {
-                        row.EndDate = endDate;
-                        row.UpdatedAt = DateTime.UtcNow;
-                        changed = true;
-                    }
-                }
-                if (!existing.Contains(row))
-                {
-                    await _unitOfWork.FinancialEntitlements.AddAsync(row);
-                    changed = true;
-                }
-            }
-            var latest = rows[selectedIndex];
-            latest.Retiree = retiree;
-            if (changed)
-            {
-                await _unitOfWork.SaveChangesAsync();
-                await _auditService.LogAsync(userId, userId.ToString(), "SynchronizeFinancialEntitlements",
-                    "FinancialEntitlement", latest.EntitlementID, oldValues,
-                    System.Text.Json.JsonSerializer.Serialize(new
-                    {
-                        ApprovalItemID = approval.ApprovalItemID, Sources = plan,
-                        Entitlements = rows.Select(e => new { e.EntitlementID, e.Amount, e.EffectiveDate, e.EndDate })
-                    }));
-                var fileIds = await queries.Query(_unitOfWork.RetirementFiles)
-                    .Where(f => f.RetireeID == retiree.RetireeID && !f.IsDeleted).Select(f => f.FileID).ToListAsync();
-                foreach (var fileId in fileIds)
-                {
-                    var notifyUserId = await GetNotifyUserIdForFileAsync(fileId);
-                    if (notifyUserId is > 0)
-                        await _notificationService.EnqueueAsync(new CreateNotificationDto
-                        {
-                            UserID = notifyUserId.Value, Title = "تحديث الاستحقاقات المالية",
-                            Message = $"تم تحديث استحقاقات المتقاعد ({retiree.FullName}) من كشف الإحالة والتسويات. آخر معاش: {latest.Amount:N0} من {latest.EffectiveDate:yyyy/MM/dd}.",
-                            Type = NotificationConstants.Types.Info, Category = NotificationConstants.Categories.Financial,
-                            Priority = NotificationConstants.Priorities.Normal, ActorID = userId,
-                            RelatedTableID = SystemTableConstants.RetirementFiles, RelatedRecordID = fileId
-                        });
-                }
-                await _unitOfWork.SaveChangesAsync();
-                if (ownsTransaction) await _unitOfWork.CommitAsync();
-                if (ownsTransaction)
-                    foreach (var fileId in fileIds)
-                        try { await _missingDocumentService.RefreshComplianceCacheAsync(fileId); }
-                        catch (Exception ex) { _logger.LogWarning(ex, "تعذر تحديث مراجعة الملف {FileID}", fileId); }
-            }
-            else if (ownsTransaction) await _unitOfWork.CommitAsync();
-            var result = MapToDto(latest);
-            result.RankID = plan[selectedIndex].RankID;
-            return ApiResponse<FinancialEntitlementDto>.Success(result, changed
-                ? "تم إعداد الاستحقاقات المالية من المصادر المعتمدة" : "الاستحقاقات مطابقة للمصادر؛ لم يتم إنشاء نسخ أخرى");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "خطأ في إعداد استحقاقات المتقاعد {RetireeID}", dto.RetireeID);
-            if (ownsTransaction) await _unitOfWork.RollbackAsync();
-            return ApiResponse<FinancialEntitlementDto>.Fail("تعذر حفظ الاستحقاقات المالية. لم يتم تأكيد العملية");
-        }
-        async Task<ApiResponse<FinancialEntitlementDto>> RejectAsync(string message)
-        {
-            if (ownsTransaction) await _unitOfWork.RollbackAsync();
-            return ApiResponse<FinancialEntitlementDto>.Fail(message);
-        }
+        var pending = await _unitOfWork.SettlementItems.Query().AsNoTracking()
+            .Where(s => !s.IsDeleted && s.ExecutedAt == null && (s.RetireeID == file.RetireeID || s.RetireeID == null && s.MilitaryNumber != null))
+            .Select(s => new { s.RetireeID, s.MilitaryNumber }).ToListAsync();
+        if (pending.Any(s => s.RetireeID == file.RetireeID || SettlementExecutionRules.MilitaryNumbersMatch(s.MilitaryNumber, retiree.MilitaryNumber)))
+            return ApiResponse<FinancialEntitlementDto>.Fail("توجد تسوية معلقة؛ نفذها من مسار الوزارة أو التسويات قبل فتح الملف");
+        var baseline = await EnsureBaselineAsync(retiree, userId);
+        if (!baseline.IsSuccess) return ApiResponse<FinancialEntitlementDto>.Fail(baseline.Message!);
+        var rows = (await HistoryAsync(retiree.RetireeID)).Where(e => !e.IsDeleted).ToList();
+        var openingDay = PensionMS.Core.Time.YemenTime.LocalDate(new DateTimeOffset(DateTime.SpecifyKind(file.FileOpenDate, DateTimeKind.Utc)));
+        var selected = PensionEntitlementRules.LatestStarted(rows, openingDay) ??
+            rows.OrderBy(e => e.EffectiveDate).ThenBy(e => e.EntitlementID).FirstOrDefault();
+        if (selected?.RankID == null)
+            return ApiResponse<FinancialEntitlementDto>.Fail("رتبة الاستحقاق المحفوظ غير مثبتة؛ لا يمكن تخمين رتبة فتح الملف");
+        if (await HasUnprovenExecutionAsync(retiree, selected, rows, file.FileOpenDate))
+            return ApiResponse<FinancialEntitlementDto>.Fail("توجد تسوية منفذة مؤثرة لم يثبت أثرها المالي؛ تعذر فتح الملف");
+        return ApiResponse<FinancialEntitlementDto>.Success(MapToDto(selected));
     }
 
-    private sealed record EntitlementSource(decimal Amount, DateTime EffectiveDate, string Notes, int? SettlementItemID, int? RankID);
-
-    private async Task<List<SettlementItem>> GetSettlementsAsync(Retiree retiree)
+    private async Task<bool> HasUnprovenExecutionAsync(Retiree retiree, FinancialEntitlement reference,
+        IReadOnlyCollection<FinancialEntitlement> history, DateTime throughUtc)
     {
-        return await _unitOfWork.SettlementItems.Query().AsNoTracking()
-            .Include(s => s.ProcessedRank).Include(s => s.Decision)
-            .Where(s => !s.IsDeleted && s.ExecutedAt != null && s.RetireeID == retiree.RetireeID &&
-                (s.Decision == null || !s.Decision.IsDeleted) && (s.Batch == null || !s.Batch.IsDeleted))
-            .ToListAsync();
+        var fromUtc = PensionMS.Core.Time.YemenTime.StartUtc(DateOnly.FromDateTime(reference.EffectiveDate));
+        var sources = await _unitOfWork.SettlementItems.Query().AsNoTracking()
+            .Where(s => !s.IsDeleted && s.ExecutedAt >= fromUtc && s.ExecutedAt <= throughUtc &&
+                (s.RetireeID == retiree.RetireeID || s.RetireeID == null && s.MilitaryNumber != null))
+            .Select(s => new { s.RetireeID, s.MilitaryNumber, s.FinancialEntitlementID, s.ProcessedRankID,
+                s.ExecutedAt, s.ExecutedByUserID }).ToListAsync();
+        return sources.Where(s => s.RetireeID == retiree.RetireeID || SettlementExecutionRules.MilitaryNumbersMatch(s.MilitaryNumber, retiree.MilitaryNumber))
+            .Any(s => s.ExecutedByUserID == null || !HasMatchingSettlementEffect(retiree.RetireeID,
+                s.ProcessedRankID, s.ExecutedAt!.Value,
+                history.FirstOrDefault(e => e.EntitlementID == s.FinancialEntitlementID)));
     }
 
-    public async Task<ApiResponse<bool>> EndAsync(int id, DateTime endDate, int userId)
+    private static bool HasMatchingSettlementEffect(int retireeId, int rankId, DateTime executedAtUtc,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] FinancialEntitlement? effect) =>
+        effect != null && !effect.IsDeleted && effect.RetireeID == retireeId && effect.RankID == rankId &&
+        effect.EffectiveDate.Date == SettlementExecutionRules.EffectiveFrom(executedAtUtc).ToDateTime(TimeOnly.MinValue);
+
+    private async Task<ApiResponse<FinancialEntitlement>> EnsureBaselineAsync(Retiree retiree, int userId)
+    {
+        var history = await HistoryAsync(retiree.RetireeID);
+        if (history.Count > 0)
+        {
+            var existing = history.Where(e => !e.IsDeleted).OrderBy(e => e.EffectiveDate).ThenBy(e => e.EntitlementID).FirstOrDefault();
+            return existing == null
+                ? ApiResponse<FinancialEntitlement>.Fail("السجل المالي السابق محذوف؛ لا يمكن إعادة إنشائه من راتب اليوم")
+                : ApiResponse<FinancialEntitlement>.Success(existing);
+        }
+        var approval = retiree.ApprovalItem;
+        if (approval == null || approval.IsDeleted || !approval.IsProcessed || approval.RankID is null or <= 0 ||
+            !approval.RetirementDate.HasValue || approval.RetirementDate.Value == default)
+            return ApiResponse<FinancialEntitlement>.Fail("الإحالة الأصلية المعالجة ورتبتها وتاريخ التقاعد مطلوبة");
+        if (await _unitOfWork.SettlementItems.Query().IgnoreQueryFilters()
+            .AnyAsync(s => s.RetireeID == retiree.RetireeID && s.ExecutedAt != null))
+            return ApiResponse<FinancialEntitlement>.Fail("توجد تسوية تاريخية منفذة بلا سجل مالي؛ لا يمكن إعادة بناء التاريخ من راتب اليوم");
+        var rank = await _unitOfWork.Ranks.Query().AsNoTracking().FirstOrDefaultAsync(r => r.RankID == approval.RankID);
+        if (rank == null) return ApiResponse<FinancialEntitlement>.Fail("رتبة الإحالة الأصلية غير موجودة");
+        return await CreateSourceAsync(retiree, rank, approval.RetirementDate.Value, userId,
+            $"المعاش الأساسي — كشف الإحالة رقم {approval.ApprovalItemID}", null, history);
+    }
+
+    private Task<List<FinancialEntitlement>> HistoryAsync(int retireeId) =>
+        _unitOfWork.FinancialEntitlements.Query().IgnoreQueryFilters()
+            .Where(e => e.RetireeID == retireeId).ToListAsync();
+
+    private async Task<ApiResponse<FinancialEntitlement>> CreateSourceAsync(Retiree retiree, Rank rank, DateOnly day,
+        int userId, string notes, int? batchId, List<FinancialEntitlement> history)
+    {
+        var decision = PensionEntitlementRules.EvaluateCreation(retiree.RetireeID, rank.RankID, rank.BaseSalary, day, history);
+        if (!decision.IsAllowed) return ApiResponse<FinancialEntitlement>.Fail(decision.Message!);
+        var previous = history.FirstOrDefault(e => e.EntitlementID == decision.PreviousId);
+        if (previous != null && previous.EndDate == null)
+        {
+            previous.EndDate = decision.PreviousEnd;
+            previous.Notes = string.Join(" — ", new[] { previous.Notes, "استبدال باستحقاق لاحق" }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            previous.UpdatedAt = DateTime.UtcNow;
+        }
+        var next = history.Where(e => !e.IsDeleted && e.EffectiveDate.Date > day.ToDateTime(TimeOnly.MinValue))
+            .OrderBy(e => e.EffectiveDate).FirstOrDefault();
+        var row = new FinancialEntitlement { RetireeID = retiree.RetireeID, Retiree = retiree, RankID = rank.RankID,
+            Amount = rank.BaseSalary, EffectiveDate = day.ToDateTime(TimeOnly.MinValue),
+            EndDate = next?.EffectiveDate.Date.AddDays(-1), Notes = notes, BatchID = batchId };
+        await _unitOfWork.FinancialEntitlements.AddAsync(row);
+        await _unitOfWork.SaveChangesAsync();
+        await _auditService.LogAsync(userId, userId.ToString(), "ApplyFinancialEntitlement", nameof(FinancialEntitlement),
+            row.EntitlementID, null, System.Text.Json.JsonSerializer.Serialize(new { row.EntitlementID, row.RetireeID, row.RankID, row.Amount, row.EffectiveDate, row.EndDate }));
+        await NotifyFilesAsync(retiree.RetireeID, userId, "تحديث الاستحقاقات المالية", $"تم حفظ استحقاق مالي بمبلغ {row.Amount:N2}.");
+        await _unitOfWork.SaveChangesAsync();
+        return ApiResponse<FinancialEntitlement>.Success(row);
+    }
+
+    private void RequireTransaction()
+    {
+        if (!_unitOfWork.HasActiveTransaction) throw new InvalidOperationException("تطبيق الاستحقاق يتطلب معاملة نشطة يملكها المستدعي");
+    }
+
+    private async Task NotifyFilesAsync(int retireeId, int userId, string title, string message)
     {
         var queries = await _access.ForCurrentOperationAsync();
-        var entitlement = await queries.Query(_unitOfWork.FinancialEntitlements).FirstOrDefaultAsync(e => e.EntitlementID == id);
-        if (entitlement == null || entitlement.IsDeleted)
-            return ApiResponse<bool>.Fail("الاستحقاق المالي غير موجود");
-
-        if (entitlement.EndDate != null && entitlement.EndDate.Value.Date < PensionMS.Core.Time.YemenTime.TodayDateTime)
-            return ApiResponse<bool>.Fail("هذا الاستحقاق منتهي مسبقاً");
-
-        if (endDate < entitlement.EffectiveDate)
-            return ApiResponse<bool>.Fail("تاريخ الانتهاء لا يمكن أن يسبق تاريخ السريان");
-
-        entitlement.EndDate = endDate;
-        entitlement.UpdatedAt = DateTime.UtcNow;
-        _unitOfWork.FinancialEntitlements.Update(entitlement);
-        await _unitOfWork.SaveChangesAsync();
-
-        var endFileIds = await queries.Query(_unitOfWork.RetirementFiles)
-            .Where(f => f.RetireeID == entitlement.RetireeID && !f.IsDeleted)
-            .Select(f => f.FileID)
-            .ToListAsync();
-
-        foreach (var fileId in endFileIds)
+        var files = await queries.Query(_unitOfWork.RetirementFiles).Where(f => f.RetireeID == retireeId && !f.IsDeleted)
+            .Select(f => f.FileID).ToListAsync();
+        foreach (var fileId in files)
         {
-            var notifyUserId = await GetNotifyUserIdForFileAsync(fileId);
-            if (notifyUserId.HasValue && notifyUserId.Value > 0)
+            var receiver = await GetNotifyUserIdForFileAsync(fileId);
+            if (receiver is > 0) await _notificationService.EnqueueAsync(new CreateNotificationDto
             {
-                await _notificationService.SendNotificationAsync(new CreateNotificationDto
-                {
-                    UserID = notifyUserId.Value,
-                    Title = "إنهاء استحقاق مالي",
-                    Message = $"تم إنهاء الاستحقاق المالي للمتقاعد رقم ({entitlement.RetireeID}) بتاريخ {endDate:yyyy/MM/dd}.",
-                    Type = NotificationConstants.Types.Warning,
-                    Category = NotificationConstants.Categories.Financial,
-                    Priority = NotificationConstants.Priorities.Normal,
-                    ActorID = userId,
-                    RelatedTableID = SystemTableConstants.RetirementFiles,
-                    RelatedRecordID = fileId
-                });
-            }
+                UserID = receiver.Value, ActorID = userId, Title = title, Message = message,
+                Type = NotificationConstants.Types.Info, Category = NotificationConstants.Categories.Financial,
+                Priority = NotificationConstants.Priorities.Normal, RelatedTableID = SystemTableConstants.RetirementFiles, RelatedRecordID = fileId
+            });
         }
-
-        return ApiResponse<bool>.Success(true, "تم إنهاء الاستحقاق المالي");
     }
+
+    public Task<ApiResponse<bool>> EndAsync(int id, DateTime endDate, int userId) =>
+        PensionMS.Infrastructure.Data.UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, async () =>
+        {
+            var queries = await _access.ForCurrentOperationAsync();
+            var owner = await queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking()
+                .Where(e => e.EntitlementID == id && !e.IsDeleted).Select(e => (int?)e.RetireeID).FirstOrDefaultAsync();
+            if (!owner.HasValue) return ApiResponse<bool>.Fail("الاستحقاق المالي غير موجود");
+            await _unitOfWork.LockRetireeEntitlementsAsync(owner.Value);
+            if (!await queries.CanEditRetireeAsync(owner.Value)) throw new PensionMS.Core.Exceptions.BranchScopeAccessException();
+            var row = await queries.Query(_unitOfWork.FinancialEntitlements).FirstAsync(e => e.EntitlementID == id && e.RetireeID == owner && !e.IsDeleted);
+            await _unitOfWork.FinancialEntitlements.ReloadAsync(row);
+            if (row.EndDate != null) return ApiResponse<bool>.Fail("الاستحقاق منتهٍ أو مستبدل؛ لا يمكن إعادة إنهائه");
+            if (endDate.Date < row.EffectiveDate.Date) return ApiResponse<bool>.Fail("تاريخ الانتهاء لا يمكن أن يسبق تاريخ السريان");
+            row.EndDate = endDate.Date;
+            row.Notes = string.Join(" — ", new[] { row.Notes, "إنهاء رسمي" }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            row.UpdatedAt = DateTime.UtcNow;
+            await _unitOfWork.SaveChangesAsync();
+            await _auditService.LogAsync(userId, userId.ToString(), "EndFinancialEntitlement", nameof(FinancialEntitlement),
+                id, null, System.Text.Json.JsonSerializer.Serialize(new { row.EndDate, row.Notes }));
+            await NotifyFilesAsync(owner.Value, userId, "إنهاء استحقاق مالي", "تم تسجيل الإنهاء الرسمي للاستحقاق المالي.");
+            await _unitOfWork.SaveChangesAsync();
+            return ApiResponse<bool>.Success(true, "تم إنهاء الاستحقاق المالي");
+        });
 
     public async Task<ApiResponse<List<FinancialEntitlementDto>>> SearchAsync(string query)
     {
         var queries = await _access.ForCurrentOperationAsync();
+        var onDate = PensionMS.Core.Time.YemenTime.Today;
         if (string.IsNullOrWhiteSpace(query))
             return ApiResponse<List<FinancialEntitlementDto>>.Success(new List<FinancialEntitlementDto>());
 
@@ -429,7 +312,9 @@ public class FinancialEntitlementService : IFinancialEntitlementService
             .AsNoTracking()
             .Where(e => allRetireeIds.Contains(e.RetireeID) && !e.IsDeleted)
             .Include(e => e.Retiree)
+            .Include(e => e.Rank)
             .OrderByDescending(e => e.EffectiveDate)
+            .ThenByDescending(e => e.EntitlementID)
             .ToListAsync();
 
         var fileDict = fileNumbers.ToDictionary(f => f.RetireeID, f => f.FileNumber);
@@ -442,9 +327,10 @@ public class FinancialEntitlementService : IFinancialEntitlementService
             .GroupBy(x => x.RetireeID)
             .ToDictionaryAsync(g => g.Key, g => g.OrderByDescending(x => x.IsActive).First().FullName);
 
+        var mapped = MapHistory(entitlements, onDate).ToDictionary(e => e.EntitlementID);
         var dtos = entitlements.Select(e =>
         {
-            var dto = MapToDto(e);
+            var dto = mapped[e.EntitlementID];
 
             fileDict.TryGetValue(e.RetireeID, out var fileNum);
             dto.FileNumber = fileNum;
@@ -485,15 +371,31 @@ public class FinancialEntitlementService : IFinancialEntitlementService
         return creatorId;
     }
 
-    private static FinancialEntitlementDto MapToDto(FinancialEntitlement e) => new()
+    private static FinancialEntitlementDto MapToDto(FinancialEntitlement e, bool isActive = false, DateOnly? onDate = null)
     {
-        EntitlementID = e.EntitlementID,
-        RetireeID = e.RetireeID,
-        RetireeFullName = e.Retiree?.FullName,
-        Amount = e.Amount,
-        EffectiveDate = e.EffectiveDate,
-        EndDate = e.EndDate,
-        Notes = e.Notes,
-        CreatedAt = e.CreatedAt
-    };
+        var state = PensionEntitlementRules.EvaluateReadState(e.EffectiveDate, e.EndDate, isActive,
+            onDate ?? PensionMS.Core.Time.YemenTime.Today);
+        return new()
+        {
+            EntitlementID = e.EntitlementID,
+            RetireeID = e.RetireeID,
+            RetireeFullName = e.Retiree?.FullName,
+            RankID = e.RankID,
+            RankName = e.Rank?.RankName,
+            Amount = e.Amount,
+            EffectiveDate = e.EffectiveDate,
+            EndDate = e.EndDate,
+            Notes = e.Notes,
+            CreatedAt = e.CreatedAt,
+            IsActive = state.IsActive,
+            Status = state.Status
+        };
+    }
+
+    private static List<FinancialEntitlementDto> MapHistory(List<FinancialEntitlement> rows, DateOnly onDate)
+    {
+        var activeIds = rows.GroupBy(e => e.RetireeID)
+            .Select(g => PensionEntitlementRules.SelectOn(g, onDate)?.EntitlementID).ToHashSet();
+        return rows.Select(e => MapToDto(e, activeIds.Contains(e.EntitlementID), onDate)).ToList();
+    }
 }

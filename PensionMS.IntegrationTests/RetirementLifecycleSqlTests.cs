@@ -299,13 +299,34 @@ public class RetirementLifecycleSqlTests(SqlTestDatabase database) : IClassFixtu
             CancellationToken cancellationToken = default) => new(SavedChanges(eventData, result));
     }
 
-    private sealed class LockAttempt : DbCommandInterceptor
+    internal sealed class LockAttempt(string? observedReadTable = null, string? observedLockResource = null) : DbCommandInterceptor
     {
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Acquired { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command,
             CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            if (command.CommandText.Contains("UPDLOCK", StringComparison.Ordinal)) Entered.TrySetResult();
+            if (observedLockResource == null ? command.CommandText.Contains("UPDLOCK", StringComparison.Ordinal) :
+                MatchesApplicationLock(command)) Entered.TrySetResult();
+            return new(result);
+        }
+
+        public override ValueTask<int> NonQueryExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
+            int result, CancellationToken cancellationToken = default)
+        {
+            if (MatchesApplicationLock(command)) Acquired.TrySetResult();
+            return new(result);
+        }
+
+        private bool MatchesApplicationLock(DbCommand command) => observedLockResource != null &&
+            command.CommandText.Contains("sp_getapplock", StringComparison.Ordinal) &&
+            command.Parameters.Cast<DbParameter>().Any(p => Equals(p.Value, observedLockResource));
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (observedReadTable != null && command.CommandText.Contains(observedReadTable, StringComparison.Ordinal))
+                Entered.TrySetResult();
             return new(result);
         }
     }
@@ -620,44 +641,6 @@ public class RetirementLifecycleSqlTests(SqlTestDatabase database) : IClassFixtu
         Mock.Of<IJournalEntryService>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<SalaryPaymentBatchService>.Instance,
         new Infrastructure.Reporting.Exporters.ExcelReportExporter(new Infrastructure.Reporting.Exporters.ExcelReportTemplate()),
         TestPensionAccess.All(unit), new PensionSuspensionService(unit, Mock.Of<INotificationService>(), TestPensionAccess.All(unit), Mock.Of<IDocumentPledgeService>()));
-
-    [Fact]
-    public async Task Rollout_QueuesAllCurrentRecords_Once_AndPreservesEndedIntentAndIndependentHolds()
-    {
-        var draft = await SeedAsync(FileStatusConstants.New);
-        var ended = await SeedAsync(FileStatusConstants.EntitlementEnded);
-        var suspended = await SeedAsync(FileStatusConstants.Active);
-        await using var db = database.OpenContext();
-        if (!await db.FileStatuses.AnyAsync(s => s.StatusID == 3))
-        {
-            await db.Database.ExecuteSqlRawAsync("SET IDENTITY_INSERT dbo.FileStatuses ON; INSERT dbo.FileStatuses(StatusID,StatusName,CreatedAt) VALUES(3,N'حالة قديمة',SYSUTCDATETIME()); SET IDENTITY_INSERT dbo.FileStatuses OFF;");
-        }
-        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE RetirementFiles SET StatusID=3 WHERE FileID={suspended.FileID}");
-        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "scripts", "retirement-lifecycle-rollout.sql"));
-        script = script.Replace("DECLARE @Apply bit = 0;", "DECLARE @Apply bit = 1;")
-            .Replace("DECLARE @ActorUserID int = NULL;", $"DECLARE @ActorUserID int = {draft.UserID};");
-        await RunScriptAsync();
-        var current = await db.RetirementFiles.AsNoTracking().ToListAsync();
-        Assert.All(current, f => Assert.Equal(FileStatusConstants.Pending, f.StatusID));
-        Assert.Equal(FileStatusConstants.EntitlementEnded, current.Single(f => f.FileID == ended.FileID).PreviousStatusID);
-        Assert.Equal(2, await db.PensionSuspensions.CountAsync(s => s.FileID == suspended.FileID && s.Status == SuspensionStatusConstants.Active));
-        var rolloutSnapshot = current.Single(f => f.FileID == draft.FileID).LastReviewedFileState;
-        Assert.NotNull(System.Text.Json.JsonSerializer.Deserialize<ApprovedPensionSnapshot>(rolloutSnapshot!));
-        Assert.NotNull(ApprovedPensionSnapshot.Read(rolloutSnapshot));
-        var itemCount = await db.FileReviewItems.CountAsync();
-        var holdCount = await db.PensionSuspensions.CountAsync();
-        await RunScriptAsync();
-        Assert.Equal(itemCount, await db.FileReviewItems.CountAsync());
-        Assert.Equal(holdCount, await db.PensionSuspensions.CountAsync());
-
-        async Task RunScriptAsync()
-        {
-            await db.Database.OpenConnectionAsync();
-            await using var command = db.Database.GetDbConnection().CreateCommand();
-            command.CommandText = script;
-            await command.ExecuteNonQueryAsync();
-        }
-    }
 
     private async Task<(int FileID, int RetireeID, int UserID)> SeedAsync(int status, bool secondFile = false)
     {

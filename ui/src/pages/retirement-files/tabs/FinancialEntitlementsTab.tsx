@@ -1,29 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, DollarSign, Plus,XCircle } from "lucide-react";
+import { AlertTriangle, DollarSign,XCircle } from "lucide-react";
 import { useEffect, useMemo,useState } from "react";
 import { toast } from "sonner";
 
 import { retirementApi } from "@/api/retirement";
-import { AddFinancialEntitlementDialog } from "@/components/domain/retirement/AddFinancialEntitlementDialog";
 import { EndFinancialEntitlementDialog } from "@/components/domain/retirement/EndFinancialEntitlementDialog";
 import { Badge, Button, type CustomColumnDef, DataTable, LoadingIndicator, TabHeader } from "@/components/ui";
-import { useCreateShortcut } from "@/hooks";
-import { cn, formatDate } from "@/lib/utils";
+import { formatDateOnly } from "@/lib/date";
+import { cn } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
-
 // ─── Types ──────────────────────────────────────────────
-
-export interface FinancialEntitlement {
-    entitlementID: number;
-    retireeID: number;
-    retireeFullName?: string;
-    amount: number;
-    effectiveDate: string;
-    endDate?: string | null;
-    isActive: boolean;
-    notes?: string | null;
-    createdAt: string;
-}
+import type { FinancialEntitlement } from "@/types/retirement";
 
 interface FinancialEntitlementsTabProps {
     fileId: number;
@@ -36,20 +23,23 @@ interface FinancialEntitlementsTabProps {
 export function FinancialEntitlementsTab({ retireeId }: FinancialEntitlementsTabProps) {
     const queryClient = useQueryClient();
 
-    const canCreate = useHasPermission("File.Edit.FinancialData");
     const canEnd = useHasPermission("File.Edit.FinancialData");
 
     // حالة الحوارات
-    const [showCreate, setShowCreate] = useState(false);
     const [endingId, setEndingId] = useState<number | null>(null);
 
     // جلب البيانات
     const { data: entitlements = [], isLoading, error } = useQuery({
         queryKey: ["financial-entitlements", retireeId],
-        queryFn: () => retirementApi.getFinancialEntitlements(retireeId).then(data => data as unknown as FinancialEntitlement[])
+        queryFn: () => retirementApi.getFinancialEntitlements(retireeId)
     });
 
     const columns = useMemo<CustomColumnDef<FinancialEntitlement>[]>(() => [
+        {
+            key: "rankName",
+            header: "رتبة الاستحقاق",
+            render: (row) => row.rankName || "—"
+        },
         {
             key: "amount",
             header: "المبلغ",
@@ -62,19 +52,19 @@ export function FinancialEntitlementsTab({ retireeId }: FinancialEntitlementsTab
         {
             key: "effectiveDate",
             header: "تاريخ السريان",
-            render: (row) => <span className="text-sm font-mono">{formatDate(row.effectiveDate)}</span>
+            render: (row) => <span className="text-sm font-mono">{formatDateOnly(row.effectiveDate)}</span>
         },
         {
             key: "endDate",
             header: "تاريخ الانتهاء",
-            render: (row) => row.endDate ? <span className="text-sm font-mono text-amber-600">{formatDate(row.endDate)}</span> : "—"
+            render: (row) => row.endDate ? <span className="text-sm font-mono text-amber-600">{formatDateOnly(row.endDate)}</span> : "—"
         },
         {
             key: "isActive",
             header: "الحالة",
             render: (row) => (
                 <Badge variant={row.isActive ? "success" : "outline"}>
-                    {row.isActive ? "ساري" : "منتهي"}
+                    {row.status}
                 </Badge>
             )
         },
@@ -105,9 +95,7 @@ export function FinancialEntitlementsTab({ retireeId }: FinancialEntitlementsTab
         if (error) toast.error("حدث خطأ أثناء تحميل الاستحقاقات المالية");
     }, [error]);
 
-    const handleOpenCreate = () => setShowCreate(true);
 
-    useCreateShortcut(handleOpenCreate, canCreate);
 
     if (error) return (
         <div className="py-12 text-center text-destructive flex flex-col items-center gap-2">
@@ -124,12 +112,7 @@ export function FinancialEntitlementsTab({ retireeId }: FinancialEntitlementsTab
                 title="الاستحقاقات المالية"
                 description="سجل الاستحقاقات والمبالغ المضافة للمعاش"
                 icon={DollarSign}
-                action={{
-                    label: "إضافة استحقاق",
-                    icon: Plus,
-                    onClick: () => setShowCreate(true),
-                    show: canCreate
-                }}
+
             />
 
             <DataTable
@@ -143,11 +126,13 @@ export function FinancialEntitlementsTab({ retireeId }: FinancialEntitlementsTab
                             <span className="font-mono font-bold text-primary text-base">
                                 {item.amount.toLocaleString("ar-YE")} <span className="text-[10px] text-muted-foreground">ر.ي</span>
                             </span>
-                            <span className={cn("w-2 h-2 rounded-full shrink-0", item.isActive ? "bg-emerald-500" : "bg-muted-foreground")} title={item.isActive ? "ساري" : "منتهي"} />
+                            <span className={cn("w-2 h-2 rounded-full shrink-0", item.isActive ? "bg-emerald-500" : "bg-muted-foreground")} title={item.status} />
                         </div>
                         <div className="text-[10px] text-muted-foreground space-y-0.5">
-                            <div>السريان: <span className="font-mono">{formatDate(item.effectiveDate)}</span></div>
-                            {item.endDate && <div>الانتهاء: <span className="font-mono text-amber-600">{formatDate(item.endDate)}</span></div>}
+                            <div>رتبة الاستحقاق: {item.rankName || "—"}</div>
+                            <div>الحالة: {item.status}</div>
+                            <div>السريان: <span className="font-mono">{formatDateOnly(item.effectiveDate)}</span></div>
+                            {item.endDate && <div>الانتهاء: <span className="font-mono text-amber-600">{formatDateOnly(item.endDate)}</span></div>}
                             {item.notes && <div>ملاحظات: {item.notes}</div>}
                         </div>
                         {item.isActive && canEnd && (
@@ -166,12 +151,7 @@ export function FinancialEntitlementsTab({ retireeId }: FinancialEntitlementsTab
                 )}
             />
 
-            <AddFinancialEntitlementDialog
-                open={showCreate}
-                onOpenChange={setShowCreate}
-                onSaved={() => queryClient.invalidateQueries({ queryKey: ["financial-entitlements", retireeId] })}
-                retireeId={retireeId}
-            />
+
 
             <EndFinancialEntitlementDialog
                 open={!!endingId}

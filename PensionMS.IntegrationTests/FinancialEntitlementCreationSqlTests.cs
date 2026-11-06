@@ -14,6 +14,7 @@ using PensionMS.Core.Interfaces.Notifications;
 using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Infrastructure.Services.Notifications;
 using PensionMS.Core.Time;
+using PensionMS.Core.Rules.Entitlements;
 using Microsoft.Extensions.Caching.Memory;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
@@ -29,100 +30,90 @@ namespace PensionMS.IntegrationTests;
 public class FinancialEntitlementCreationSqlTests(SqlTestDatabase database) : IClassFixture<SqlTestDatabase>
 {
     [Fact]
-    public async Task ConcurrentRequests_UseSettlementSalaryAndCreateOnlyOneEntitlement()
+    public async Task ConcurrentRequests_CreateOneLinkedEffect_AndReplayDoesNotReprice()
     {
-        var (id, actor) = await SeedAsync();
-        async Task<int> CreateAsync()
+        var (id, actor) = await SeedAsync(true);
+        async Task<bool> ExecuteAsync()
         {
             await using var db = database.OpenContext();
             using var unit = new UnitOfWork(db);
-            var service = Service(unit);
-            var response = await service.CreateAsync(new CreateFinancialEntitlementDto
-                { RetireeID = id, Amount = 1, EffectiveDate = new DateTime(2026, 1, 1) }, actor);
-            Assert.True(response.IsSuccess, response.Message);
-            Assert.Equal(120000m, response.Data!.Amount);
-            return response.Data.EntitlementID;
+            var item = await db.SettlementItems.SingleAsync(s => s.RetireeID == id);
+            return (await Settlement(unit, db).ExecuteItemAsync(new() { RetireeID = id, SettlementItemID = item.SettlementItemID }, actor)).IsSuccess;
         }
 
-        var results = await Task.WhenAll(CreateAsync(), CreateAsync());
-        Assert.Equal(results[0], results[1]);
+        Assert.All(await Task.WhenAll(ExecuteAsync(), ExecuteAsync()), Assert.True);
+        await using (var db = database.OpenContext())
+        {
+            var item = await db.SettlementItems.SingleAsync(s => s.RetireeID == id);
+            var effect = await db.FinancialEntitlements.SingleAsync(e => e.EntitlementID == item.FinancialEntitlementID);
+            Assert.Equal(120000m, effect.Amount);
+            Assert.Equal(SettlementExecutionRules.EffectiveFrom(item.ExecutedAt!.Value).ToDateTime(TimeOnly.MinValue), effect.EffectiveDate);
+            effect.EndDate = effect.EffectiveDate;
+            (await db.Ranks.FindAsync(item.ProcessedRankID))!.BaseSalary = 0;
+            await db.SaveChangesAsync();
+        }
+        Assert.True(await ExecuteAsync());
         await using var verify = database.OpenContext();
         var saved = await verify.FinancialEntitlements.Where(e => e.RetireeID == id).OrderBy(e => e.EffectiveDate).ToListAsync();
         Assert.Equal(2, saved.Count);
         Assert.Equal(90000m, saved[0].Amount);
         Assert.Equal(new DateTime(2020, 1, 1), saved[0].EffectiveDate);
-        Assert.Equal(new DateTime(2025, 12, 31), saved[0].EndDate);
+        Assert.Equal(saved[1].EffectiveDate.AddDays(-1), saved[0].EndDate);
         Assert.Equal(120000m, saved[1].Amount);
-        Assert.Null(saved[1].EndDate);
-        Assert.Contains("تسوية منفذة", saved[1].Notes!);
+        Assert.Equal(saved[1].EffectiveDate, saved[1].EndDate);
     }
 
     [Fact]
-    public async Task NestedCreation_RollbackRestoresOldEntitlementAndRemovesNewOne()
+    public async Task NestedExecution_RollbackRemovesBaselineEffectAndLink()
     {
-        var (id, actor) = await SeedAsync();
-        await using (var seed = database.OpenContext())
-        {
-            seed.Add(new FinancialEntitlement { RetireeID = id, Amount = 90000,
-                EffectiveDate = new DateTime(2020, 1, 1) });
-            await seed.SaveChangesAsync();
-        }
+        var (id, actor) = await SeedAsync(true);
         await using (var db = database.OpenContext())
         {
             using var unit = new UnitOfWork(db);
             await unit.BeginTransactionAsync();
-            var response = await Service(unit).CreateAsync(new CreateFinancialEntitlementDto
-                { RetireeID = id, Amount = 1, EffectiveDate = new DateTime(2026, 1, 1) }, actor);
-            Assert.True(response.IsSuccess, response.Message);
+            var item = await db.SettlementItems.SingleAsync(s => s.RetireeID == id);
+            Assert.True((await Settlement(unit, db).ExecuteItemAsync(new() { RetireeID = id, SettlementItemID = item.SettlementItemID }, actor)).IsSuccess);
             Assert.True(unit.HasActiveTransaction);
             await unit.RollbackAsync();
         }
         await using var verify = database.OpenContext();
-        var saved = Assert.Single(await verify.FinancialEntitlements.Where(e => e.RetireeID == id).ToListAsync());
-        Assert.Equal(90000m, saved.Amount);
-        Assert.Null(saved.EndDate);
+        Assert.False(await verify.FinancialEntitlements.AnyAsync(e => e.RetireeID == id));
+        var source = await verify.SettlementItems.SingleAsync(s => s.RetireeID == id);
+        Assert.Null(source.ExecutedAt);
+        Assert.Null(source.FinancialEntitlementID);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task FileOpening_UsesFinancialRankAndRetirementDate(bool hasSettlement)
+    public async Task FileOpening_CreatesReferralBaseline_OrRejectsPendingSettlement(bool hasSettlement)
     {
-        var (id, actor) = await SeedAsync();
+        var (id, actor) = await SeedAsync(hasSettlement);
         await using var db = database.OpenContext();
-        var settlement = await db.SettlementItems.SingleAsync(s => s.RetireeID == id);
-        var rankId = settlement.ProcessedRankID;
-        var retiree = await db.Retirees.Include(r => r.ApprovalItem).SingleAsync(r => r.RetireeID == id);
-        var approvalRank = new Rank { RankName = Guid.NewGuid().ToString("N"), BaseSalary = 90000 };
-        db.Add(approvalRank);
-        await db.SaveChangesAsync();
-        retiree.ApprovalItem.RankID = approvalRank.RankID;
-        if (!hasSettlement) settlement.IsDeleted = true;
+        var originalRank = (await db.Retirees.Include(r => r.ApprovalItem).SingleAsync(r => r.RetireeID == id)).ApprovalItem.RankID;
         var branch = new PensionFundBranch { BranchName = Guid.NewGuid().ToString("N"), IsActive = true };
-        db.Add(branch);
         (await db.Users.SingleAsync(u => u.UserID == actor)).Branch = branch;
         await db.SaveChangesAsync();
         using var unit = new UnitOfWork(db);
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var service = FileService(unit, cache);
-        var response = await service.CreateAsync(new CreateRetirementFileDto
-            { RetireeID = id, BranchID = branch.PensionBranchID }, actor);
-        Assert.True(response.IsSuccess, response.Message);
+        var response = await FileService(unit, cache).CreateAsync(new CreateRetirementFileDto { RetireeID = id }, actor);
+        Assert.Equal(!hasSettlement, response.IsSuccess);
         await using var verify = database.OpenContext();
-        var file = await verify.RetirementFiles.SingleAsync(f => f.RetireeID == id);
-        var entitlements = await verify.FinancialEntitlements.Where(e => e.RetireeID == id)
-            .OrderBy(e => e.EffectiveDate).ToListAsync();
-        Assert.Equal(hasSettlement ? 2 : 1, entitlements.Count);
-        Assert.Equal(hasSettlement ? rankId : approvalRank.RankID, file.RankID);
-        Assert.Equal(90000m, entitlements[0].Amount);
-        Assert.Equal(new DateTime(2020, 1, 1), entitlements[0].EffectiveDate);
         if (hasSettlement)
         {
-            Assert.Equal(new DateTime(2025, 12, 31), entitlements[0].EndDate);
-            Assert.Equal(new DateTime(2026, 1, 1), entitlements[1].EffectiveDate);
-            Assert.Equal(120000m, entitlements[1].Amount);
+            Assert.Contains("تسوية معلقة", response.Message);
+            Assert.False(await verify.RetirementFiles.AnyAsync(f => f.RetireeID == id));
+            Assert.False(await verify.FinancialEntitlements.AnyAsync(e => e.RetireeID == id));
+            Assert.Null((await verify.SettlementItems.SingleAsync(s => s.RetireeID == id)).ExecutedAt);
         }
-        Assert.Null(entitlements[^1].EndDate);
+        else
+        {
+            var effect = Assert.Single(await verify.FinancialEntitlements.Where(e => e.RetireeID == id).ToListAsync());
+            Assert.Equal(90000m, effect.Amount);
+            Assert.Equal(new DateTime(2020, 1, 1), effect.EffectiveDate);
+            Assert.Equal(originalRank, effect.RankID);
+            Assert.Equal(originalRank, (await verify.RetirementFiles.SingleAsync(f => f.RetireeID == id)).RankID);
+        }
     }
 
     [Theory]
@@ -135,7 +126,7 @@ public class FinancialEntitlementCreationSqlTests(SqlTestDatabase database) : IC
         var (id, actor) = await SeedAsync();
         await using var db = database.OpenContext();
         var retiree = await db.Retirees.Include(r => r.ApprovalItem).SingleAsync(r => r.RetireeID == id);
-        if (reason == "salary") retiree.ApprovalItem.Salary = null;
+        if (reason == "salary") (await db.Ranks.FindAsync(retiree.ApprovalItem.RankID))!.BaseSalary = 0;
         if (reason == "date") retiree.ApprovalItem.RetirementDate = null;
         if (reason == "unprocessed") retiree.ApprovalItem.IsProcessed = false;
         if (reason == "conflict") db.Add(new FinancialEntitlement { RetireeID = id, Amount = 1,
@@ -177,55 +168,6 @@ public class FinancialEntitlementCreationSqlTests(SqlTestDatabase database) : IC
     }
 
     [Fact]
-    public async Task ConcurrentOpeningAndFinancialCreation_UseSameSourcePeriodsWithoutDuplicates()
-    {
-        var (id, actor) = await SeedAsync();
-        int branchId;
-        await using (var db = database.OpenContext())
-        {
-            var branch = new PensionFundBranch { BranchName = Guid.NewGuid().ToString("N"), IsActive = true };
-            db.Add(branch);
-            (await db.Users.SingleAsync(u => u.UserID == actor)).Branch = branch;
-            await db.SaveChangesAsync();
-            branchId = branch.PensionBranchID;
-        }
-        var start = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        async Task OpenAsync()
-        {
-            await start.Task;
-            await using var db = database.OpenContext();
-            using var unit = new UnitOfWork(db);
-            using var cache = new MemoryCache(new MemoryCacheOptions());
-            var response = await FileService(unit, cache).CreateAsync(new CreateRetirementFileDto
-                { RetireeID = id, BranchID = branchId }, actor);
-            Assert.True(response.IsSuccess, response.Message);
-        }
-        async Task CreateFinancialAsync()
-        {
-            await start.Task;
-            await using var db = database.OpenContext();
-            using var unit = new UnitOfWork(db);
-            var response = await Service(unit).CreateAsync(new CreateFinancialEntitlementDto { RetireeID = id }, actor);
-            Assert.True(response.IsSuccess, response.Message);
-        }
-        var opening = OpenAsync();
-        var financial = CreateFinancialAsync();
-        start.SetResult(true);
-        await Task.WhenAll(opening, financial);
-        await using var verify = database.OpenContext();
-        Assert.Single(await verify.RetirementFiles.Where(f => f.RetireeID == id).ToListAsync());
-        var rows = await verify.FinancialEntitlements.Where(e => e.RetireeID == id)
-            .OrderBy(e => e.EffectiveDate).ToListAsync();
-        Assert.Equal(2, rows.Count);
-        Assert.Equal(new DateTime(2020, 1, 1), rows[0].EffectiveDate);
-        Assert.Equal(new DateTime(2025, 12, 31), rows[0].EndDate);
-        var current = Assert.Single(rows.Where(e => !e.EndDate.HasValue));
-        Assert.Equal(120000m, current.Amount);
-        Assert.Equal(new DateTime(2026, 1, 1), current.EffectiveDate);
-        Assert.All(rows.GroupBy(e => new { e.Amount, e.EffectiveDate }), group => Assert.Single(group));
-    }
-
-    [Fact]
     public async Task BR01_ConcurrentFileOpenings_CommitExactlyOneFile()
     {
         var (id, actor) = await SeedAsync();
@@ -252,7 +194,7 @@ public class FinancialEntitlementCreationSqlTests(SqlTestDatabase database) : IC
         Assert.Single(outcomes.Where(success => !success));
         await using var verify = database.OpenContext();
         Assert.Equal(1, await verify.RetirementFiles.IgnoreQueryFilters().CountAsync(f => f.RetireeID == id));
-        Assert.Equal(2, await verify.FinancialEntitlements.CountAsync(e => e.RetireeID == id));
+        Assert.Equal(1, await verify.FinancialEntitlements.CountAsync(e => e.RetireeID == id));
     }
 
     [Theory]
@@ -561,22 +503,30 @@ public class FinancialEntitlementCreationSqlTests(SqlTestDatabase database) : IC
                 new DocumentPledgeService(unit, compliance, access)));
     }
 
-    private static FinancialEntitlementService Service(IUnitOfWork unit) => new(unit,
-        Mock.Of<IMissingDocumentService>(), Mock.Of<INotificationService>(),
-        Mock.Of<IImmutableAuditService>(), NullLogger<FinancialEntitlementService>.Instance, TestPensionAccess.All(unit));
+    private static PensionMS.Infrastructure.Services.Settlements.SettlementService Settlement(IUnitOfWork unit, PensionMS.Infrastructure.Data.PensionDbContext db) =>
+        new(unit, new SettlementRepository(db), Service(unit), Mock.Of<INotificationService>(),
+            Mock.Of<PensionMS.Core.Interfaces.Accounting.IJournalEntryService>(), Mock.Of<IImmutableAuditService>(),
+            new MemoryCache(new MemoryCacheOptions()), Mock.Of<IMissingDocumentService>(),
+            new PensionMS.Infrastructure.Reporting.Exporters.ExcelReportExporter(new PensionMS.Infrastructure.Reporting.Exporters.ExcelReportTemplate()), TestPensionAccess.All(unit));
 
-    private async Task<(int RetireeId, int ActorId)> SeedAsync()
+    private static FinancialEntitlementService Service(IUnitOfWork unit) => new(unit, Mock.Of<INotificationService>(),
+        Mock.Of<IImmutableAuditService>(), TestPensionAccess.All(unit));
+
+    private async Task<(int RetireeId, int ActorId)> SeedAsync(bool withSettlement = false)
     {
         await using var db = database.OpenContext();
         var suffix = Guid.NewGuid().ToString("N")[..16];
         var actor = new User { Username = suffix, FullName = "اختبار الاستحقاق", PasswordHash = "test" };
         var retiree = new Retiree { FullName = suffix, NationalID = suffix,
+            MilitaryNumber = suffix,
             ApprovalItem = new MinistryApprovalItem { FullName = suffix, IsProcessed = true,
+                MilitaryNumber = suffix, Rank = new Rank { RankName = "أصلية " + suffix, BaseSalary = 90000, RankLevel = 1 },
                 Salary = 90000, EnrollmentDate = new DateOnly(1980, 1, 1), RetirementDate = new DateOnly(2020, 1, 1),
                 Batch = new MinistryApprovalBatch { ImportedByUser = actor, Status = "Test" } } };
-        var rank = new Rank { RankName = suffix, BaseSalary = 120000 };
-        db.Add(new SettlementItem { Retiree = retiree, CurrentRank = rank, ProcessedRank = rank,
-            ExecutedAt = new DateTime(2025, 12, 1), ExecutedByUser = actor,
+        db.Add(retiree);
+        var rank = new Rank { RankName = suffix, BaseSalary = 120000, RankLevel = 2 };
+        if (withSettlement) db.Add(new SettlementItem { Retiree = retiree, CurrentRank = retiree.ApprovalItem.Rank, ProcessedRank = rank,
+            MilitaryNumber = suffix,
             Batch = new SettlementsBatch { CreatedByUser = actor, Status = "Test" },
             Decision = new SettlementDecision { CreatedByUser = actor, DecisionNumber = suffix,
                 DecisionDate = new DateTime(2026, 1, 1) } });

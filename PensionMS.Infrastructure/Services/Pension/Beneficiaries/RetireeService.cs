@@ -9,6 +9,8 @@ using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Helpers;
 using PensionMS.Core.Rules.RetirementFiles;
+using PensionMS.Core.Rules.Entitlements;
+using PensionMS.Core.Time;
 
 namespace PensionMS.Infrastructure.Services.Pension.Beneficiaries;
 
@@ -239,6 +241,25 @@ public class RetireeService : IRetireeService
             !(initialIsAlive ?? retiree.IsAlive))
             return ApiResponse<bool>.Fail("تغيير حالة حياة المتقاعد يتطلب الإجراء المخصص من صفحة الملف");
 
+        if (dto.MilitaryNumber != null)
+        {
+            var number = PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(dto.MilitaryNumber);
+            if (string.IsNullOrWhiteSpace(number)) return ApiResponse<bool>.Fail("الرقم العسكري مطلوب");
+            var previousNumber = PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(retiree.MilitaryNumber);
+            foreach (var key in new[] { number, previousNumber }
+                .Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!).Distinct().OrderBy(n => n, StringComparer.Ordinal))
+                await _unitOfWork.LockMilitaryNumberAsync(key);
+            await _unitOfWork.LockRetireeEntitlementsAsync(id);
+            await _unitOfWork.Retirees.ReloadAsync(retiree);
+            if (PensionMS.Core.Helpers.StringHelpers.NormalizeDigits(retiree.MilitaryNumber) != previousNumber)
+                return ApiResponse<bool>.Fail("تغير الرقم العسكري بالتزامن؛ أعد الطلب");
+            if (!await queries.CanEditRetireeAsync(id)) throw new PensionMS.Core.Exceptions.BranchScopeAccessException();
+            var match = await queries.FindEditableRetireeByMilitaryNumberAsync(number);
+            if (!match.IsSuccess) return ApiResponse<bool>.Fail(match.Message!);
+            if (match.Data != null && match.Data.RetireeID != id)
+                return ApiResponse<bool>.Fail("الرقم العسكري مرتبط بمتقاعد آخر");
+            retiree.MilitaryNumber = number;
+        }
         string? photoPath = null;
         if (dto.PersonalPhoto != null)
         {
@@ -264,7 +285,6 @@ public class RetireeService : IRetireeService
 
         if (!string.IsNullOrWhiteSpace(dto.FullName)) retiree.FullName = dto.FullName;
         if (!string.IsNullOrWhiteSpace(dto.NationalID)) retiree.NationalID = dto.NationalID;
-        if (dto.MilitaryNumber != null) retiree.MilitaryNumber = dto.MilitaryNumber;
         if (dto.LinkNumber != null) retiree.LinkNumber = dto.LinkNumber;
         if (dto.Gender.HasValue) retiree.Gender = dto.Gender.Value;
         if (dto.BirthDate.HasValue) retiree.BirthDate = dto.BirthDate;
@@ -467,30 +487,28 @@ public class RetireeService : IRetireeService
             })
             .ToListAsync();
 
-        // الاستحقاقات المالية — now directly linked to Retiree (الرتبة من ملف التقاعد إن وُجد)
-        var entitlements = await queries.Query(_unitOfWork.FinancialEntitlements)
-            .AsNoTracking()
-            .Where(e => e.RetireeID == id && !e.IsDeleted)
+        // رتبة كل استحقاق من مرجعه المحفوظ، لا من رتبة الملف الحالية.
+        var onDate = YemenTime.Today;
+        var entitlementQuery = queries.Query(_unitOfWork.FinancialEntitlements)
+            .AsNoTracking().Where(e => e.RetireeID == id && !e.IsDeleted);
+        var activeEntitlements = PensionEntitlementRules.SelectOn(entitlementQuery, onDate);
+        var entitlements = await entitlementQuery
             .OrderByDescending(e => e.EffectiveDate)
+            .ThenByDescending(e => e.EntitlementID)
             .Select(e => new EntitlementSummaryDto
             {
                 EntitlementID = e.EntitlementID,
-                RankName = null,
+                IsActive = activeEntitlements.Any(active => active.EntitlementID == e.EntitlementID),
+                RankName = e.Rank != null ? e.Rank.RankName : null,
                 Amount = e.Amount,
                 EffectiveDate = e.EffectiveDate,
                 EndDate = e.EndDate
             })
             .ToListAsync();
 
-        // الرتبة للاستحقاقات: من ملف التقاعد، أو قيد الإحالة إلى التقاعد، أو التسوية
-        var rankForEntitlements = files.FirstOrDefault(f => !string.IsNullOrEmpty(f.RankName))?.RankName
-            ?? approvalItems.FirstOrDefault(a => !string.IsNullOrEmpty(a.RankName))?.RankName
-            ?? settlements.FirstOrDefault()?.ProcessedRankName;
-        if (!string.IsNullOrEmpty(rankForEntitlements))
-        {
-            foreach (var e in entitlements)
-                e.RankName = rankForEntitlements;
-        }
+        foreach (var entitlement in entitlements)
+            entitlement.Status = PensionEntitlementRules.EvaluateReadState(entitlement.EffectiveDate,
+                entitlement.EndDate, entitlement.IsActive, onDate).Status;
 
         var statement = new RetireeStatementDto
         {

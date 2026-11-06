@@ -33,7 +33,6 @@ public class PayrollGenerationService : IPayrollGenerationService
             ? YemenTime.LocalDate(new DateTimeOffset(DateTime.SpecifyKind(runAt, DateTimeKind.Utc)))
             : DateOnly.FromDateTime(batch.BatchMonth);
         var periodEnd = new DateOnly(onDate.Year, onDate.Month, DateTime.DaysInMonth(onDate.Year, onDate.Month));
-        var isEffectiveForPeriod = PensionEntitlementRules.EffectiveDuring(onDate, periodEnd).Compile();
 
         var activeFiles = await _unitOfWork.RetirementFiles.Query()
             .AsNoTracking()
@@ -51,10 +50,9 @@ public class PayrollGenerationService : IPayrollGenerationService
                 i.Batch.BatchMonth.Year == onDate.Year && i.Batch.BatchMonth.Month == onDate.Month)
             .Select(i => i.FileID).Distinct().ToListAsync();
 
-        // Only first-review drafts may read live financial data. All other files use their snapshot.
-        var initialDrafts = await LoadInitialDraftsAsync(activeFiles
-            .Where(f => IsInitialDraft(f) && !recordedFiles.Contains(f.FileID)).ToList(), onDate, periodEnd);
-
+        var retireeIds = activeFiles.Select(f => f.RetireeID).Distinct().ToList();
+        var monthlyEntitlements = await PensionEntitlementRules.SelectOn(_unitOfWork.FinancialEntitlements.Query(), periodEnd)
+            .AsNoTracking().Where(e => retireeIds.Contains(e.RetireeID)).ToDictionaryAsync(e => e.RetireeID);
         foreach (var file in activeFiles)
         {
             var fileNumber = file.FileNumber;
@@ -68,26 +66,17 @@ public class PayrollGenerationService : IPayrollGenerationService
 
             // Suspension prevents payment, never accrual. Use approved data during review.
             var approved = ReadCalculationState(file, out var stateError);
-            if (stateError != null)
-            {
-                result.SkippedItems.Add(new SkippedItemDto { FileNumber = fileNumber,
-                    RetireeFullName = retireeName, Reason = stateError });
-                continue;
-            }
             if (approved == null)
             {
-                // Initial submitted amounts are retained in a draft batch under a hold;
-                // first approval of the file is required before accounting approval.
-                approved = initialDrafts[file.FileID];
-                // This detached draft is not saved as an approved version.
-                approved.MarkReviewed();
+                result.SkippedItems.Add(new SkippedItemDto { FileNumber = fileNumber,
+                    RetireeFullName = retireeName, Reason = stateError! });
+                continue;
             }
             var retiree = approved.Retiree;
             retireeName = retiree.FullName;
             var book = approved.Books.Where(b => b.Status == PaymentBookStatus.Active && !b.IsDeleted && b.IssueDate <= onDate && b.ExpiryDate >= onDate)
                 .OrderByDescending(b => b.CreatedAt).FirstOrDefault();
-            var entitlement = approved.Entitlements.Where(isEffectiveForPeriod)
-                .OrderByDescending(e => e.EffectiveDate).ThenByDescending(e => e.EntitlementID).FirstOrDefault();
+            monthlyEntitlements.TryGetValue(file.RetireeID, out var entitlement);
 
             // 3. Skip if no active payment book
             if (book == null)
@@ -219,66 +208,24 @@ public class PayrollGenerationService : IPayrollGenerationService
         return result;
     }
 
-    private async Task<Dictionary<int, ApprovedPensionSnapshot>> LoadInitialDraftsAsync(
-        List<Core.Entities.RetirementFile> files, DateOnly onDate, DateOnly periodEnd)
-    {
-        if (files.Count == 0) return [];
-        var fileIds = files.Select(f => f.FileID).ToHashSet();
-        var retireeIds = files.Select(f => f.RetireeID).ToHashSet();
-        var recipients = await _unitOfWork.SalaryRecipients.Query().AsNoTracking()
-            .Include(r => r.Agent).ThenInclude(a => a!.EntitledPerson)
-            .Include(r => r.EntitledPerson).Include(r => r.Guardian).Include(r => r.Retiree)
-            .Where(r => r.IsActive && !r.IsDeleted && fileIds.Contains(r.FileID)).ToListAsync();
-        var entitledPersons = await _unitOfWork.EntitledPersons.Query().AsNoTracking()
-            .Where(e => fileIds.Contains(e.FileID) && !e.IsDeleted && !e.IsDeceased && e.IsActive).ToListAsync();
-        var guardianLinks = await _unitOfWork.GuardianEntitledPersons.Query().AsNoTracking()
-            .Where(g => g.IsActive && !g.IsDeleted && fileIds.Contains(g.EntitledPerson.FileID))
-            .Select(g => new { g.EntitledPerson.FileID, g.GuardianID, g.EntitledID }).ToListAsync();
-        var entitlements = await _unitOfWork.FinancialEntitlements.Query().AsNoTracking()
-            .Where(e => retireeIds.Contains(e.RetireeID))
-            .Where(PensionEntitlementRules.EffectiveDuring(onDate, periodEnd)).ToListAsync();
-        var books = await _unitOfWork.PaymentBooks.Query().AsNoTracking()
-            .Where(b => b.Status == PaymentBookStatus.Active && !b.IsDeleted && b.IssueDate <= onDate &&
-                b.ExpiryDate >= onDate && fileIds.Contains(b.FileID)).ToListAsync();
-
-        var recipientsByFile = recipients.ToLookup(r => r.FileID);
-        var entitledByFile = entitledPersons.ToLookup(e => e.FileID);
-        var linksByFile = guardianLinks.ToLookup(g => g.FileID);
-        var entitlementsByRetiree = entitlements.ToLookup(e => e.RetireeID);
-        var booksByFile = books.ToLookup(b => b.FileID);
-        return files.ToDictionary(f => f.FileID, f => new ApprovedPensionSnapshot
-        {
-            Retiree = f.Retiree,
-            Recipients = recipientsByFile[f.FileID].ToList(),
-            EntitledPersons = entitledByFile[f.FileID].ToList(),
-            GuardianLinks = linksByFile[f.FileID].Select(g => new GuardianEntitledPerson
-                { GuardianID = g.GuardianID, EntitledID = g.EntitledID, IsActive = true }).ToList(),
-            Entitlements = entitlementsByRetiree[f.RetireeID].ToList(),
-            Books = booksByFile[f.FileID].ToList()
-        });
-    }
-
-    private static bool IsInitialDraft(Core.Entities.RetirementFile file) =>
-        string.IsNullOrWhiteSpace(file.LastReviewedFileState) &&
-        file.StatusID == FileStatusConstants.Pending && file.PreviousStatusID == FileStatusConstants.New &&
-        file.ReviewStatus == FileReviewStatus.PendingReview &&
-        file.Retiree != null && !file.Retiree.IsDeleted && file.Retiree.RetireeID == file.RetireeID;
-
     // Source selection belongs to generation; capturing and persisting approval belongs to review.
-    // A missing initial version permits a held draft only. An unreadable stored version never
-    // permits falling back to live data, even during the first review.
+    // Before first approval there are no payroll items. Missing or unreadable evidence
+    // never permits falling back to live people or representation.
     private static ApprovedPensionSnapshot? ReadCalculationState(Core.Entities.RetirementFile file, out string? error)
     {
         error = null;
+        if (file.StatusID == FileStatusConstants.Pending && file.PreviousStatusID == FileStatusConstants.New)
+        {
+            error = "لم يعتمد الملف للمرة الأولى؛ يستبعد من توليد الكشف";
+            return null;
+        }
         if (string.IsNullOrWhiteSpace(file.LastReviewedFileState))
         {
-            if (IsInitialDraft(file)) return null;
-
             error = "لا توجد نسخة محفوظة من آخر بيانات معتمدة للملف";
             return null;
         }
 
-        var state = ApprovedPensionSnapshot.Read(file.LastReviewedFileState);
+        var state = ApprovedPensionSnapshot.ReadForPayroll(file.LastReviewedFileState);
         if (state == null)
         {
             error = "تعذر قراءة آخر بيانات معتمدة للملف أو أن إصدارها غير مدعوم";
@@ -286,7 +233,6 @@ public class PayrollGenerationService : IPayrollGenerationService
         }
 
         if (state.Retiree == null || state.Retiree.IsDeleted || state.Retiree.RetireeID != file.RetireeID ||
-            state.Entitlements == null || state.Entitlements.Any(e => e == null || e.RetireeID != file.RetireeID) ||
             state.Books == null || state.Books.Any(b => b == null || b.FileID != file.FileID) ||
             state.Recipients == null || state.Recipients.Any(r => r == null || r.FileID != file.FileID) ||
             state.EntitledPersons == null || state.EntitledPersons.Any(e => e == null || e.FileID != file.FileID) ||

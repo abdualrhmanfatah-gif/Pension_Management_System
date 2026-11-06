@@ -3,6 +3,7 @@ import type {
     Statement} from "@/components/domain/print/print.types";
 import { PRINT_STYLES } from "@/components/domain/print/print.utils";
 import { Heading } from "@/components/ui";
+import { formatDateOnly } from "@/lib/date";
 import { formatDate, getDocumentUrl } from "@/lib/utils";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -206,8 +207,8 @@ export function UnifiedRetireeStatement({
                                     <td className={`${CELL} ${TB} text-center font-mono text-slate-500`}>{idx + 1}</td>
                                     <td className={`${CELL} ${TB} text-center font-bold`}>{e.rankName || "—"}</td>
                                     <td className={`${CELL} ${TB} text-center font-extrabold`}>{e.amount.toLocaleString("ar-YE")} ر.ي</td>
-                                    <td className={`${CELL} ${TB} text-center`}>{formatDate(e.effectiveDate)}</td>
-                                    <td className={`${CELL} ${TB} text-center`}>{e.endDate ? formatDate(e.endDate) : "مستمر"}</td>
+                                    <td className={`${CELL} ${TB} text-center`}>{formatDateOnly(e.effectiveDate)}</td>
+                                    <td className={`${CELL} ${TB} text-center`}>{e.endDate ? formatDateOnly(e.endDate) : "مستمر"}</td>
                                 </tr>
                             ))}
                         </tbody>

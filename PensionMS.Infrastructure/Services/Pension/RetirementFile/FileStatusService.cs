@@ -49,8 +49,9 @@ public class FileStatusService : IFileStatusService
             if (file.StatusID != FileStatusConstants.Active || file.ReviewStatus != FileReviewStatus.Approved)
                 return ApiResponse<bool>.Fail("يجب اعتماد المراجعة قبل إنهاء استحقاق الملف");
             var now = DateTime.UtcNow;
-            if (await queries.Query(_unitOfWork.FinancialEntitlements).Where(e => e.RetireeID == file.RetireeID)
-                .AnyAsync(PensionEntitlementRules.NotEndedOn(Core.Time.YemenTime.Today)))
+            var periods = await queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking()
+                .Where(e => e.RetireeID == file.RetireeID && !e.IsDeleted).ToListAsync();
+            if (!PensionEntitlementRules.AllEnded(periods, Core.Time.YemenTime.Today))
                 return ApiResponse<bool>.Fail("لا يمكن إنهاء الملف ما دامت هناك استحقاقات مالية لم تنتهِ");
             file.StatusID = FileStatusConstants.EntitlementEnded;
             file.ClosedDate = now;

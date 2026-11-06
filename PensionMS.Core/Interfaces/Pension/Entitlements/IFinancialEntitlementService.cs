@@ -8,8 +8,8 @@ namespace PensionMS.Core.Interfaces;
 /// </summary>
 public interface IFinancialEntitlementService
 {
-    /// <summary>رتبة المصدر المالي النافذ في التاريخ المحدد، دون إنشاء استحقاقات أو تغيير بيانات.</summary>
-    Task<ApiResponse<int>> GetEffectiveRankIdAsync(int retireeId, DateOnly onDate);
+    /// <summary>يطبق أثر البند أو يعيد أثره المثبت داخل معاملة المنفذ؛ لا يؤكد المعاملة.</summary>
+    Task<ApiResponse<SettlementEntitlementResult>> ApplySettlementAsync(int itemId, int retireeId, int userId, DateTime appliedAtUtc);
     /// <summary>
     /// جلب جميع استحقاقات متقاعد
     /// </summary>
@@ -25,12 +25,7 @@ public interface IFinancialEntitlementService
     /// </summary>
     Task<ApiResponse<FinancialEntitlementDto>> GetByIdAsync(int id);
 
-    /// <summary>
-    /// يسجل معاش كشف الإحالة من تاريخ التقاعد ثم يطبق التسويات بترتيب تاريخ القرار،
-    /// وينهي كل استحقاق قبل التالي بيوم دون تكرار السجلات المطابقة أو إعادة فتح المنتهي.
-    /// </summary>
-    Task<ApiResponse<FinancialEntitlementDto>> CreateAsync(CreateFinancialEntitlementDto dto, int userId);
-    /// <summary>يجهز استحقاقات الملف من تاريخ التقاعد ثم تواريخ قرارات التسوية، ويعيد معاش ورتبة يوم الفتح داخل معاملة المستدعي.</summary>
+    /// <summary>يهيئ أساس الملف الجديد أو يستهلك استحقاقه المحفوظ، ويرفض التسويات المعلقة دون تنفيذها؛ المعاملة للمستدعي.</summary>
     Task<ApiResponse<FinancialEntitlementDto>> CreateForFileAsync(int fileId, int userId);
 
     /// <summary>

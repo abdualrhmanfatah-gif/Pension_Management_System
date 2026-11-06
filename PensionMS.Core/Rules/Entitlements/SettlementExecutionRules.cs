@@ -14,7 +14,6 @@ public static class SettlementExecutionRules
 
     public static DateOnly EffectiveFrom(DateTime executedAtUtc)
     {
-        var day = YemenTime.LocalDate(new DateTimeOffset(DateTime.SpecifyKind(executedAtUtc, DateTimeKind.Utc)));
-        return new DateOnly(day.Year, day.Month, 1).AddMonths(1);
+        return YemenTime.LocalDate(new DateTimeOffset(DateTime.SpecifyKind(executedAtUtc, DateTimeKind.Utc)));
     }
 }

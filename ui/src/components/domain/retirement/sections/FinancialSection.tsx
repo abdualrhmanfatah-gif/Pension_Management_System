@@ -13,7 +13,7 @@ import { Tabs, TabsContent,TabsList, TabsTrigger } from "@/components/ui";
 import { EmptyState } from "@/components/ui";
 import { useApiMutation } from "@/hooks/useApiMutation";
 import { useDocumentBlob } from "@/hooks/useDocumentBlob";
-import { todayYemen } from "@/lib/date";
+import { formatDateOnly, todayYemen } from "@/lib/date";
 import { formatCurrency, formatDate, getDocumentUrl } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
@@ -443,13 +443,14 @@ export function FinancialSection({ fileId, retireeId }: FinancialSectionProps) {
                                 <div key={ent.entitlementID} className="flex items-center justify-between p-3 rounded-lg border border-border bg-card">
                                     <div>
                                         <p className="font-bold text-green-600">{formatCurrency(ent.amount)}</p>
+                                        <p className="text-xs text-muted-foreground">رتبة الاستحقاق: {ent.rankName || "—"}</p>
                                         <p className="text-xs text-muted-foreground">
-                                            من: {new Date(ent.effectiveDate).toLocaleDateString("ar-YE")}
-                                            {ent.endDate && ` — إلى: ${new Date(ent.endDate).toLocaleDateString("ar-YE")}`}
+                                            من: {formatDateOnly(ent.effectiveDate)}
+                                            {ent.endDate && ` — إلى: ${formatDateOnly(ent.endDate)}`}
                                         </p>
                                     </div>
                                     <Badge variant={ent.isActive ? "success" : "secondary"}>
-                                        {ent.isActive ? "ساري" : "منتهي"}
+                                        {ent.status}
                                     </Badge>
                                 </div>
                             ))}

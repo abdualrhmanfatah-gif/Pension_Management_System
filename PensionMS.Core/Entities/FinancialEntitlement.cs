@@ -16,6 +16,8 @@ public class FinancialEntitlement : ISoftDeletable
     public virtual SettlementsBatch? Batch { get; set; }
 
     public decimal Amount { get; set; }
+    public int? RankID { get; set; }
+    public virtual Rank? Rank { get; set; }
     public DateTime EffectiveDate { get; set; }
     public DateTime? EndDate { get; set; }
     public string? Notes { get; set; }

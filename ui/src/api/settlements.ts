@@ -24,6 +24,8 @@ export interface SettlementItemDto {
     retireeFullName: string;
     retireeID: number | null;
     executedAt: string | null;
+    executedByUserID: number | null;
+    financialEntitlementID: number | null;
     currentRankName: string;
     processedRankName: string;
     processedRankSalary: number;

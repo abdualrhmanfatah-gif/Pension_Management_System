@@ -26,7 +26,7 @@ public class InvestmentPortfolio : ISoftDeletable
 
     public decimal TotalTargetCapital { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

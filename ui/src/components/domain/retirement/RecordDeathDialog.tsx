@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { Calendar } from "lucide-react";
 import { Controller,useForm } from "react-hook-form";
 import { z } from "zod";
@@ -44,7 +45,7 @@ export function RecordDeathDialog({
     const form = useForm<RecordDeathFormValues>({
         resolver: zodResolver(recordDeathSchema),
         defaultValues: {
-            deathDate: new Date().toISOString().split('T')[0],
+            deathDate: todayYemen(),
         }
     });
 
@@ -82,7 +83,7 @@ export function RecordDeathDialog({
                                         value={field.value || undefined}
                                         onChange={field.onChange}
                                         className="font-mono font-bold"
-                                        max={new Date().toISOString().split('T')[0]}
+                                        max={todayYemen()}
                                     />
                                 )}
                             />

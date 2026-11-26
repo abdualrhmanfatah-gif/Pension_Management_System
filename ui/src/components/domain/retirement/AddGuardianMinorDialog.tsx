@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { Controller,useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -48,7 +49,7 @@ export function AddGuardianMinorDialog({
         resolver: zodResolver(schema),
         defaultValues: {
             entitledID: "",
-            startDate: new Date().toISOString().split('T')[0],
+            startDate: todayYemen(),
         }
     });
 

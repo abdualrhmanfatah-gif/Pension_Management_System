@@ -12,6 +12,7 @@ import {
   Text} from "@/components/ui";
 import { CrudPageLayout } from "@/components/ui/CrudPageLayout";
 import { getDocumentUrl } from "@/lib/utils";
+import { formatYemenDate } from "@/lib/date";
 
 
 /**
@@ -86,7 +87,7 @@ export function HrDocumentsPage() {
       header: "تاريخ الرفع",
       render: (row) => (
         <span className="text-sm text-muted-foreground whitespace-normal sm:whitespace-nowrap">
-          {new Date(row.createdAt).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' })}
+          {formatYemenDate(row.createdAt, { year: 'numeric', month: 'long', day: 'numeric' })}
         </span>
       ),
     },

@@ -101,7 +101,7 @@ public class VoucherService : IVoucherService
             ReferenceNumber = dto.ReferenceNumber,
             ReferralSource = dto.ReferralSource,
             CreatedByUserID = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.Vouchers.AddAsync(voucher);
@@ -188,7 +188,7 @@ public class VoucherService : IVoucherService
         if (dto.ChequeNumber != null) voucher.ChequeNumber = dto.ChequeNumber;
         if (dto.ReferenceNumber != null) voucher.ReferenceNumber = dto.ReferenceNumber;
         if (dto.ReferralSource != null) voucher.ReferralSource = dto.ReferralSource;
-        voucher.UpdatedAt = DateTime.UtcNow;
+        voucher.UpdatedAt = SystemTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -209,7 +209,7 @@ public class VoucherService : IVoucherService
             return ApiResponse<bool>.Fail("لا يمكن حذف سند مرحّل أو ملغي");
 
         voucher.IsDeleted = true;
-        voucher.DeletedAt = DateTime.UtcNow;
+        voucher.DeletedAt = SystemTime.UtcNow;
         voucher.DeletedByUserID = userId;
 
         await _unitOfWork.SaveChangesAsync();
@@ -275,7 +275,7 @@ public class VoucherService : IVoucherService
         voucher.Status = VoucherStatus.Posted;
         voucher.JournalEntryID = jeResult.Data.JournalEntryID;
         voucher.JournalEntryNumber = jeResult.Data.EntryNumber;
-        voucher.UpdatedAt = DateTime.UtcNow;
+        voucher.UpdatedAt = SystemTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -305,7 +305,7 @@ public class VoucherService : IVoucherService
         }
 
         voucher.Status = VoucherStatus.Cancelled;
-        voucher.UpdatedAt = DateTime.UtcNow;
+        voucher.UpdatedAt = SystemTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -318,7 +318,7 @@ public class VoucherService : IVoucherService
     // ═══════════════════════════════════════
     public async Task<ApiResponse<string>> GetNextVoucherNumberAsync(VoucherType type, DateTime? date = null)
     {
-        var number = await GenerateVoucherNumberAsync(type, date ?? DateTime.UtcNow);
+        var number = await GenerateVoucherNumberAsync(type, date ?? SystemTime.UtcNow);
         return ApiResponse<string>.Success(number);
     }
 
@@ -458,7 +458,7 @@ public class VoucherService : IVoucherService
                         ReferenceNumber = excelNumber,
                         ReferralSource = referralSource,
                         CreatedByUserID = userId,
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = SystemTime.UtcNow
                     };
 
                     await _unitOfWork.Vouchers.AddAsync(voucher);

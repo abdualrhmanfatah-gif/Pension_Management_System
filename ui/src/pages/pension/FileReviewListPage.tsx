@@ -32,6 +32,7 @@ import {
 } from "@/components/ui";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import type { PendingReviewFile } from "@/types/retirement";
+import { formatYemenDate } from "@/lib/date";
 
 // ─── Reject Dialog ──────────────────────────────────────
 
@@ -378,7 +379,7 @@ export function FileReviewListPage() {
                 <span className="text-sm flex items-center gap-1">
                     <Clock className="w-3 h-3 text-muted-foreground" />
                     {row.reviewRequestedAt
-                        ? new Date(row.reviewRequestedAt).toLocaleDateString("ar-EG")
+                        ? formatYemenDate(row.reviewRequestedAt)
                         : "—"}
                 </span>
             ),

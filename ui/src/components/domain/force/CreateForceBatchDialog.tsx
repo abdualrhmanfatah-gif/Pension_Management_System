@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ministryApi } from "@/api/ministry";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input } from "@/components/ui";
 import { useApiMutation } from "@/hooks";
+import { todayYemen } from "@/lib/date";
 
 interface Props {
     open: boolean;
@@ -35,7 +36,7 @@ export function CreateForceBatchDialog({ open, onOpenChange, onSuccess }: Props)
             toast.error("أدخل رقم الكشف");
             return;
         }
-        createMutation.mutate({ batchNumber, batchDate: batchDate || new Date().toISOString() });
+        createMutation.mutate({ batchNumber, batchDate: batchDate || todayYemen() });
     };
 
     return (

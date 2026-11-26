@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { todayYemen } from "@/lib/date";
 import { Eye, Plus, User,Wallet, X } from "lucide-react";
 import { useState } from "react";
 
@@ -71,7 +72,7 @@ export function RecipientsTab({ fileId, retireeId, retireeName }: RecipientsTabP
             variant: "danger"
         });
         if (ok) {
-            endMutation.mutate({ id, endDate: new Date().toISOString().split("T")[0] });
+            endMutation.mutate({ id, endDate: todayYemen() });
         }
     };
 

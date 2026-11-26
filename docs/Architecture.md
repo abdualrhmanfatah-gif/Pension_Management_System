@@ -242,11 +242,9 @@ For reliable event publishing:
 
 ### 3.6 Immutable Audit Trail
 
-Every state-changing operation creates a `FileSnapshot`:
-- Point-in-time representation of file state
-- Tamper-evident (hash chain)
-- Enables historical comparison
-- Compliance with government audit requirements
+Approved file state is stored in `RetirementFiles.LastReviewedFileState` when a review is
+approved. This field represents the latest approved state used by review and payroll flows;
+it is not a version history. General audit entries are stored in `AuditLog`.
 
 ---
 
@@ -269,10 +267,9 @@ Request → JWT Validation → Role Extraction → Permission Resolution → Con
 
 ### 4.2 Audit Trail
 
-Every mutation creates:
-1. `FileStatus` record (status change log)
-2. `FileSnapshot` (immutable state snapshot)
-3. `AuditLog` entry (who, what, when, where)
+Status transitions create a `FileStatus` record. Successful file review refreshes
+`RetirementFiles.LastReviewedFileState` with the latest approved state. `AuditLog` records
+the applicable audit entry (who, what, when, where).
 
 ### 4.3 Error Handling
 
@@ -302,7 +299,7 @@ SignalR hub for:
 User → API Controller → Service Interface → IUnitOfWork / Repository → DbContext → Database
   │                                                │
   │                                                ↓
-  │                                          FileSnapshot (audit)
+  │                                          AuditLog (audit entry)
   │                                          FileStatus (log)
   │
   ↓

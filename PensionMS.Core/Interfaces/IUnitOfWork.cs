@@ -110,7 +110,6 @@ public interface IUnitOfWork : IDisposable
     IRepository<SavedReport> SavedReports { get; }
     IRepository<StatusTransitionLog> StatusTransitionLogs { get; }
     IRepository<SystemSetting> SystemSettings { get; }
-    IRepository<FileSnapshot> FileSnapshots { get; }
     IRepository<FileReviewItem> FileReviewItems { get; }
     IRepository<PendingTask> PendingTasks { get; }
     IRepository<RiskEvent> RiskEvents { get; }

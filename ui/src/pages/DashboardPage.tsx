@@ -24,6 +24,7 @@ import { pensionStatsApi, performanceStatsApi, recentActivitiesApi } from "@/api
 import { ReportBarChart, ReportLineChart, ReportPieChart } from "@/components/common/charts";
 import { Card, CardContent, ErrorState, Heading, PageLayout, Skeleton, StatCard, Text } from "@/components/ui";
 import { chartColors } from "@/lib/chartColors";
+import { formatYemenDateTime } from "@/lib/date";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import type { AccountingDashboardDto } from "@/types/accounting";
 import type { DashboardStats } from "@/types/dashboard";
@@ -126,7 +127,7 @@ function ActivityTable({ entries, isLoading }: { entries: RecentActivity[] | und
                             </Text>
                             <Text variant="caption" className="flex items-center gap-1 mt-0.5">
                                 <Clock className="w-2.5 h-2.5" />
-                                {new Date(item.createdAt).toLocaleString("ar-YE")}
+                                {formatYemenDateTime(item.createdAt)}
                                 {item.userName && ` · ${item.userName}`}
                             </Text>
                         </div>

@@ -32,7 +32,7 @@ public class AchievementObstacle : ISoftDeletable
     public int CreatedByUserID { get; set; }
     public virtual User CreatedByUser { get; set; } = null!;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 
     public int? UpdatedByUserID { get; set; }
     public virtual User? UpdatedByUser { get; set; }

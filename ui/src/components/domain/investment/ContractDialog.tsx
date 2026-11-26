@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { Calendar, DollarSign, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -121,7 +122,7 @@ export function ContractDialog({
         defaultValues: useMemo(() => ({
             unitID: 0,
             tenantID: 0,
-            startDate: new Date().toISOString().split('T')[0],
+            startDate: todayYemen(),
             endDate: "",
             totalContractValue: 0,
             paymentFrequency: "Monthly",

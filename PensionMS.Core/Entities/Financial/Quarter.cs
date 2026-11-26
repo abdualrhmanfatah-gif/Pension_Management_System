@@ -27,7 +27,7 @@ public class Quarter : ISoftDeletable
 
     public bool IsClosed { get; set; } = false;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     // ISoftDeletable

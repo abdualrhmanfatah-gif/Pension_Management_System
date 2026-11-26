@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { ArrowLeftFromLine, Calendar, StickyNote } from "lucide-react";
 import { useMemo } from "react";
 import { type Resolver, useForm } from "react-hook-form";
@@ -47,7 +48,7 @@ export function InventoryCustodyReturnDialog({ open, onOpenChange, onSaved, cust
 
     const form = useForm<ReturnFormValues>({
         resolver: zodResolver(returnSchema) as Resolver<z.infer<typeof returnSchema>>,
-        defaultValues: { returnedDate: new Date().toISOString().split('T')[0], status: 1, notes: "" },
+        defaultValues: { returnedDate: todayYemen(), status: 1, notes: "" },
     });
 
     const { register, handleSubmit, reset, formState: { errors, isDirty }, setValue } = form;
@@ -55,7 +56,7 @@ export function InventoryCustodyReturnDialog({ open, onOpenChange, onSaved, cust
     const onSubmit = (values: ReturnFormValues) => mutation.mutate(values);
 
     const initialValues = useMemo(() => ({
-        returnedDate: new Date().toISOString().split('T')[0],
+        returnedDate: todayYemen(),
         status: 1,
         notes: ""
     }), []);

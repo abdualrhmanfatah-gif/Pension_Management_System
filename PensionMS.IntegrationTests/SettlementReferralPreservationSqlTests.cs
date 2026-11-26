@@ -70,7 +70,7 @@ public partial class SettlementReferralPreservationSqlTests(SqlTestDatabase data
         Assert.Equal(effect.EffectiveDate.AddDays(-1), baseline.EndDate);
         if (scenario.RetireeId != 0)
         {
-            Assert.Equal(scenario.OriginalRankId, (await verify.RetirementFiles.SingleAsync(f => f.RetireeID == retiree.RetireeID)).RankID);
+            Assert.NotNull(await verify.RetirementFiles.SingleAsync(f => f.RetireeID == retiree.RetireeID));
         }
     }
 
@@ -237,7 +237,7 @@ public partial class SettlementReferralPreservationSqlTests(SqlTestDatabase data
         if (item != null) db.Add(item);
         if (retiree != null)
         {
-            db.Add(new RetirementFile { Retiree = retiree, Rank = original, FileNumber = suffix, AssignedEmployee = user,
+            db.Add(new RetirementFile { Retiree = retiree, FileNumber = suffix, AssignedEmployee = user,
                 PensionBranch = new PensionFundBranch { BranchName = suffix, IsActive = true },
                 StatusID = FileStatusConstants.Active, ReviewStatus = FileReviewStatus.Approved });
             db.Add(new FinancialEntitlement { Retiree = retiree, Rank = original, Amount = 90000, EffectiveDate = new(2020, 1, 1) });

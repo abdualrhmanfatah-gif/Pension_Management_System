@@ -15,6 +15,7 @@ import type { DocumentItem } from "@/types/retirement";
 
 import { DocumentActions } from "../DocumentActions";
 import { UploadDocumentDialog } from "../UploadDocumentDialog";
+import { formatYemenDate } from "@/lib/date";
 
 interface DocumentsSectionProps {
     fileId: number;
@@ -73,7 +74,7 @@ function DocumentPreview({ doc }: { doc: DocumentItem }) {
                 <p className="font-medium">{doc.documentTypeName}</p>
                 <p className="text-sm text-muted-foreground mt-1">
                     {doc.entityName && `${doc.entityName} — `}
-                    {new Date(doc.createdAt).toLocaleDateString("ar-YE")}
+                    {formatYemenDate(doc.createdAt)}
                 </p>
             </div>
         </div>
@@ -198,7 +199,7 @@ export function DocumentsSection({ fileId }: DocumentsSectionProps) {
                                                 <p className="text-xs text-muted-foreground">
                                                     {doc.entityName && `${doc.entityName} — `}
                                                     {doc.uploadedByUser && `بواسطة: ${doc.uploadedByUser} — `}
-                                                    {new Date(doc.createdAt).toLocaleDateString("ar-YE")}
+                                                    {formatYemenDate(doc.createdAt)}
                                                 </p>
                                             </div>
                                             <div onClick={(e) => e.stopPropagation()}>

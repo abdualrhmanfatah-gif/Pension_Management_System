@@ -2,14 +2,15 @@ using Microsoft.EntityFrameworkCore;
 using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.Documents;
+using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.DTOs.SalaryRecipients;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Rules.RetirementFiles;
 using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Data;
 using PensionMS.Infrastructure.Helpers;
-using PensionMS.Infrastructure.Services.Pension.RetirementFile;
 
 namespace PensionMS.Infrastructure.Services.Payroll;
 
@@ -47,7 +48,7 @@ public class SalaryRecipientService : ISalaryRecipientService
         {
             await _unitOfWork.LockFileReviewAsync(dto.FileID);
             var file = await (await _access.ForPermissionAsync("SalaryRecipient.Add")).Files().FirstOrDefaultAsync(f => f.FileID == dto.FileID);
-            if (file == null || !RetirementFileActivationValidator.IsEditable(file))
+            if (file == null || !RetirementFileActivationRules.IsEditable(file))
                 return ApiResponse<SalaryRecipientDto>.Fail("الملف غير متاح لتعديل مستلمي المعاش");
             return await CreateCoreAsync(dto, userId);
         });
@@ -150,12 +151,13 @@ public class SalaryRecipientService : ISalaryRecipientService
         decimal? calculatedSharePercent = dto.SharePercent;
         if (dto.EntitledID.HasValue && dto.EntitledAmount.HasValue)
         {
-            var financial = await _financialEntitlementService.GetActiveByRetireeIdAsync(file.RetireeID);
+            var financial = await _financialEntitlementService.GetActiveByRetireeIdAsync(file.RetireeID, YemenTime.Today);
             if (!financial.IsSuccess)
                 return ApiResponse<SalaryRecipientDto>.Fail(financial.Message!);
-            var entitlement = financial.Data;
+            var selection = financial.Data!;
+            var entitlement = selection.Entitlement;
             if (entitlement == null || entitlement.Amount <= 0)
-                return ApiResponse<SalaryRecipientDto>.Fail("يجب وجود استحقاق مالي سارٍ للمتقاعد قبل إدخال مبلغ المستحق");
+                return ApiResponse<SalaryRecipientDto>.Fail(SelectionFailureMessage(selection.State));
             if (dto.EntitledAmount > entitlement.Amount)
                 return ApiResponse<SalaryRecipientDto>.Fail("مبلغ المستحق لا يمكن أن يتجاوز إجمالي المعاش");
             calculatedSharePercent = Math.Round((dto.EntitledAmount.Value / entitlement.Amount) * 100, 2);
@@ -199,7 +201,7 @@ public class SalaryRecipientService : ISalaryRecipientService
 
             if (dataUpdated)
             {
-                entitled.UpdatedAt = DateTime.UtcNow;
+                entitled.UpdatedAt = SystemTime.UtcNow;
                 _unitOfWork.EntitledPersons.Update(entitled);
                 await _unitOfWork.SaveChangesAsync();
             }
@@ -281,7 +283,7 @@ public class SalaryRecipientService : ISalaryRecipientService
             Notes = dto.Notes,
             SharePercent = selectedAgent?.EntitledID.HasValue == true ? selectedAgent.EntitledPerson?.SharePercent ?? previousShare :
                 dto.EntitledID.HasValue ? calculatedSharePercent : dto.SharePercent,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = SystemTime.UtcNow,
             CreatedByUserID = userId
         };
 
@@ -318,13 +320,13 @@ public class SalaryRecipientService : ISalaryRecipientService
         {
             active.IsActive = false;
             active.EndDate = dto.StartDate;
-            active.UpdatedAt = DateTime.UtcNow;
+            active.UpdatedAt = SystemTime.UtcNow;
             active.UpdatedByUserID = userId;
             _unitOfWork.SalaryRecipients.Update(active);
         }
 
         await _unitOfWork.SalaryRecipients.AddAsync(recipient);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
         var review = await _reviewService.RequestReviewAsync(dto.FileID, userId, now);
         if (!review.IsSuccess) return ApiResponse<SalaryRecipientDto>.Fail(review.Message ?? "تعذر طلب مراجعة مستلم المعاش");
@@ -353,6 +355,13 @@ public class SalaryRecipientService : ISalaryRecipientService
         return ApiResponse<SalaryRecipientDto>.Success(MapToDto(created), "تم إنشاء مستلم المعاش بنجاح");
     }
 
+    private static string SelectionFailureMessage(FinancialEntitlementSelectionState state) => state switch
+    {
+        FinancialEntitlementSelectionState.Ended => "الاستحقاق المالي انتهى قبل هذا الشهر؛ لا يمكن حساب الحصة منه",
+        FinancialEntitlementSelectionState.Future => "لا يوجد استحقاق سارٍ في هذا الشهر؛ الاستحقاق المسجل مستقبلي",
+        _ => "لا يوجد استحقاق مالي سارٍ للمتقاعد"
+    };
+
     public Task<ApiResponse<bool>> EndAsync(int id, EndSalaryRecipientDto dto, int userId) =>
         ChangeRecipientAsync(id, () => EndCoreAsync(id, dto, userId));
 
@@ -364,7 +373,7 @@ public class SalaryRecipientService : ISalaryRecipientService
         {
             await _unitOfWork.LockFileReviewAsync(fileId.Value);
             var file = await (await _access.ForPermissionAsync("SalaryRecipient.Edit")).Files().FirstAsync(f => f.FileID == fileId);
-            if (!RetirementFileActivationValidator.IsEditable(file)) return ApiResponse<T>.Fail("حالة الملف لا تسمح بتعديل المستلم");
+            if (!RetirementFileActivationRules.IsEditable(file)) return ApiResponse<T>.Fail("حالة الملف لا تسمح بتعديل المستلم");
             return await operation();
         });
     }
@@ -385,11 +394,11 @@ public class SalaryRecipientService : ISalaryRecipientService
         recipient.IsActive = false;
         recipient.EndDate = dto.EndDate;
         recipient.Notes = dto.Notes ?? recipient.Notes;
-        recipient.UpdatedAt = DateTime.UtcNow;
+        recipient.UpdatedAt = SystemTime.UtcNow;
         recipient.UpdatedByUserID = userId;
 
         _unitOfWork.SalaryRecipients.Update(recipient);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
         var review = await _reviewService.RequestReviewAsync(recipient.FileID, userId, now);
         if (!review.IsSuccess) return ApiResponse<bool>.Fail(review.Message ?? "تعذر طلب مراجعة إنهاء المستلم");
@@ -411,6 +420,19 @@ public class SalaryRecipientService : ISalaryRecipientService
     }
 
     public async Task<ApiResponse<string>> UpdatePhotoAsync(int id, IRemoteFile photo, int userId)
+        => await UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, async () =>
+        {
+            var fileId = await (await RecipientsAsync("SalaryRecipient.Edit"))
+                .Where(r => r.RecipientID == id)
+                .Select(r => (int?)r.FileID)
+                .FirstOrDefaultAsync();
+            if (!fileId.HasValue) return ApiResponse<string>.Fail("مستلم المعاش غير موجود");
+
+            await _unitOfWork.LockFileReviewAsync(fileId.Value);
+            return await UpdatePhotoCoreAsync(id, photo, userId);
+        });
+
+    private async Task<ApiResponse<string>> UpdatePhotoCoreAsync(int id, IRemoteFile photo, int userId)
     {
         var recipient = await (await RecipientsAsync("SalaryRecipient.Edit"))
             .Include(s => s.Retiree)
@@ -433,6 +455,7 @@ public class SalaryRecipientService : ISalaryRecipientService
 
         using var stream = photo.OpenReadStream();
         var path = await _fileStorage.SaveFileAsync(stream, photo.FileName, folder);
+        _unitOfWork.OnRollback(() => _fileStorage.DeleteFileAsync(path));
 
         if (recipient.RetireeID.HasValue && recipient.Retiree != null)
         {
@@ -459,9 +482,11 @@ public class SalaryRecipientService : ISalaryRecipientService
             return ApiResponse<string>.Fail("تعذر تحديد الكيان المرتبط لتحديث الصورة");
         }
 
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
-        await _reviewService.RequestReviewAsync(recipient.FileID, userId, now);
+        var review = await _reviewService.RequestReviewAsync(recipient.FileID, userId, now);
+        if (!review.IsSuccess)
+            return ApiResponse<string>.Fail(review.Message ?? "تعذر طلب مراجعة تحديث الصورة");
         return ApiResponse<string>.Success(path, "تم تحديث الصورة الشخصية بنجاح");
     }
 

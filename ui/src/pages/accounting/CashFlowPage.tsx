@@ -1,3 +1,4 @@
+import { currentYemenYear } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp,DollarSign, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -36,7 +37,7 @@ export function CashFlowPage() {
 
   useEffect(() => {
     if (fiscalYears && fiscalYearID === null) {
-      const currentYear = new Date().getFullYear().toString();
+      const currentYear = currentYemenYear().toString();
       const match = fiscalYears.find((y) => y.yearName === currentYear);
       if (match) {
         setFiscalYearID(match.fiscalYearID);

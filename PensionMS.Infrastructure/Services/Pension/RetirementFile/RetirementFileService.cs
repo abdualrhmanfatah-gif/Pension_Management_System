@@ -11,6 +11,7 @@ using PensionMS.Core.DTOs.Retirees;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Time;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 using static PensionMS.Core.Rules.RetirementFiles.RetirementFileOpeningRules;
 
 namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
@@ -91,7 +92,7 @@ public class RetirementFileService : IRetirementFileService
             var candidate = await _unitOfWork.Retirees.Query().IgnoreQueryFilters().Include(r => r.ApprovalItem)
                 .FirstOrDefaultAsync(r => r.RetireeID == dto.RetireeID);
             var referral = candidate?.ApprovalItem;
-            var openedAt = DateTime.UtcNow;
+            var openedAt = SystemTime.UtcNow;
             var sourceDecision = EvaluateSource(new SourceFacts(candidate != null, candidate?.IsDeleted ?? false,
                 referral != null, referral?.IsDeleted ?? false, referral?.IsProcessed ?? false,
                 referral?.EnrollmentDate, referral?.RetirementDate), YemenTime.LocalDate(new DateTimeOffset(openedAt)));
@@ -131,7 +132,7 @@ public class RetirementFileService : IRetirementFileService
                 RetirementDate = approval.RetirementDate,
 
                 FileOpenDate = openedAt,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = SystemTime.UtcNow,
                 CreatedByUserID = userId
             };
 
@@ -147,8 +148,6 @@ public class RetirementFileService : IRetirementFileService
                 return ApiResponse<RetirementFileDto>.Fail(financial.IsSuccess
                     ? "لم تحدد الخدمة المالية رتبة مصدر المعاش؛ تعذر فتح الملف" : financial.Message!);
             }
-            file.RankID = financial.Data.RankID;
-            await _unitOfWork.SaveChangesAsync();
 
             var uploads = new List<UploadDocumentDto>();
             var identityDocument = dto.IdDocument ?? dto.IdDocumentBack;
@@ -221,7 +220,6 @@ public class RetirementFileService : IRetirementFileService
             
             var newFile = await _unitOfWork.RetirementFiles.Query()
                 .Include(f => f.Retiree)
-                .Include(f => f.Rank)
                 .Include(f => f.PensionBranch)
                 .Include(f => f.Status)
                 .FirstOrDefaultAsync(f => f.FileID == file.FileID);
@@ -234,7 +232,7 @@ public class RetirementFileService : IRetirementFileService
                 FileStatusName = FileStatusConstants.Name((newFile ?? file).StatusID ?? 0),
                 SalaryStatus = salaryStatus.Data!, IdDocumentPath = identity.Data,
                 MissingDataCount = missingData.Count, MissingDataList = missingData.Items
-            }), "تم إنشاء الملف بنجاح");
+            }, financial.Data.RankName), "تم إنشاء الملف بنجاح");
 
             // يحفظ الإشعار وطلب إرساله في Outbox مع الملف؛ الإرسال الفعلي لدى المعالج الخلفي.
             await _notificationService.EnqueueAsync(new CreateNotificationDto
@@ -292,14 +290,18 @@ public class RetirementFileService : IRetirementFileService
             file.Retiree.IsAlive = false;
             file.Retiree.DeathDate = deathDate;
             file.Retiree.HealthStatusID = HealthStatusConstants.Deceased;
-            file.Retiree.UpdatedAt = DateTime.UtcNow;
+            file.Retiree.UpdatedAt = SystemTime.UtcNow;
             _unitOfWork.Retirees.Update(file.Retiree);
 
-            // تبقى المسودة الجديدة في التجهيز، وتعلق بقية الملفات لاستكمال إجراءات الورثة.
+            // ينقل الملف إلى المراجعة بعد تحديث الوفاة، مع الاحتفاظ بحالته السابقة.
             var oldFileStatus = file.StatusID;
-            if (file.StatusID != FileStatusConstants.New) file.StatusID = FileStatusConstants.Pending;
+            if (file.StatusID != FileStatusConstants.Pending)
+            {
+                file.PreviousStatusID = oldFileStatus;
+                file.StatusID = FileStatusConstants.Pending;
+            }
             file.StatusReason = "وفاة المتقاعد — إيقاف مؤقت لاستكمال إجراءات الورثة";
-            file.UpdatedAt = DateTime.UtcNow;
+            file.UpdatedAt = SystemTime.UtcNow;
             file.UpdatedByUserID = userId;
             _unitOfWork.RetirementFiles.Update(file);
 
@@ -311,7 +313,7 @@ public class RetirementFileService : IRetirementFileService
                 NewStatusID = file.StatusID ?? FileStatusConstants.New,
                 Reason = $"وفاة المتقاعد بتاريخ {deathDate:yyyy-MM-dd}",
                 ChangedByUserID = userId,
-                TransitionDate = DateTime.UtcNow
+                TransitionDate = SystemTime.UtcNow
             });
 
             var retireeRecipients = await _unitOfWork.SalaryRecipients.Query()
@@ -325,7 +327,7 @@ public class RetirementFileService : IRetirementFileService
                 r.IsActive = false;
                 r.EndDate = deathDate.ToDateTime(TimeOnly.MinValue);
                 r.Notes = (r.Notes ?? "") + " | إيقاف تلقائي — وفاة المتقاعد";
-                r.UpdatedAt = DateTime.UtcNow;
+                r.UpdatedAt = SystemTime.UtcNow;
             }
 
             var activeBooks = await _unitOfWork.PaymentBooks.Query()
@@ -338,29 +340,32 @@ public class RetirementFileService : IRetirementFileService
             {
                 book.Status = PaymentBookStatus.Cancelled;
                 book.Notes = (book.Notes ?? "") + " | إلغاء تلقائي — وفاة المتقاعد";
-                book.UpdatedAt = DateTime.UtcNow;
+                book.UpdatedAt = SystemTime.UtcNow;
+            }
+
+            var activeAgents = await _unitOfWork.Agents.Query()
+                .Where(a => a.FileID == fileId && a.IsActive && !a.IsDeleted)
+                .ToListAsync();
+            foreach (var agent in activeAgents)
+            {
+                agent.IsActive = false;
+                agent.UpdatedAt = SystemTime.UtcNow;
             }
 
             // تحفظ الوفاة داخل المعاملة قبل أن تقرأها خدمات إعادة التقييم أو كشف المتطلبات.
             await _unitOfWork.SaveChangesAsync();
 
             // تعاد حالة المستحق للتقييم عند غياب سبب الإيقاف أو ارتباطه بحياة المتقاعد.
-            var entitledPersons = await _unitOfWork.EntitledPersons.Query()
-                .Where(e => e.FileID == fileId && !e.IsDeleted
-                         && (e.StopCode == EntitledStopCodes.RetireeAlive || e.StopCode == null))
-                .ToListAsync();
-
-            foreach (var ep in entitledPersons)
-            {
-                var result = await _entitledPersonService.ReEvaluateEntitlementStatusAsync(ep.EntitledID);
-                if (!result.IsSuccess)
-                    throw new InvalidOperationException(result.Message);
-            }
+            await ReEvaluateFileEntitlementsAsync(fileId);
 
             await _missingDocumentService.StageRequiredAsync(fileId, userId);
             await _unitOfWork.SaveChangesAsync();
 
             await _missingDocumentService.RefreshComplianceCacheAsync(fileId);
+
+            var reviewResult = await _reviewService.RequestReviewAsync(fileId, userId, SystemTime.UtcNow);
+            if (!reviewResult.IsSuccess)
+                throw new InvalidOperationException(reviewResult.Message);
 
             await _auditService.LogAsync(userId, "", "RecordRetireeDeath", "Retiree",
                 file.RetireeID, JsonSerializer.Serialize(new { IsAlive = true, DeathDate = (DateOnly?)null }),
@@ -432,7 +437,7 @@ public class RetirementFileService : IRetirementFileService
         var oldIsAlive = file.Retiree.IsAlive;
         var oldDeathDate = file.Retiree.DeathDate;
         var oldFileStatus = file.StatusID;
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.BeginTransactionAsync();
         try
         {
@@ -442,12 +447,10 @@ public class RetirementFileService : IRetirementFileService
             file.Retiree.UpdatedAt = now;
             _unitOfWork.Retirees.Update(file.Retiree);
 
-            if (oldFileStatus != FileStatusConstants.New)
+            if (oldFileStatus != FileStatusConstants.Pending)
             {
                 file.StatusID = FileStatusConstants.Pending;
                 file.PreviousStatusID = oldFileStatus;
-                file.ReviewStatus = FileReviewStatus.PendingReview;
-                file.ReviewRequestedAt = now;
             }
             file.StatusReason = "تصحيح حالة حياة المتقاعد — الصرف موقوف حتى المراجعة والاعتماد: " + dto.Reason.Trim();
             file.UpdatedAt = now;
@@ -480,6 +483,8 @@ public class RetirementFileService : IRetirementFileService
                     person.UpdatedAt = now;
                 }
             }
+
+            await ReEvaluateFileEntitlementsAsync(fileId);
 
             var activeRecipients = await _unitOfWork.SalaryRecipients.Query()
                 .Where(r => r.FileID == fileId && r.IsActive)
@@ -568,7 +573,7 @@ public class RetirementFileService : IRetirementFileService
 
     private async Task<string> GenerateNextFileNumberAsync()
     {
-        var year = DateTime.UtcNow.Year;
+        var year = SystemTime.UtcNow.Year;
         var prefix = $"{year}-";
 
         var lastFile = await _unitOfWork.RetirementFiles.Query()
@@ -587,6 +592,21 @@ public class RetirementFileService : IRetirementFileService
         }
 
         return $"{prefix}{nextSeq:D5}";
+    }
+
+    private async Task ReEvaluateFileEntitlementsAsync(int fileId)
+    {
+        var entitledPersons = await _unitOfWork.EntitledPersons.Query()
+            .Where(e => e.FileID == fileId && !e.IsDeleted && !e.IsDeceased)
+            .Select(e => e.EntitledID)
+            .ToListAsync();
+
+        foreach (var entitledId in entitledPersons)
+        {
+            var result = await _entitledPersonService.ReEvaluateEntitlementStatusAsync(entitledId);
+            if (!result.IsSuccess)
+                throw new InvalidOperationException(result.Message);
+        }
     }
 
     /// <summary>ينسق تعديل البيانات والمرفقات وطلب المراجعة ضمن المعاملة الحالية أو معاملة جديدة.</summary>
@@ -620,8 +640,6 @@ public class RetirementFileService : IRetirementFileService
 
         if (dto.BranchID.HasValue && dto.BranchID.Value != file.PensionBranchID)
             return ApiResponse<RetirementFileDto>.Fail("لا يمكن تغيير فرع الملف بعد إنشائه");
-        if (dto.RankID.HasValue && dto.RankID != file.RankID)
-            return ApiResponse<RetirementFileDto>.Fail("رتبة الملف تحددها مصادر المعاش؛ يجب تصحيح كشف الإحالة أو التسوية لتغييرها");
         var staged = await _retireeService.StageProfileUpdateAsync(file.RetireeID, new UpdateRetireeDto
         {
             FullName = dto.FullName, NationalID = dto.NationalID, Gender = dto.Gender,
@@ -638,7 +656,7 @@ public class RetirementFileService : IRetirementFileService
         if (dto.ServiceEndDate.HasValue) file.ServiceEndDate = dto.ServiceEndDate;
         if (dto.Notes != null) file.Notes = dto.Notes;
 
-        file.UpdatedAt = DateTime.UtcNow;
+        file.UpdatedAt = SystemTime.UtcNow;
         file.UpdatedByUserID = userId;
 
         // مرفقات اختيارية؛ التحقق والرفع ومعالجة الوثائق عند مالكها.
@@ -674,7 +692,7 @@ public class RetirementFileService : IRetirementFileService
                     Errors = uploaded.Errors
                 };
         }
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         await _auditService.LogAsync(userId, "", "Update", "RetirementFile", file.FileID, null, null);
@@ -686,7 +704,6 @@ public class RetirementFileService : IRetirementFileService
         var updated = await queries.Files()
             .AsNoTracking()
             .Include(f => f.Retiree)
-            .Include(f => f.Rank)
             .Include(f => f.PensionBranch)
             .Include(f => f.Status)
             .Include(f => f.AssignedEmployee)
@@ -744,6 +761,9 @@ public class RetirementFileService : IRetirementFileService
         if (!salaryStatus.IsSuccess) return ApiResponse<RetirementFileDto>.Fail(salaryStatus.Message!);
         var identity = await _documentService.GetRetireeIdentityPathAsync(id);
         if (!identity.IsSuccess) return ApiResponse<RetirementFileDto>.Fail(identity.Message!);
+        var selectedEntitlement = await FinancialEntitlementQueries.SelectForMonth(
+                queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking().Include(e => e.Rank), YemenTime.Today)
+            .FirstOrDefaultAsync(e => e.RetireeID == updated.RetireeID);
         return ApiResponse<RetirementFileDto>.Success(RetirementFileDtoMapper.MapToDto(updated, retiree, new RetirementFileDto
         {
             FileStatusName = FileStatusConstants.Name(updated.StatusID ?? 0),
@@ -753,7 +773,7 @@ public class RetirementFileService : IRetirementFileService
             MissingDataCount = missingData.Count, MissingDataList = missingData.Items,
             ActivePaymentBookNumber = activeBook?.BookNumber, ActivePaymentBookExpiry = activeBook?.ExpiryDate,
             ActivePaymentBookStatus = activeBook?.Status
-        }), "تم تحديث الملف وبيانات المتقاعد");
+        }, selectedEntitlement?.Rank?.RankName), "تم تحديث الملف وبيانات المتقاعد");
     }
 
     public async Task<ApiResponse<bool>> DeleteAsync(int id, int deletedByUserId)
@@ -769,7 +789,7 @@ public class RetirementFileService : IRetirementFileService
         }
 
         file.IsDeleted = true;
-        file.DeletedAt = DateTime.UtcNow;
+        file.DeletedAt = SystemTime.UtcNow;
         file.DeletedByUserID = deletedByUserId;
 
         _unitOfWork.RetirementFiles.Update(file);

@@ -1,3 +1,4 @@
+import { currentYemenYear, formatYemenDate } from "@/lib/date";
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronUp, Download, FilePieChart, FileText, Monitor, Printer, RefreshCw, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -27,7 +28,7 @@ const formatValue = (val: string | number | boolean | null | undefined, type?: s
     if (val === null || val === undefined) return '—';
     if (type === COLUMN_TYPE.CURRENCY && typeof val === 'number') return `${val.toLocaleString('ar-YE')} ر.ي`;
     if (type === COLUMN_TYPE.PERCENT && typeof val === 'number') return `${Number(val).toFixed(1)}%`;
-    if (type === COLUMN_TYPE.DATE && (typeof val === 'string' || typeof val === 'number')) return new Date(val).toLocaleDateString('ar-YE');
+    if (type === COLUMN_TYPE.DATE && (typeof val === 'string' || typeof val === 'number')) return formatYemenDate(val);
     if (type === COLUMN_TYPE.NUMBER && typeof val === 'number') return val.toLocaleString('ar-YE');
     if (typeof val === 'boolean') return val ? 'نعم' : 'لا';
     return String(val);
@@ -198,7 +199,7 @@ export function ReportViewerPage() {
 
     /* ── رقم التقرير ── */
     const reportNumber = useMemo(() =>
-        reportConfig ? `REP-${reportConfig.id}-${new Date().getFullYear()}` : '',
+        reportConfig ? `REP-${reportConfig.id}-${currentYemenYear()}` : '',
     [reportConfig]);
 
     const printLayoutConfig = useMemo(() => ({
@@ -452,7 +453,7 @@ export function ReportViewerPage() {
                     <span>عدد السجلات: {totalCount.toLocaleString('ar-YE')}</span>
                     {filters.fromDate && filters.toDate && (
                         <span>
-                            الفترة: {new Date(filters.fromDate as string).toLocaleDateString('ar-YE')} - {new Date(filters.toDate as string).toLocaleDateString('ar-YE')}
+                            الفترة: {formatYemenDate(filters.fromDate as string)} - {formatYemenDate(filters.toDate as string)}
                         </span>
                     )}
                 </div>

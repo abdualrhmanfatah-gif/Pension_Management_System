@@ -13,5 +13,5 @@ public class ServiceHistoryEvent
     public string? SourceEntityType { get; set; }
     public int? SourceEntityId { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 }

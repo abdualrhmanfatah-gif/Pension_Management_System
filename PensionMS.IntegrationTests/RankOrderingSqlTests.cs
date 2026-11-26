@@ -63,7 +63,7 @@ public class RankOrderingSqlTests : IAsyncLifetime
             };
             var file = new RetirementFile
             {
-                FileNumber = suffix, Retiree = retiree, RankID = 11,
+                FileNumber = suffix, Retiree = retiree,
                 PensionBranch = new PensionFundBranch { BranchName = suffix, IsActive = true }
             };
             var item = new SettlementItem
@@ -89,7 +89,7 @@ public class RankOrderingSqlTests : IAsyncLifetime
         await ExecuteAsync(script);
         Assert.Equal(corrected, await ReadRanksAsync());
         await using var verify = _database.OpenContext();
-        Assert.Equal(11, (await verify.RetirementFiles.SingleAsync(f => f.FileID == fileId)).RankID);
+        Assert.NotNull(await verify.RetirementFiles.SingleAsync(f => f.FileID == fileId));
         var approval = await verify.MinistryApprovalItems.SingleAsync(a => a.ApprovalItemID == approvalId);
         Assert.Equal(1, approval.RankID);
         Assert.Equal(90000m, approval.Salary);

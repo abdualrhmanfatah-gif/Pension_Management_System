@@ -5,6 +5,7 @@ using Moq;
 using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Retirees;
 using PensionMS.Core.Entities;
+using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.Exceptions;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Security;
@@ -165,7 +166,6 @@ public class PensionOwnershipSqlTests(SqlTestDatabase database) : IClassFixture<
         await using var db = database.OpenContext();
         var (file, other, _) = await SeedAsync(db, "statement-" + scenario);
         var savedRank = new Rank { RankName = "رتبة الأثر " + scenario, RankLevel = 1, BaseSalary = 120 };
-        file.Rank = new Rank { RankName = "رتبة الملف " + scenario, RankLevel = 2, BaseSalary = 999 };
         db.Add(savedRank);
         await db.SaveChangesAsync();
         var day = YemenTime.TodayDateTime;
@@ -222,16 +222,16 @@ public class PensionOwnershipSqlTests(SqlTestDatabase database) : IClassFixture<
             Assert.Equal(detail.RankID.HasValue ? savedRank.RankName : null, summary.RankName);
             Assert.Equal(expected.Single(e => e.EntitlementID == detail.EntitlementID).Amount, detail.Amount);
         }
-        var active = (await financial.GetActiveByRetireeIdAsync(file.RetireeID)).Data;
+        var active = (await financial.GetActiveByRetireeIdAsync(file.RetireeID, YemenTime.Today)).Data;
         if (scenario == 0)
         {
-            Assert.Equal(rows[2].EntitlementID, active!.EntitlementID);
-            Assert.Equal(120, active.Amount);
+            Assert.Equal(rows[2].EntitlementID, active!.Entitlement!.EntitlementID);
+            Assert.Equal(120, active.Entitlement.Amount);
             Assert.Equal("ساري", Assert.Single(statement.Entitlements.Where(e => e.IsActive)).Status);
         }
         else
         {
-            Assert.Null(active);
+            Assert.Null(active!.Entitlement);
             Assert.DoesNotContain(statement.Entitlements, e => e.IsActive);
         }
         if (scenario == 1)
@@ -253,7 +253,8 @@ public class PensionOwnershipSqlTests(SqlTestDatabase database) : IClassFixture<
         Assert.Empty((await foreignRetirees.GetStatementAsync(file.RetireeID)).Data!.Entitlements);
         Assert.Empty((await foreignFinancial.GetByRetireeIdAsync(file.RetireeID)).Data!);
         Assert.Empty((await foreignFinancial.SearchAsync(file.Retiree.FullName)).Data!);
-        Assert.Null((await foreignFinancial.GetActiveByRetireeIdAsync(file.RetireeID)).Data);
+        Assert.Equal(FinancialEntitlementSelectionState.None,
+            (await foreignFinancial.GetActiveByRetireeIdAsync(file.RetireeID, YemenTime.Today)).Data!.State);
         if (rows.Count > 0) Assert.False((await foreignFinancial.GetByIdAsync(rows[0].EntitlementID)).IsSuccess);
     }
 

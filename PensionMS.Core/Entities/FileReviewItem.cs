@@ -40,5 +40,5 @@ public class FileReviewItem
     public DateTime? ReviewedAt { get; set; }
     public string? ReviewNotes { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 }

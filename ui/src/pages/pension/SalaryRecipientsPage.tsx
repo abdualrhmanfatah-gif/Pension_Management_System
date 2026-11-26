@@ -15,6 +15,7 @@ import {
     StatCard,
 } from "@/components/ui";
 import { getPhotoUrl, resolvePersonalPhotoPath } from "@/lib/utils";
+import { formatYemenDate } from "@/lib/date";
 
 export function SalaryRecipientsPage() {
     const navigate = useNavigate();
@@ -111,7 +112,7 @@ export function SalaryRecipientsPage() {
             header: "تاريخ البدء",
             render: (row: SalaryRecipientDto) => (
                 <span className="text-sm">
-                    {row.startDate ? new Date(row.startDate).toLocaleDateString("ar-SA") : "—"}
+                    {row.startDate ? formatYemenDate(row.startDate) : "—"}
                 </span>
             ),
         },
@@ -120,7 +121,7 @@ export function SalaryRecipientsPage() {
             header: "تاريخ الانتهاء",
             render: (row: SalaryRecipientDto) => (
                 <span className="text-sm">
-                    {row.endDate ? new Date(row.endDate).toLocaleDateString("ar-SA") : "—"}
+                    {row.endDate ? formatYemenDate(row.endDate) : "—"}
                 </span>
             ),
         },
@@ -240,11 +241,11 @@ export function SalaryRecipientsPage() {
                             <InfoPair label="رقم الملف" value={selected.fileNumber || "—"} />
                             <InfoPair
                                 label="تاريخ البدء"
-                                value={selected.startDate ? new Date(selected.startDate).toLocaleDateString("ar-SA") : "—"}
+                                value={selected.startDate ? formatYemenDate(selected.startDate) : "—"}
                             />
                             <InfoPair
                                 label="تاريخ الانتهاء"
-                                value={selected.endDate ? new Date(selected.endDate).toLocaleDateString("ar-SA") : "—"}
+                                value={selected.endDate ? formatYemenDate(selected.endDate) : "—"}
                             />
                             <InfoPair
                                 label="الحالة"

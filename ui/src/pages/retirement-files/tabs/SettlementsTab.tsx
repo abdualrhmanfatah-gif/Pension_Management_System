@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { retirementApi } from "@/api/retirement";
 import type { SettlementItemDto } from "@/api/settlements";
 import { Button, CrudPageLayout, type CustomColumnDef, TabHeader } from "@/components/ui";
+import { getSettlementExecutionLabel, getSettlementExecutionState } from "@/lib/settlementExecutionState";
 import { formatDate } from "@/lib/utils";
 
 interface SettlementsTabProps {
@@ -38,20 +39,25 @@ export function SettlementsTab({ retireeId }: SettlementsTabProps) {
         {
             key: "name",
             header: "الاسم",
-            render: (row) => (
-                <div className="text-start">
-                    <div className="font-bold text-sm">{row.retireeFullName}</div>
-                    {row.retireeID ? (
-                        <div className="text-[10px] sm:text-xs text-emerald-600 flex items-center gap-1 mt-0.5 font-medium">
-                            <CheckCircle2 className="w-3 h-3" /> مطابق للنظام
+            render: (row) => {
+                const executionState = getSettlementExecutionState(row);
+                const executed = executionState === "executed";
+                const statusClass = executed
+                    ? "text-emerald-600"
+                    : executionState === "pending"
+                        ? "text-warning"
+                        : "text-destructive";
+
+                return (
+                    <div className="text-start">
+                        <div className="font-bold text-sm">{row.retireeFullName}</div>
+                        <div className={`text-[10px] sm:text-xs ${statusClass} flex items-center gap-1 mt-0.5 font-medium`}>
+                            {executed ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                            {getSettlementExecutionLabel(row)}
                         </div>
-                    ) : (
-                        <div className="text-[10px] sm:text-xs text-destructive flex items-center gap-1 mt-0.5 font-medium">
-                            <XCircle className="w-3 h-3" /> غير مرتبط
-                        </div>
-                    )}
-                </div>
-            )
+                    </div>
+                );
+            }
         },
         {
             key: "ranks",

@@ -1,4 +1,5 @@
-﻿import { useQuery } from "@tanstack/react-query";
+import { currentYemenYear, formatYemenDate } from "@/lib/date";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback,useEffect, useState } from "react";
 
 import { fiscalYearsApi,reportsApi } from "@/api/accounting";
@@ -26,7 +27,7 @@ export function IncomeStatementReport({ fiscalYearId, hideInternalControls }: In
     if (fiscalYearId) {
       setSelectedYearId(fiscalYearId);
     } else if (fiscalYears && fiscalYears.length > 0 && !selectedYearId) {
-      const currentYear = new Date().getFullYear();
+      const currentYear = currentYemenYear();
       const match = fiscalYears.find((y: FiscalYearSummaryDto) => y.yearName === String(currentYear));
       setSelectedYearId(match?.fiscalYearID ?? fiscalYears[fiscalYears.length - 1].fiscalYearID);
     }
@@ -134,7 +135,7 @@ export function IncomeStatementReport({ fiscalYearId, hideInternalControls }: In
                 {formatCurrency(data.netIncome)}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                من {new Date(data.fromDate).toLocaleDateString("ar-SA")} إلى {new Date(data.toDate).toLocaleDateString("ar-SA")}
+                من {formatYemenDate(data.fromDate)} إلى {formatYemenDate(data.toDate)}
               </p>
             </div>
           </div>

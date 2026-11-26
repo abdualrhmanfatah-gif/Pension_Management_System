@@ -1,4 +1,5 @@
-﻿import { useQuery } from "@tanstack/react-query";
+import { currentYemenYear } from "@/lib/date";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback,useEffect, useState } from "react";
 
 import { fiscalYearsApi,reportsApi } from "@/api/accounting";
@@ -29,7 +30,7 @@ export function YearOverYearReport({ fiscalYearId, externalFilters, hideInternal
       const match = fiscalYears.find((y: FiscalYearSummaryDto) => y.yearName === String(externalFilters.comparisonYear));
       if (match) setYear2Id(match.fiscalYearID);
     } else if (fiscalYears && fiscalYears.length >= 2 && !year2Id) {
-      const currentYear = new Date().getFullYear().toString();
+      const currentYear = currentYemenYear().toString();
       const current = fiscalYears.find((y: FiscalYearSummaryDto) => y.yearName === currentYear);
       const previous = fiscalYears.find((y: FiscalYearSummaryDto) => y.yearName === String(Number(currentYear) - 1));
       if (current && previous) {

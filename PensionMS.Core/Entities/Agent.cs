@@ -39,7 +39,7 @@ public class Agent : ISoftDeletable
 
     public PendingReviewStatus PendingReviewStatus { get; set; } = PendingReviewStatus.None;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

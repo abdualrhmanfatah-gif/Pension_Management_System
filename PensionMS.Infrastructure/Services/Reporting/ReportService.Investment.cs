@@ -138,7 +138,7 @@ public partial class ReportService
 
         var data = schedules.Select(ps => {
             decimal outstanding = ps.DueAmount - ps.PaidAmount;
-            int overdueDays = outstanding > 0 && ps.DueDate < DateTime.UtcNow ? (int)(DateTime.UtcNow - ps.DueDate).TotalDays : 0;
+            int overdueDays = outstanding > 0 && ps.DueDate < SystemTime.UtcNow ? (int)(SystemTime.UtcNow - ps.DueDate).TotalDays : 0;
             return new RentCollectionRow
             {
                 ContractID = ps.ContractID,
@@ -208,7 +208,7 @@ public partial class ReportService
             EndDate = c.EndDate,
             MonthlyRent = c.MonthlyRent,
             AnnualRent = c.AnnualRent,
-            DaysToExpiry = (c.EndDate - DateTime.UtcNow).Days
+            DaysToExpiry = (c.EndDate - SystemTime.UtcNow).Days
         }).ToList();
 
         return ApiResponse<PagedResult<ContractStatusRow>>.Success(new PagedResult<ContractStatusRow>

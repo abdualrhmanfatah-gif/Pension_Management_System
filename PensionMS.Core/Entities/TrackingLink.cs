@@ -20,5 +20,5 @@ public class TrackingLink
     public int? EmployeeID { get; set; }
     public virtual Employee? Employee { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 }

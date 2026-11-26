@@ -8,6 +8,7 @@ import type { SettlementItemDto } from "@/api/settlements";
 import { settlementApi } from "@/api/settlements";
 import { Badge,BaseFormDialog, Button, Input, Text } from "@/components/ui";
 import { useApiMutation } from "@/hooks";
+import { getSettlementExecutionState } from "@/lib/settlementExecutionState";
 import { cn, normalizeArabicDigits } from "@/lib/utils";
 
 interface LinkRetireeDialogProps {
@@ -118,7 +119,7 @@ export function LinkRetireeDialog({ open, onOpenChange, item, onLinked }: LinkRe
                                 <p className="font-mono">{item.militaryNumber || "غير متوفر"}</p>
                             </div>
                         </div>
-                        {item.retireeID && <p className="mt-3 text-xs text-muted-foreground">المتقاعد المرتبط حاليًا: {item.retireeID}. الاستحقاق المالي مُنشأ بالفعل؛ إعادة الربط بمتقاعد آخر غير مسموح.</p>}
+                        {item && getSettlementExecutionState(item) === "pending" && <p className="mt-3 text-xs text-muted-foreground">المتقاعد المرتبط حاليًا: {item.retireeID}. لم تنفذ التسوية بعد.</p>}
                     </div>
                 )}
 

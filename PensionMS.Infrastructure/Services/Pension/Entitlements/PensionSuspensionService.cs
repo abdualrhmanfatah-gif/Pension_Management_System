@@ -77,7 +77,7 @@ public class PensionSuspensionService : IPensionSuspensionService
             {
                 FileID = dto.FileID,
                 MissingDocumentIDs = missingIds,
-                Deadline = DateTime.UtcNow.AddDays(dto.DeadlineDays ?? 30),
+                Deadline = SystemTime.UtcNow.AddDays(dto.DeadlineDays ?? 30),
                 PledgedByType = dto.PledgedByType ?? "متقاعد",
                 PledgedByName = dto.PledgedByName
             }, userId);
@@ -102,12 +102,12 @@ public class PensionSuspensionService : IPensionSuspensionService
         var suspension = new PensionSuspension
         {
             FileID = dto.FileID,
-            SuspensionDate = DateTime.UtcNow,
+            SuspensionDate = SystemTime.UtcNow,
             SuspensionReason = dto.SuspensionReason,
             SuspensionSource = dto.SuspensionSource,
             Status = SuspensionStatusConstants.Active,
             CreatedByUserID = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
         await _unitOfWork.PensionSuspensions.AddAsync(suspension);
         await _unitOfWork.SaveChangesAsync();
@@ -165,10 +165,10 @@ public class PensionSuspensionService : IPensionSuspensionService
 
         // End only this pension hold; other holds and file review remain unchanged.
         suspension.Status = SuspensionStatusConstants.Expired;
-        suspension.EndDate = DateTime.UtcNow;
+        suspension.EndDate = SystemTime.UtcNow;
         suspension.EndReason = dto.EndReason;
         suspension.EndedByUserID = userId;
-        suspension.UpdatedAt = DateTime.UtcNow;
+        suspension.UpdatedAt = SystemTime.UtcNow;
         suspension.UpdatedByUserID = userId;
         _unitOfWork.PensionSuspensions.Update(suspension);
 

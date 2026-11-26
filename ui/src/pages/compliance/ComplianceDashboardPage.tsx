@@ -15,6 +15,7 @@ import { Badge, Button, Card, type CustomColumnDef, DataTable, ErrorState, Headi
 import { useApiMutation } from "@/hooks";
 import { cn } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
+import { formatYemenDate } from "@/lib/date";
 
 // ─── Types ──────────────────────────────────────────────
 
@@ -156,7 +157,7 @@ export function ComplianceDashboardPage() {
                             { key: "severity", header: "الخطورة", render: (row) => <Badge variant={row.severity === "Critical" ? "destructive" : row.severity === "High" ? "warning" : row.severity === "Medium" ? "default" : "info"}>{row.severity}</Badge> },
                             { key: "riskScore", header: "الدرجة", render: (row) => <span className="font-bold">{row.riskScore}</span> },
                             { key: "description", header: "الوصف", render: (row) => <span className="text-muted-foreground max-w-xs truncate">{row.description}</span> },
-                            { key: "raisedAt", header: "التاريخ", render: (row) => <span className="text-xs text-muted-foreground">{new Date(row.raisedAt).toLocaleDateString("ar-YE")}</span> },
+                            { key: "raisedAt", header: "التاريخ", render: (row) => <span className="text-xs text-muted-foreground">{formatYemenDate(row.raisedAt)}</span> },
                             ...(canManage ? [{ key: "action", header: "إجراء", render: (row: RiskEventSummary) => <Button size="sm" variant="ghost" onClick={() => resolveRisk.mutate(row.id)} disabled={resolveRisk.isPending}>حل</Button> }] : []),
                         ] as CustomColumnDef<RiskEventSummary>[]}
                         data={dashboard.recentRiskEvents}
@@ -176,7 +177,7 @@ export function ComplianceDashboardPage() {
                             { key: "fileId", header: "رقم الملف", render: (row) => <span className="font-mono text-xs">#{row.fileId}</span> },
                             { key: "actorName", header: "المدير المخالف", render: (row) => <span className="font-medium">{row.actorName || `User ID: ${row.actorId}`}</span> },
                             { key: "action", header: "الإجراء", accessorFn: (row) => row.action },
-                            { key: "actionDate", header: "التاريخ", render: (row) => <span className="text-xs text-muted-foreground">{new Date(row.actionDate).toLocaleDateString("ar-YE")}</span> },
+                            { key: "actionDate", header: "التاريخ", render: (row) => <span className="text-xs text-muted-foreground">{formatYemenDate(row.actionDate)}</span> },
                             { key: "reason", header: "السبب / القيم الجديدة", render: (row) => <span className="text-muted-foreground max-w-xs truncate">{row.reason || "لا يوجد مبرر"}</span> },
                         ] as CustomColumnDef<OverrideReview>[]}
                         data={dashboard.pendingOverrideReviews}

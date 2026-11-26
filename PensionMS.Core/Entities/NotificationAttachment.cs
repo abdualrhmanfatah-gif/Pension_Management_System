@@ -19,7 +19,7 @@ public class NotificationAttachment : ISoftDeletable
     public string MimeType { get; set; } = string.Empty;
     public long FileSize { get; set; }
 
-    public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UploadedAt { get; set; } = SystemTime.UtcNow;
 
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }

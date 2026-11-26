@@ -47,7 +47,7 @@ public class FinancialEntitlementsController : ControllerBase
     [Authorize(Policy = "File.View.Sensitive")]
     public async Task<IActionResult> GetActive(int retireeId)
     {
-        var result = await _service.GetActiveByRetireeIdAsync(retireeId);
+        var result = await _service.GetActiveByRetireeIdAsync(retireeId, PensionMS.Core.Time.YemenTime.Today);
         return result.ToActionResult();
     }
 

@@ -9,6 +9,7 @@ import {
     FormSection,
     Skeleton,
     Text} from "@/components/ui";
+import { formatYemenDate } from "@/lib/date";
 
 interface WorkOrderDialogProps extends BaseOverlayProps {
     request: MaintenanceRequestDto | null;
@@ -80,7 +81,7 @@ export function WorkOrderDialog({ open, isOpen, onOpenChange, onClose, request }
                                                     {wo.completionDate && (
                                                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                                             <Clock className="w-3 h-3" />
-                                                            <span>الإنجاز: <span className="font-mono">{new Date(wo.completionDate).toLocaleDateString("ar-YE")}</span></span>
+                                                            <span>الإنجاز: <span className="font-mono">{formatYemenDate(wo.completionDate)}</span></span>
                                                         </div>
                                                     )}
                                                 </div>

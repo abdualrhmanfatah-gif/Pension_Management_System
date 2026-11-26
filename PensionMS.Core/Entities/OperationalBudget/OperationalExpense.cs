@@ -58,7 +58,7 @@ public class OperationalExpense : ISoftDeletable
     public int CreatedByUserID { get; set; }
     public virtual User CreatedByUser { get; set; } = null!;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

@@ -11,7 +11,7 @@ internal sealed class ExpiredPledgeProcessor(IUnitOfWork _unitOfWork, INotificat
 {
     public async Task ProcessExpiredPledgesAsync()
     {
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
 
         // جلب جميع التعهدات المنتهية المدة على ملفات نشطة
         var expiredPledges = await _unitOfWork.DocumentPledges.Query()

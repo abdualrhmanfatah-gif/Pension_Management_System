@@ -4,10 +4,12 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.Documents;
 using PensionMS.Core.DTOs.EntitledPersons;
+using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Rules.Documents;
 using PensionMS.Core.Rules.Entitlements;
+using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Helpers;
 using PensionMS.Infrastructure.Data;
 
@@ -88,7 +90,18 @@ public class EntitledPersonService : IEntitledPersonService
     // CREATE
     // ════════════════════════════════════════════════════════════
 
-    public async Task<ApiResponse<EntitledPersonDto>> CreateAsync(CreateEntitledPersonDto dto, int userId)
+    public Task<ApiResponse<EntitledPersonDto>> CreateAsync(CreateEntitledPersonDto dto, int userId) =>
+        UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, async () =>
+        {
+            var queries = await _access.ForCurrentOperationAsync();
+            if (!await queries.Files().AnyAsync(f => f.FileID == dto.FileID))
+                throw new PensionMS.Core.Exceptions.EntityNotFoundException("الملف غير موجود");
+
+            await _unitOfWork.LockFileReviewAsync(dto.FileID);
+            return await CreateCoreAsync(dto, userId);
+        });
+
+    private async Task<ApiResponse<EntitledPersonDto>> CreateCoreAsync(CreateEntitledPersonDto dto, int userId)
     {
         var queries = await _access.ForCurrentOperationAsync();
         if (!await queries.Files().AnyAsync(f => f.FileID == dto.FileID)) throw new PensionMS.Core.Exceptions.EntityNotFoundException("الملف غير موجود");
@@ -130,13 +143,14 @@ public class EntitledPersonService : IEntitledPersonService
         decimal? sharePercent = dto.SharePercent;
         if (dto.EntitledAmount.HasValue && dto.EntitledAmount > 0)
         {
-            var financial = await _financialEntitlementService.GetActiveByRetireeIdAsync(file.RetireeID);
+            var financial = await _financialEntitlementService.GetActiveByRetireeIdAsync(file.RetireeID, YemenTime.Today);
             if (!financial.IsSuccess)
                 return ApiResponse<EntitledPersonDto>.Fail(financial.Message!);
-            var entitlement = financial.Data;
+            var selection = financial.Data!;
+            var entitlement = selection.Entitlement;
 
             if (entitlement == null || entitlement.Amount <= 0)
-                return ApiResponse<EntitledPersonDto>.Fail("يجب وجود استحقاق مالي سارٍ للمتقاعد قبل إدخال مبلغ المستحق");
+                return ApiResponse<EntitledPersonDto>.Fail(SelectionFailureMessage(selection.State));
             if (dto.EntitledAmount > entitlement.Amount)
                 return ApiResponse<EntitledPersonDto>.Fail("مبلغ المستحق لا يمكن أن يتجاوز إجمالي المعاش");
             sharePercent = Math.Round((dto.EntitledAmount.Value / entitlement.Amount) * 100, 2);
@@ -158,13 +172,13 @@ public class EntitledPersonService : IEntitledPersonService
             IsActive              = false, // مبدئياً غير نشط حتى يتم الفحص
             StopCode              = retireeIsAlive ? EntitledStopCodes.RetireeAlive : EntitledStopCodes.MissingData,
             StopReason            = retireeIsAlive ? "المتقاعد على قيد الحياة — الاستحقاق معلق" : "قيد فحص الأهلية والنواقص",
-            StopDate              = DateTime.UtcNow,
-            CreatedAt             = DateTime.UtcNow,
+            StopDate              = SystemTime.UtcNow,
+            CreatedAt             = SystemTime.UtcNow,
             CreatedByUserID       = userId
         };
 
         await _unitOfWork.EntitledPersons.AddAsync(ep);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         // م27: أخطاء المرفقات تُجمع وتظهر في الاستجابة بدلاً من إخفائها
@@ -209,7 +223,9 @@ public class EntitledPersonService : IEntitledPersonService
         await ReEvaluateEntitlementStatusAsync(ep.EntitledID);
 
         await _missingDocumentService.RefreshComplianceCacheAsync(ep.FileID);
-        await _reviewService.RequestReviewAsync(ep.FileID, userId, now);
+        var review = await _reviewService.RequestReviewAsync(ep.FileID, userId, now);
+        if (!review.IsSuccess)
+            return ApiResponse<EntitledPersonDto>.Fail(review.Message ?? "تعذر طلب مراجعة بيانات المستحق");
 
         // إعادة جلب البيانات بعد التقييم لضمان رجوع الحالة الصحيحة
         var createdEp = await queries.Query(_unitOfWork.EntitledPersons)
@@ -235,6 +251,33 @@ public class EntitledPersonService : IEntitledPersonService
     // ════════════════════════════════════════════════════════════
 
     public async Task<ApiResponse<EntitledPersonDto>> UpdateAsync(int id, UpdateEntitledPersonDto dto, int userId)
+    {
+        var ownsTransaction = !_unitOfWork.HasActiveTransaction;
+        string? previousPhotoPath = null;
+        var result = await ExecuteForEntitledPersonAsync(id, async (fileId, photoPath) =>
+        {
+            previousPhotoPath = photoPath;
+            return await UpdateCoreAsync(id, dto, userId);
+        });
+
+        if (ownsTransaction && result.IsSuccess && dto.PersonalPhoto != null &&
+            !string.IsNullOrEmpty(previousPhotoPath) &&
+            !string.Equals(result.Data?.PersonalPhotoPath, previousPhotoPath, StringComparison.Ordinal))
+        {
+            try
+            {
+                await _fileStorage.DeleteFileAsync(previousPhotoPath);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to delete replaced photo for entitled person {EntitledPersonId}", id);
+            }
+        }
+
+        return result;
+    }
+
+    private async Task<ApiResponse<EntitledPersonDto>> UpdateCoreAsync(int id, UpdateEntitledPersonDto dto, int userId)
     {
         var queries = await _access.ForCurrentOperationAsync();
         if (dto.SharePercent.HasValue && (dto.SharePercent <= 0 || dto.SharePercent > 100))
@@ -283,13 +326,14 @@ public class EntitledPersonService : IEntitledPersonService
 
             if (file != null)
             {
-                var financial = await _financialEntitlementService.GetActiveByRetireeIdAsync(file.RetireeID);
+                var financial = await _financialEntitlementService.GetActiveByRetireeIdAsync(file.RetireeID, YemenTime.Today);
                 if (!financial.IsSuccess)
                     return ApiResponse<EntitledPersonDto>.Fail(financial.Message!);
-                var entitlement = financial.Data;
+                var selection = financial.Data!;
+                var entitlement = selection.Entitlement;
 
                 if (entitlement == null || entitlement.Amount <= 0)
-                    return ApiResponse<EntitledPersonDto>.Fail("يجب وجود استحقاق مالي سارٍ للمتقاعد قبل إدخال مبلغ المستحق");
+                    return ApiResponse<EntitledPersonDto>.Fail(SelectionFailureMessage(selection.State));
                 if (dto.EntitledAmount > entitlement.Amount)
                     return ApiResponse<EntitledPersonDto>.Fail("مبلغ المستحق لا يمكن أن يتجاوز إجمالي المعاش");
                 ep.SharePercent = Math.Round((dto.EntitledAmount.Value / entitlement.Amount) * 100, 2);
@@ -300,10 +344,10 @@ public class EntitledPersonService : IEntitledPersonService
             ep.SharePercent = dto.SharePercent;
         }
 
-        ep.UpdatedAt = DateTime.UtcNow;
+        ep.UpdatedAt = SystemTime.UtcNow;
         ep.UpdatedByUserID = userId;
         _unitOfWork.EntitledPersons.Update(ep);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         // تحديث الصورة الشخصية
@@ -311,13 +355,10 @@ public class EntitledPersonService : IEntitledPersonService
         {
             try
             {
-                if (!string.IsNullOrEmpty(ep.PersonalPhotoPath))
-                {
-                    await _fileStorage.DeleteFileAsync(ep.PersonalPhotoPath);
-                }
-                
                 using var stream = dto.PersonalPhoto.OpenReadStream();
                 ep.PersonalPhotoPath = await _fileStorage.SaveFileAsync(stream, dto.PersonalPhoto.FileName, "photos");
+                var stagedPhotoPath = ep.PersonalPhotoPath;
+                _unitOfWork.OnRollback(() => _fileStorage.DeleteFileAsync(stagedPhotoPath));
                 
                 _unitOfWork.EntitledPersons.Update(ep);
                 await _unitOfWork.SaveChangesAsync();
@@ -360,7 +401,9 @@ public class EntitledPersonService : IEntitledPersonService
         await ReEvaluateEntitlementStatusAsync(ep.EntitledID);
 
         await _missingDocumentService.RefreshComplianceCacheAsync(ep.FileID);
-        await _reviewService.RequestReviewAsync(ep.FileID, userId, now);
+        var review = await _reviewService.RequestReviewAsync(ep.FileID, userId, now);
+        if (!review.IsSuccess)
+            return ApiResponse<EntitledPersonDto>.Fail(review.Message ?? "تعذر طلب مراجعة بيانات المستحق");
 
         // إعادة جلب البيانات بعد التحديث التلقائي للحالة
         var updatedEp = await queries.Query(_unitOfWork.EntitledPersons)
@@ -373,6 +416,13 @@ public class EntitledPersonService : IEntitledPersonService
 
         return ApiResponse<EntitledPersonDto>.Success(MapToDto(updatedEp ?? ep), "تم تحديث بيانات المستحق بنجاح");
     }
+
+    private static string SelectionFailureMessage(FinancialEntitlementSelectionState state) => state switch
+    {
+        FinancialEntitlementSelectionState.Ended => "الاستحقاق المالي انتهى قبل هذا الشهر؛ لا يمكن حساب الحصة منه",
+        FinancialEntitlementSelectionState.Future => "لا يوجد استحقاق سارٍ في هذا الشهر؛ الاستحقاق المسجل مستقبلي",
+        _ => "لا يوجد استحقاق مالي سارٍ للمتقاعد"
+    };
 
     // ════════════════════════════════════════════════════════════
     // RE-EVALUATE ENTITLEMENT STATUS
@@ -387,7 +437,10 @@ public class EntitledPersonService : IEntitledPersonService
     // DELETE
     // ════════════════════════════════════════════════════════════
 
-    public async Task<ApiResponse<bool>> DeleteAsync(int id, int deletedByUserId)
+    public Task<ApiResponse<bool>> DeleteAsync(int id, int deletedByUserId) =>
+        ExecuteForEntitledPersonAsync(id, (_, _) => DeleteCoreAsync(id, deletedByUserId));
+
+    private async Task<ApiResponse<bool>> DeleteCoreAsync(int id, int deletedByUserId)
     {
         var queries = await _access.ForCurrentOperationAsync();
         var ep = await queries.Query(_unitOfWork.EntitledPersons).FirstOrDefaultAsync(e => e.EntitledID == id);
@@ -397,18 +450,50 @@ public class EntitledPersonService : IEntitledPersonService
         await DeactivateLinkedSalaryRecipientsAsync(ep.EntitledID);
         await DeactivateLinkedAgentsAsync(ep.EntitledID);
         ep.IsDeleted = true;
-        ep.DeletedAt = DateTime.UtcNow;
+        ep.DeletedAt = SystemTime.UtcNow;
         ep.DeletedByUserID = deletedByUserId;
 
         _unitOfWork.EntitledPersons.Update(ep);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         await _missingDocumentService.RefreshComplianceCacheAsync(ep.FileID);
-        await _reviewService.RequestReviewAsync(ep.FileID, deletedByUserId, now);
+        var review = await _reviewService.RequestReviewAsync(ep.FileID, deletedByUserId, now);
+        if (!review.IsSuccess)
+            return ApiResponse<bool>.Fail(review.Message ?? "تعذر طلب مراجعة حذف المستحق");
 
         return ApiResponse<bool>.Success(true, "تم حذف المستحق");
     }
+
+    private Task<ApiResponse<EntitledPersonDto>> ExecuteForEntitledPersonAsync(int id,
+        Func<int, string?, Task<ApiResponse<EntitledPersonDto>>> operation) =>
+        UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, async () =>
+        {
+            var queries = await _access.ForCurrentOperationAsync();
+            var person = await queries.Query(_unitOfWork.EntitledPersons)
+                .Where(e => e.EntitledID == id)
+                .Select(e => new { e.FileID, e.PersonalPhotoPath })
+                .FirstOrDefaultAsync();
+            if (person == null) return ApiResponse<EntitledPersonDto>.Fail("المستحق غير موجود");
+
+            await _unitOfWork.LockFileReviewAsync(person.FileID);
+            return await operation(person.FileID, person.PersonalPhotoPath);
+        });
+
+    private Task<ApiResponse<bool>> ExecuteForEntitledPersonAsync(int id,
+        Func<int, string?, Task<ApiResponse<bool>>> operation) =>
+        UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, async () =>
+        {
+            var queries = await _access.ForCurrentOperationAsync();
+            var fileId = await queries.Query(_unitOfWork.EntitledPersons)
+                .Where(e => e.EntitledID == id)
+                .Select(e => (int?)e.FileID)
+                .FirstOrDefaultAsync();
+            if (!fileId.HasValue) return ApiResponse<bool>.Fail("المستحق غير موجود");
+
+            await _unitOfWork.LockFileReviewAsync(fileId.Value);
+            return await operation(fileId.Value, null);
+        });
 
     // ════════════════════════════════════════════════════════════
     // STOP — إيقاف الاستحقاق
@@ -439,10 +524,10 @@ public class EntitledPersonService : IEntitledPersonService
         var uploadedIds = new List<int>();
 
         ep.IsActive   = false;
-        ep.StopDate   = DateTime.UtcNow;
+        ep.StopDate   = SystemTime.UtcNow;
         ep.StopCode   = dto.StopCode;
         ep.StopReason = dto.Notes ?? dto.StopCode;
-        ep.UpdatedAt  = DateTime.UtcNow;
+        ep.UpdatedAt  = SystemTime.UtcNow;
         ep.UpdatedByUserID = userId;
         if (decision.SocialStatusID.HasValue)
             ep.SocialStatusID = decision.SocialStatusID.Value;
@@ -455,7 +540,7 @@ public class EntitledPersonService : IEntitledPersonService
         // Q4: تعطيل الوكيل المرتبط تلقائياً عند توقف المستحق
         await DeactivateLinkedAgentsAsync(ep.EntitledID);
 
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         // ── حفظ الوثيقة المرفقة أو تسجيل نقص ─────────────────────
@@ -522,13 +607,13 @@ public class EntitledPersonService : IEntitledPersonService
         ep.StopDate   = null;
         ep.StopCode   = null;
         ep.StopReason = null;
-        ep.UpdatedAt  = DateTime.UtcNow;
+        ep.UpdatedAt  = SystemTime.UtcNow;
         ep.UpdatedByUserID = userId;
 
         ep.HasDisabilityException = decision.HasDisabilityException;
 
         _unitOfWork.EntitledPersons.Update(ep);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         // ── حفظ الوثائق المرفقة ───────────────────────────────────
@@ -625,7 +710,7 @@ public class EntitledPersonService : IEntitledPersonService
         ep.StopDate     = PensionMS.Core.Time.YemenTime.StartUtc(dto.DeathDate);
         ep.StopCode     = EntitledStopCodes.Deceased;
         ep.StopReason   = "وفاة المستحق";
-        ep.UpdatedAt    = DateTime.UtcNow;
+        ep.UpdatedAt    = SystemTime.UtcNow;
         ep.UpdatedByUserID = userId;
 
         _unitOfWork.EntitledPersons.Update(ep);
@@ -636,7 +721,7 @@ public class EntitledPersonService : IEntitledPersonService
         // Q4: تعطيل الوكيل المرتبط تلقائياً عند وفاة المستحق
         await DeactivateLinkedAgentsAsync(ep.EntitledID);
 
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         // حفظ شهادة الوفاة
@@ -677,7 +762,7 @@ public class EntitledPersonService : IEntitledPersonService
         ep.StopCode = null;
         ep.StopReason = null;
         ep.StopDate = null;
-        ep.UpdatedAt = DateTime.UtcNow;
+        ep.UpdatedAt = SystemTime.UtcNow;
         ep.UpdatedByUserID = userId;
 
         // 3. معالجة النواقص وتحويلها لتعهدات إذا طلب ذلك
@@ -702,9 +787,9 @@ public class EntitledPersonService : IEntitledPersonService
                     FileID = ep.FileID,
                     CreatedByUserID = userId,
                     PledgeNumber = $"PL-{ep.EntitledID}-{Guid.NewGuid().ToString().Substring(0, 5).ToUpper()}",
-                    PledgeDate = DateTime.UtcNow,
-                    Deadline = DateTime.UtcNow.AddMonths(dto.PledgeDeadlineMonths ?? 3),
-                    CreatedAt = DateTime.UtcNow,
+                    PledgeDate = SystemTime.UtcNow,
+                    Deadline = SystemTime.UtcNow.AddMonths(dto.PledgeDeadlineMonths ?? 3),
+                    CreatedAt = SystemTime.UtcNow,
                     Status = MissingDocumentStatusConstants.Pending,
                     PledgedByName = ep.FullName,
                     PledgedByType = "EntitledPerson",
@@ -737,7 +822,7 @@ public class EntitledPersonService : IEntitledPersonService
                             DocumentTypeID = am.DocumentTypeID,
                             Status = MissingDocumentStatusConstants.Pledged,
                             PledgeID = pledge.PledgeID,
-                            CreatedAt = DateTime.UtcNow,
+                            CreatedAt = SystemTime.UtcNow,
                             Notes = "نقص مرصود آلياً تم التعهد به عند التفعيل اليدوي"
                         };
                         await _unitOfWork.MissingDocuments.AddAsync(newMd);
@@ -747,7 +832,7 @@ public class EntitledPersonService : IEntitledPersonService
         }
 
         // 4. حفظ كافة التغييرات النهائية
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
         var completed = await CompleteLifecycleAsync(ep, userId, now, []);
         if (!completed.IsSuccess) return completed;
@@ -825,7 +910,7 @@ public class EntitledPersonService : IEntitledPersonService
         foreach (var a in agents)
         {
             a.IsActive = false;
-            a.UpdatedAt = DateTime.UtcNow;
+            a.UpdatedAt = SystemTime.UtcNow;
         }
     }
 

@@ -170,7 +170,6 @@ public class PensionDbContext : DbContext
     public DbSet<NotificationOutbox> NotificationOutbox => Set<NotificationOutbox>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ImmutableAuditLog> ImmutableAuditLogs => Set<ImmutableAuditLog>();
-    public DbSet<FileSnapshot> FileSnapshots => Set<FileSnapshot>();
     public DbSet<FileReviewItem> FileReviewItems => Set<FileReviewItem>();
     #endregion
 

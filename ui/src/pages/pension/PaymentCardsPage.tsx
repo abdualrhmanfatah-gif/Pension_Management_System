@@ -36,6 +36,7 @@ import { PAYMENT_BOOK_STATUS } from "@/constants/statusConfigs";
 import { useApiMutation } from "@/hooks/useApiMutation";
 import type { BookFormValues } from "@/pages/retirement-files/tabs/BookFormSchema";
 import type { PaymentBookReview } from "@/types/pension";
+import { formatYemenDate } from "@/lib/date";
 
 /* ------------------------------------------------------------------ */
 /*  Constants                                                          */
@@ -274,7 +275,7 @@ export function PaymentCardsPage() {
                 header: "تاريخ الإصدار",
                 render: (row: PaymentBookReview) => (
                     <span className="text-sm">
-                        {row.issueDate ? new Date(row.issueDate).toLocaleDateString("ar-SA") : "—"}
+                        {row.issueDate ? formatYemenDate(row.issueDate) : "—"}
                     </span>
                 ),
             },
@@ -305,7 +306,7 @@ export function PaymentCardsPage() {
                                           : ""
                                 }`}
                             >
-                                {new Date(row.expiryDate).toLocaleDateString("ar-SA")}
+                                {formatYemenDate(row.expiryDate)}
                             </span>
                         </div>
                     );
@@ -593,11 +594,11 @@ export function PaymentCardsPage() {
                         <FormSection title="التواريخ">
                             <InfoPair
                                 label="تاريخ الإصدار"
-                                value={detailItem.issueDate ? new Date(detailItem.issueDate).toLocaleDateString("ar-SA") : "—"}
+                                value={detailItem.issueDate ? formatYemenDate(detailItem.issueDate) : "—"}
                             />
                             <InfoPair
                                 label="تاريخ الانتهاء"
-                                value={detailItem.expiryDate ? new Date(detailItem.expiryDate).toLocaleDateString("ar-SA") : "—"}
+                                value={detailItem.expiryDate ? formatYemenDate(detailItem.expiryDate) : "—"}
                             />
                         </FormSection>
                         {detailItem.recipientName && (

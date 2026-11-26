@@ -21,7 +21,7 @@ public class SupportTicket : ISoftDeletable
     public string Status { get; set; } = "مفتوح";             // مفتوح | قيد المعالجة | مغلق
     public string Priority { get; set; } = "عادي";            // عاجل | عادي | منخفض
     
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? ClosedAt { get; set; }
 
     public bool IsDeleted { get; set; }

@@ -22,6 +22,7 @@ import type { AchievementObstacleDto, AchievementObstacleFilter, AchievementObst
 
 import { AchievementObstacleDetailDialog } from "./AchievementObstacleDetailDialog";
 import { AchievementObstacleDialog, type AchievementObstacleFormValues } from "./AchievementObstacleDialog";
+import { formatYemenDate } from "@/lib/date";
 
 // ─── Constants ─────────────────────────────────────────
 
@@ -190,7 +191,7 @@ const { data: stats } = useQuery({
                             { key: "title", header: "العنوان", render: (row) => <span className="font-medium max-w-[200px] truncate block">{row.title}</span> },
                             { key: "status", header: "الحالة", render: (row) => <Badge variant={row.status === "Completed" ? "success" : row.status === "Closed" ? "ghost" : row.status === "InProgress" ? "warning" : "info"}>{statusLabels[row.status]}</Badge> },
                             { key: "departmentName", header: "القسم", render: (row) => <span className="text-xs text-muted-foreground">{row.departmentName || "-"}</span> },
-                            { key: "createdAt", header: "التاريخ", render: (row) => <span className="text-xs text-muted-foreground">{new Date(row.createdAt).toLocaleDateString("ar-YE")}</span> },
+                            { key: "createdAt", header: "التاريخ", render: (row) => <span className="text-xs text-muted-foreground">{formatYemenDate(row.createdAt)}</span> },
                             ...((canEdit || canDelete) ? [{ key: "actions", header: "إجراءات", render: (row: AchievementObstacleDto) => <div className="flex items-center gap-1"><Button size="icon" variant="ghost" onClick={() => { setDetailId(row.id); setDetailOpen(true); }}><Eye className="w-4 h-4" /></Button>{canEdit && <Button size="icon" variant="ghost" onClick={() => handleEdit(row)}><Pencil className="w-4 h-4" /></Button>}{canDelete && <Button size="icon" variant="ghost" className="text-destructive" onClick={() => handleDelete(row)}><Trash2 className="w-4 h-4" /></Button>}</div> }] : []),
                         ] as CustomColumnDef<AchievementObstacleDto>[]}
                         data={items}

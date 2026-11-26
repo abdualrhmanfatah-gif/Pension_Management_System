@@ -135,7 +135,7 @@ public class BudgetService : IBudgetService
             AccountID = dto.AccountID,
             PlannedAmount = dto.PlannedAmount,
             Notes = dto.Notes,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.BudgetItems.AddAsync(entity);
@@ -157,7 +157,7 @@ public class BudgetService : IBudgetService
 
         entity.PlannedAmount = dto.PlannedAmount;
         entity.Notes = dto.Notes;
-        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.BudgetItems.Update(entity);
         await _unitOfWork.SaveChangesAsync();
@@ -176,7 +176,7 @@ public class BudgetService : IBudgetService
             return ApiResponse<bool>.Fail("لا يمكن حذف بند في سنة مالية مغلقة");
 
         entity.IsDeleted = true;
-        entity.DeletedAt = DateTime.UtcNow;
+        entity.DeletedAt = SystemTime.UtcNow;
         entity.DeletedByUserID = userId;
 
         _unitOfWork.BudgetItems.Update(entity);
@@ -221,7 +221,7 @@ public class BudgetService : IBudgetService
                         AccountID = dto.AccountID,
                         PlannedAmount = dto.PlannedAmount,
                         Notes = dto.Notes,
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = SystemTime.UtcNow
                     };
                     await _unitOfWork.BudgetItems.AddAsync(entity);
                 }
@@ -560,7 +560,7 @@ public class BudgetService : IBudgetService
             foreach (var old in oldItems)
             {
                 old.IsDeleted = true;
-                old.DeletedAt = DateTime.UtcNow;
+                old.DeletedAt = SystemTime.UtcNow;
                 old.DeletedByUserID = userId;
                 _unitOfWork.BudgetItems.Update(old);
             }
@@ -606,7 +606,7 @@ public class BudgetService : IBudgetService
                     AccountID = accountId,
                     PlannedAmount = annual,
                     Notes = "موازنة سنوية",
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = SystemTime.UtcNow
                 });
                 created++;
 
@@ -620,7 +620,7 @@ public class BudgetService : IBudgetService
                         AccountID = accountId,
                         PlannedAmount = quarterly,
                         Notes = $"موازنة ربعية - الفصل {q.QuarterNumber}",
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = SystemTime.UtcNow
                     });
                     created++;
                 }
@@ -635,7 +635,7 @@ public class BudgetService : IBudgetService
                         AccountID = accountId,
                         PlannedAmount = monthly,
                         Notes = $"موازنة شهرية - {p.PeriodName}",
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = SystemTime.UtcNow
                     });
                     created++;
                 }

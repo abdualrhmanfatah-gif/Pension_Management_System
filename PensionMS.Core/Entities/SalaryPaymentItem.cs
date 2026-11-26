@@ -48,7 +48,7 @@ public class SalaryPaymentItem : ISoftDeletable
     public string? Currency { get; set; }
     public string? Sender { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }

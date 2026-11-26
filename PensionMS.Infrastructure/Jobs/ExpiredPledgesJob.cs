@@ -34,14 +34,14 @@ public class ExpiredPledgesJob : BackgroundService
         {
             try
             {
-                _logger.LogInformation("ExpiredPledgesJob: بدء فحص التعهدات المنتهية - {Time}", DateTime.UtcNow);
+                _logger.LogInformation("ExpiredPledgesJob: بدء فحص التعهدات المنتهية - {Time}", SystemTime.UtcNow);
 
                 using var scope = _scopeFactory.CreateScope();
                 var fileStatusService = scope.ServiceProvider.GetRequiredService<IExpiredPledgeProcessor>();
 
                 await fileStatusService.ProcessExpiredPledgesAsync();
 
-                _logger.LogInformation("ExpiredPledgesJob: اكتمل الفحص - {Time}", DateTime.UtcNow);
+                _logger.LogInformation("ExpiredPledgesJob: اكتمل الفحص - {Time}", SystemTime.UtcNow);
             }
             catch (Exception ex)
             {

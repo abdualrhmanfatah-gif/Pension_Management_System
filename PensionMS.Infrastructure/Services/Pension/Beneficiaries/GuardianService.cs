@@ -108,7 +108,7 @@ public class GuardianService : IGuardianService
             .FirstOrDefaultAsync(g => g.NationalID == dto.NationalID && g.FileID == dto.FileID && !g.IsDeleted);
 
         bool isNewGuardian = false;
-        var captureTime = DateTime.UtcNow;
+        var captureTime = SystemTime.UtcNow;
         if (guardian == null)
         {
             isNewGuardian = true;
@@ -121,7 +121,7 @@ public class GuardianService : IGuardianService
                 GuardianshipDocNumber = dto.GuardianshipDocNumber,
                 StartDate = dto.StartDate,
                 IsActive = true,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.Guardians.AddAsync(guardian);
             await _unitOfWork.SaveChangesAsync();
@@ -135,7 +135,7 @@ public class GuardianService : IGuardianService
             foreach (var link in activeLinks)
             {
                 link.IsActive = false;
-                link.EndDate = DateTime.UtcNow;
+                link.EndDate = SystemTime.UtcNow;
             }
 
             await _unitOfWork.GuardianEntitledPersons.AddAsync(new GuardianEntitledPerson
@@ -224,6 +224,21 @@ public class GuardianService : IGuardianService
     }
 
     public async Task<ApiResponse<bool>> EndGuardianshipAsync(int guardianId, int? entitledId, EndGuardianshipDto dto, int userId)
+        => await UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, async () =>
+        {
+            var permission = entitledId.HasValue ? "Guardian.Edit" : "Guardian.Delete";
+            var queries = await _access.ForPermissionAsync(permission);
+            var fileId = await queries.Query(_unitOfWork.Guardians)
+                .Where(g => g.GuardianID == guardianId && !g.IsDeleted)
+                .Select(g => (int?)g.FileID)
+                .FirstOrDefaultAsync();
+            if (!fileId.HasValue) return ApiResponse<bool>.Fail("الوصي غير موجود");
+
+            await _unitOfWork.LockFileReviewAsync(fileId.Value);
+            return await EndGuardianshipCoreAsync(guardianId, entitledId, dto, userId);
+        });
+
+    private async Task<ApiResponse<bool>> EndGuardianshipCoreAsync(int guardianId, int? entitledId, EndGuardianshipDto dto, int userId)
     {
         var queries = await _access.ForPermissionAsync((entitledId.HasValue ? "Guardian.Edit" : "Guardian.Delete"));
         var guardian = await queries.Query(_unitOfWork.Guardians)
@@ -244,21 +259,23 @@ public class GuardianService : IGuardianService
         foreach (var link in links)
         {
             link.IsActive = false;
-            link.EndDate = DateTime.UtcNow; 
+            link.EndDate = SystemTime.UtcNow;
             await ReturnSalaryToEntitledAsync(guardianId, link.EntitledID, guardian.FileID, userId);
         }
 
         if (!entitledId.HasValue || !await queries.Query(_unitOfWork.GuardianEntitledPersons).AnyAsync(ge => ge.GuardianID == guardianId && ge.IsActive))
         {
             guardian.IsActive = false;
-            guardian.EndDate = DateTime.UtcNow;
+            guardian.EndDate = SystemTime.UtcNow;
             _unitOfWork.Guardians.Update(guardian);
         }
 
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
         await _missingDocumentService.RefreshComplianceCacheAsync(guardian.FileID);
-        await _reviewService.RequestReviewAsync(guardian.FileID, userId, now);
+        var review = await _reviewService.RequestReviewAsync(guardian.FileID, userId, now);
+        if (!review.IsSuccess)
+            return ApiResponse<bool>.Fail(review.Message ?? "تعذر طلب مراجعة إنهاء الوصاية");
         return ApiResponse<bool>.Success(true, "تم إنهاء الوصاية بنجاح");
     }
 
@@ -291,7 +308,7 @@ public class GuardianService : IGuardianService
             guardian.PersonalPhotoPath = await _fileStorage.SaveFileAsync(stream, dto.PersonalPhoto.FileName, "guardians");
         }
 
-        guardian.UpdatedAt = DateTime.UtcNow;
+        guardian.UpdatedAt = SystemTime.UtcNow;
         _unitOfWork.Guardians.Update(guardian);
         await _unitOfWork.SaveChangesAsync();
 
@@ -330,7 +347,7 @@ public class GuardianService : IGuardianService
         });
 
         await TransferSalaryToGuardianAsync(guardianId, entitledId, guardian.FileID, userId);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
         var review = await _reviewService.RequestReviewAsync(guardian.FileID, userId, now);
         if (!review.IsSuccess) return ApiResponse<GuardianDto>.Fail(review.Message ?? "تعذر طلب مراجعة الوصاية");
@@ -353,8 +370,8 @@ public class GuardianService : IGuardianService
         foreach (var r in currentRecipients)
         {
             r.IsActive = false;
-            r.EndDate = DateTime.UtcNow;
-            r.UpdatedAt = DateTime.UtcNow;
+            r.EndDate = SystemTime.UtcNow;
+            r.UpdatedAt = SystemTime.UtcNow;
             r.UpdatedByUserID = userId;
             _unitOfWork.SalaryRecipients.Update(r);
         }
@@ -367,10 +384,10 @@ public class GuardianService : IGuardianService
             SharePercent = entitled?.SharePercent ?? currentRecipients.FirstOrDefault()?.SharePercent,
             EntitledID = entitledId,
             RecipientType = LookupConstants.RecipientTypeGuardian,
-            StartDate = DateTime.UtcNow,
+            StartDate = SystemTime.UtcNow,
             IsActive = true,
             Notes = $"تحويل للوصي {guardianId}",
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = SystemTime.UtcNow,
             CreatedByUserID = userId
         });
     }
@@ -384,8 +401,8 @@ public class GuardianService : IGuardianService
         foreach (var r in currentRecipients)
         {
             r.IsActive = false;
-            r.EndDate = DateTime.UtcNow;
-            r.UpdatedAt = DateTime.UtcNow;
+            r.EndDate = SystemTime.UtcNow;
+            r.UpdatedAt = SystemTime.UtcNow;
             r.UpdatedByUserID = userId;
             _unitOfWork.SalaryRecipients.Update(r);
         }
@@ -395,10 +412,10 @@ public class GuardianService : IGuardianService
             FileID = fileId,
             EntitledID = entitledId,
             RecipientType = LookupConstants.RecipientTypeEntitled,
-            StartDate = DateTime.UtcNow,
+            StartDate = SystemTime.UtcNow,
             IsActive = true,
             Notes = $"إعادة للمستحق {entitledId}",
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = SystemTime.UtcNow,
             CreatedByUserID = userId
         });
     }

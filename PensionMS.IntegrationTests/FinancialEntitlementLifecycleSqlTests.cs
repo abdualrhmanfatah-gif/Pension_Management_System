@@ -59,6 +59,48 @@ public partial class SettlementReferralPreservationSqlTests
         Assert.False(await verify.Notifications.AnyAsync(n => n.ActorID == scenario.ActorId));
     }
 
+    [Fact]
+    public async Task CurrentSelection_PaysNewestRowEffectiveDuringMonth_EvenWhenItEndedInsideIt()
+    {
+        var scenario = await SeedAsync("manual");
+        await using (var db = database.OpenContext())
+        using (var unit = new UnitOfWork(db))
+            Assert.True(await ApplyAsync(unit, db, scenario, "manual"));
+
+        int retireeId;
+        await using (var db = database.OpenContext())
+        {
+            retireeId = await db.Retirees.Where(r => r.MilitaryNumber == scenario.Number)
+                .Select(r => r.RetireeID).SingleAsync();
+            var ms = new DateOnly(YemenTime.Today.Year, YemenTime.Today.Month, 1);
+            var olderRows = await db.FinancialEntitlements.Where(e => e.RetireeID == retireeId).ToListAsync();
+            foreach (var row in olderRows)
+            {
+                row.EffectiveDate = ms.AddYears(-2).ToDateTime(TimeOnly.MinValue);
+                row.EndDate = null;
+            }
+            db.Add(new FinancialEntitlement
+            {
+                RetireeID = retireeId,
+                Amount = 77777m,
+                EffectiveDate = ms.ToDateTime(TimeOnly.MinValue),
+                EndDate = ms.AddDays(1).ToDateTime(TimeOnly.MinValue)
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await using var verify = database.OpenContext();
+        var rows = verify.FinancialEntitlements.Where(e => e.RetireeID == retireeId);
+        // الأجدد الفعّال ضمن الشهر يدفع الشهر كاملاً وإن انتهى وسطه؛ والسجل الأقدم المفتوح لا يعود بديلاً عنه.
+        Assert.Equal(77777m, (await FinancialEntitlementQueries.SelectForMonth(rows, YemenTime.Today)
+            .SingleAsync()).Amount);
+        using var unitOfWork = new UnitOfWork(verify);
+        var selection = (await FinancialWriter(unitOfWork, verify)
+            .GetActiveByRetireeIdAsync(retireeId, YemenTime.Today)).Data!;
+        Assert.Equal(PensionMS.Core.DTOs.Financial.FinancialEntitlementSelectionState.Active, selection.State);
+        Assert.Equal(77777m, selection.Entitlement!.Amount);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -101,7 +143,7 @@ public partial class SettlementReferralPreservationSqlTests
         Assert.Equal(rows[0].EffectiveDate, rows[0].EndDate);
         Assert.Null(rows[1].EndDate);
         Assert.Equal(rows[1].EntitlementID, item!.FinancialEntitlementID);
-        Assert.Equal(rows[1].EntitlementID, PensionEntitlementRules.SelectOn(rows, YemenTime.Today)!.EntitlementID);
+        Assert.Equal(rows[1].EntitlementID, FinancialEntitlementQueries.SelectForMonth(rows, YemenTime.Today)!.EntitlementID);
     }
 
     [Fact]
@@ -149,7 +191,7 @@ public partial class SettlementReferralPreservationSqlTests
         Assert.Equal(firstVersion, first!.RowVersion);
         Assert.Equal(120000m, first.Amount);
         Assert.Equal(first.EffectiveDate, first.EndDate);
-        var current = await PensionEntitlementRules.SelectOn(verify.FinancialEntitlements, YemenTime.Today)
+        var current = await FinancialEntitlementQueries.SelectForMonth(verify.FinancialEntitlements, YemenTime.Today)
             .SingleAsync(e => e.RetireeID == scenario.RetireeId);
         Assert.Equal(150000m, current.Amount);
         Assert.Equal(3, await verify.FinancialEntitlements.CountAsync(e => e.RetireeID == scenario.RetireeId));
@@ -298,7 +340,7 @@ public partial class SettlementReferralPreservationSqlTests
         Assert.Equal(end ? YemenTime.TodayDateTime : (DateTime?)null, savedEffect.EndDate);
         using var verificationUnit = new UnitOfWork(verified);
         Assert.Equal(end ? scenario.BaselineId : effectId,
-            (await FinancialWriter(verificationUnit, verified).GetActiveByRetireeIdAsync(scenario.Source.RetireeId)).Data!.EntitlementID);
+            (await FinancialWriter(verificationUnit, verified).GetActiveByRetireeIdAsync(scenario.Source.RetireeId, YemenTime.Today)).Data!.Entitlement!.EntitlementID);
         await AssertReviewedReplayAsync(scenario, end, FileReviewStatus.Approved);
     }
 

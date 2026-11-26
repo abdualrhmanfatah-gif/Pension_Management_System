@@ -2,6 +2,7 @@ import { CheckCircle2, Clock, Eye,FileSignature, FileWarning, Trash2, Upload } f
 
 import { Button } from "@/components/ui";
 import type { DocumentItem, MissingDocumentInfo, PledgeItem } from "@/types/retirement";
+import { formatYemenDate } from "@/lib/date";
 
 interface PersonDocCardUploadedProps {
     type: "uploaded";
@@ -35,7 +36,7 @@ export function PersonDocCard(props: PersonDocCardProps) {
                 <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">{props.document.documentTypeName}</p>
                     <p className="text-xs text-muted-foreground">
-                        {props.document.createdAt && new Date(props.document.createdAt).toLocaleDateString("ar-YE")}
+                        {props.document.createdAt && formatYemenDate(props.document.createdAt)}
                         {props.document.uploadedByUser && ` — ${props.document.uploadedByUser}`}
                     </p>
                 </div>
@@ -86,7 +87,7 @@ export function PersonDocCard(props: PersonDocCardProps) {
                     تعهد — {props.pledge.missingDocuments?.map((d) => d.documentTypeName).join(", ") || "وثائق معلقة"}
                 </p>
                 <p className="text-xs text-amber-600 dark:text-amber-400">
-                    المهلة: {new Date(props.pledge.deadline).toLocaleDateString("ar-YE")}
+                    المهلة: {formatYemenDate(props.pledge.deadline)}
                     {props.pledge.pledgedByName && ` — المتعهد: ${props.pledge.pledgedByName}`}
                 </p>
             </div>

@@ -23,13 +23,13 @@ public class CreateCustodyDto
     public int AssetID { get; set; }
     public int EmployeeID { get; set; }
     public int Quantity { get; set; } = 1;
-    public DateTime AssignedDate { get; set; } = DateTime.UtcNow;
+    public DateTime AssignedDate { get; set; } = SystemTime.UtcNow;
     public string? Notes { get; set; }
 }
 
 public class UpdateCustodyDto
 {
-    public DateTime ReturnedDate { get; set; } = DateTime.UtcNow;
+    public DateTime ReturnedDate { get; set; } = SystemTime.UtcNow;
     public int Status { get; set; } = 1;
     public int? ReturnedToUserID { get; set; }
     public string? Notes { get; set; }

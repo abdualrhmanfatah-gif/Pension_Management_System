@@ -346,6 +346,7 @@ export const REPORT_CATALOG: ReportConfig[] = [
             { key: 'rankName', label: 'الرتبة' },
             { key: 'category', label: 'الفئة' },
             { key: 'monthlyPension', label: 'المعاش الشهري', type: 'currency' },
+            { key: 'financialEntitlementStatus', label: 'حالة الاستحقاق المالي' },
             { key: 'status', label: 'حالة الحياة' },
             { key: 'governorate', label: 'المحافظة' },
         ],

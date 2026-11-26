@@ -112,7 +112,7 @@ public class HrLeaveRequestService : IHrLeaveRequestService
             EndDate = dto.EndDate,
             Reason = dto.Reason,
             Status = LeaveStatusConstants.Pending,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.LeaveRequests.AddAsync(leaveRequest);
@@ -135,7 +135,7 @@ public class HrLeaveRequestService : IHrLeaveRequestService
         leaveRequest.Status = dto.Status;
         leaveRequest.Notes = dto.Notes;
         leaveRequest.ApprovedByUserID = dto.ProcessedByUserID;
-        leaveRequest.UpdatedAt = DateTime.UtcNow;
+        leaveRequest.UpdatedAt = SystemTime.UtcNow;
 
 
         if (dto.Status == LeaveStatusConstants.Approved)
@@ -145,9 +145,9 @@ public class HrLeaveRequestService : IHrLeaveRequestService
             {
                 EmployeeID = leaveRequest.EmployeeID,
                 EventType = HrEventTypeConstants.Leave,
-                EventDate = DateTime.UtcNow,
+                EventDate = SystemTime.UtcNow,
                 Summary = $"إجازة من {leaveRequest.StartDate:yyyy-MM-dd} إلى {leaveRequest.EndDate:yyyy-MM-dd}",
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             });
         }
 
@@ -157,7 +157,7 @@ public class HrLeaveRequestService : IHrLeaveRequestService
 
     public async Task<ApiResponse<LeaveRequestStatsDto>> GetStatsAsync()
     {
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         var pendingCount = await _unitOfWork.LeaveRequests.Query()
             .CountAsync(l => l.Status == LeaveStatusConstants.Pending && !l.IsDeleted);
             

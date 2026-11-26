@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { Calendar, Hand, Package } from "lucide-react";
 import { useMemo } from "react";
@@ -58,7 +59,7 @@ export function InventoryCustodyFormDialog({ open, onOpenChange, onSaved }: Prop
 
     const form = useForm<CustodyFormValues>({
         resolver: zodResolver(custodySchema) as Resolver<z.infer<typeof custodySchema>>,
-        defaultValues: { assetID: 0, employeeID: 0, quantity: 1, assignedDate: new Date().toISOString().split('T')[0], notes: "" },
+        defaultValues: { assetID: 0, employeeID: 0, quantity: 1, assignedDate: todayYemen(), notes: "" },
     });
 
     const { register, handleSubmit, reset, formState: { errors, isDirty }, setValue, watch } = form;
@@ -67,7 +68,7 @@ export function InventoryCustodyFormDialog({ open, onOpenChange, onSaved }: Prop
 
     const initialValues = useMemo(() => ({
         assetID: 0, employeeID: 0, quantity: 1,
-        assignedDate: new Date().toISOString().split('T')[0], notes: ""
+        assignedDate: todayYemen(), notes: ""
     }), []);
 
     const assetOptions = assets.map((a: FixedAssetDto) => ({

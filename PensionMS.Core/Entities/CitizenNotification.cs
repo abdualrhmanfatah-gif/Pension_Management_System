@@ -17,5 +17,5 @@ public class CitizenNotification
     public bool IsRead { get; set; }
     public DateTime? ReadAt { get; set; }
     
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 }

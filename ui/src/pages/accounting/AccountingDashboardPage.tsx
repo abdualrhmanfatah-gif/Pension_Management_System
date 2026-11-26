@@ -1,3 +1,4 @@
+import { currentYemenYear, formatYemenDate } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUpRight,
@@ -27,7 +28,7 @@ export function AccountingDashboardPage() {
 
   const { data: dashboard, isLoading, error } = useQuery<AccountingDashboardDto>({
     queryKey: ["accounting", "dashboard"],
-    queryFn: () => accountingApi.getDashboard(new Date().getFullYear()),
+    queryFn: () => accountingApi.getDashboard(currentYemenYear()),
   });
 
   useEffect(() => {
@@ -183,7 +184,7 @@ export function AccountingDashboardPage() {
                   <div>
                     <Text variant="label">{entry.description}</Text>
                     <Text variant="caption">
-                      <span className="font-mono ltr" dir="ltr">{entry.entryNumber}</span> · {new Date(entry.entryDate).toLocaleDateString("ar-SA")}
+                      <span className="font-mono ltr" dir="ltr">{entry.entryNumber}</span> · {formatYemenDate(entry.entryDate)}
                     </Text>
                   </div>
                   <div className="text-left">

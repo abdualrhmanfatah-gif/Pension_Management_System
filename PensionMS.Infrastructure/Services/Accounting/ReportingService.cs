@@ -702,7 +702,7 @@ public class ReportingService : IReportingService
         if (_cache.TryGetValue(cacheKey, out AccountingDashboardDto? cached))
             return ApiResponse<AccountingDashboardDto>.Success(cached!);
 
-        var today = DateTime.UtcNow;
+        var today = SystemTime.UtcNow;
         var fy = fiscalYearId.HasValue
             ? await _unitOfWork.FiscalYears.GetByIdAsync(fiscalYearId.Value)
             : await _unitOfWork.FiscalYears.Query().FirstOrDefaultAsync();

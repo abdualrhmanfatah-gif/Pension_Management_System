@@ -1,5 +1,5 @@
 import type { ApiResponse } from "@/types/api";
-import type { FinancialEntitlement } from "@/types/retirement";
+import type { FinancialEntitlement, FinancialEntitlementSelection } from "@/types/retirement";
 
 import api from "./axios";
 
@@ -17,7 +17,7 @@ export const financialEntitlementsApi = {
         api.get<ApiResponse<FinancialEntitlementDto[]>>("/financial-entitlements/search", { params: { q: query } }).then(r => r.data),
     
     getActive: (retireeId: number) => 
-        api.get<ApiResponse<FinancialEntitlementDto | null>>(`/financial-entitlements/active/${retireeId}`).then(r => r.data),
+        api.get<ApiResponse<FinancialEntitlementSelection>>(`/financial-entitlements/active/${retireeId}`).then(r => r.data),
     
     getById: (id: number) => 
         api.get<ApiResponse<FinancialEntitlementDto>>(`/financial-entitlements/${id}`).then(r => r.data),

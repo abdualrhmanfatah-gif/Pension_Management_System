@@ -54,7 +54,7 @@ public class InvestmentMaintenanceService : IInvestmentMaintenanceService
             DamagePhotosJson = dto.DamagePhotosJson,
             ReportedDate = dto.ReportedDate,
             Status = MaintenanceStatusConstants.New,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.MaintenanceRequests.AddAsync(request);
@@ -73,7 +73,7 @@ public class InvestmentMaintenanceService : IInvestmentMaintenanceService
 
         request.Status = dto.Status;
         // Optionally save notes or other details if added to entity later
-        request.UpdatedAt = DateTime.UtcNow;
+        request.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.MaintenanceRequests.Update(request);
         await _unitOfWork.SaveChangesAsync();
@@ -161,7 +161,7 @@ public class InvestmentMaintenanceService : IInvestmentMaintenanceService
             AssignedContractor = dto.AssignedContractor,
             EstimatedCost = dto.EstimatedCost,
             ActualCost = 0,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.WorkOrders.AddAsync(workOrder);
@@ -195,7 +195,7 @@ public class InvestmentMaintenanceService : IInvestmentMaintenanceService
         workOrder.CompletionDate = dto.CompletionDate;
         workOrder.InvoiceFilePath = dto.InvoiceFilePath;
         workOrder.CompletionCertPath = dto.CompletionCertPath;
-        workOrder.UpdatedAt = DateTime.UtcNow;
+        workOrder.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.WorkOrders.Update(workOrder);
 

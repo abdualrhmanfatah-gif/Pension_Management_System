@@ -4,6 +4,8 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Discrepancy;
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.Interfaces;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
+using PensionMS.Core.Time;
 
 namespace PensionMS.Infrastructure.Services.Reporting;
 
@@ -164,6 +166,8 @@ public class DiscrepancyService : IDiscrepancyService
 
     private IQueryable<RetireeDiscrepancyDto> BuildBaseQuery(IPensionDataQuery queries)
     {
+        var entitlements = FinancialEntitlementQueries.SelectForMonth(
+            queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking(), YemenTime.Today);
         return from ai in queries.Query(_unitOfWork.MinistryApprovalItems)
                     .AsNoTracking()
                     .Include(i => i.Rank)
@@ -172,6 +176,8 @@ public class DiscrepancyService : IDiscrepancyService
                 from r in rJoin.DefaultIfEmpty()
                 join rf in queries.Query(_unitOfWork.RetirementFiles) on r.RetireeID equals rf.RetireeID into rfJoin
                 from rf in rfJoin.DefaultIfEmpty()
+                join entitlement in entitlements on (r != null ? r.RetireeID : 0) equals entitlement.RetireeID into entitlementJoin
+                from entitlement in entitlementJoin.DefaultIfEmpty()
                 select new RetireeDiscrepancyDto
                 {
                     ApprovalItemID = ai.ApprovalItemID,
@@ -194,7 +200,7 @@ public class DiscrepancyService : IDiscrepancyService
                     IsProcessed = ai.IsProcessed,
 
                     FileNumber = rf != null ? rf.FileNumber : null,
-                    FileRankName = rf != null && rf.Rank != null ? rf.Rank.RankName : null,
+                    FileRankName = entitlement != null && entitlement.Rank != null ? entitlement.Rank.RankName : null,
                     FileRetirementDate = rf != null ? rf.RetirementDate : null,
                     FileStatusName = rf != null && rf.Status != null ? rf.Status.StatusName : null
                 };

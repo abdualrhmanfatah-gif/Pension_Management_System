@@ -197,8 +197,7 @@ public class AuthorizationHttpSqlTests(SqlTestDatabase database) : IClassFixture
                 var empty = Person("report-102");
                 var retireeB = Person("report-201");
                 var financialRank = new Rank { RankName = "الرتبة المالية المحفوظة", RankLevel = 8, BaseSalary = 120000 };
-                var fileRank = new Rank { RankName = "رتبة الملف للتقرير", RankLevel = 9, BaseSalary = 150000 };
-                db.AddRange(ua, ub, hq, limited, missing, retireeA, empty, retireeB, financialRank, fileRank);
+                db.AddRange(ua, ub, hq, limited, missing, retireeA, empty, retireeB, financialRank);
                 await db.SaveChangesAsync();
 
                 // Save in known source order. Registered order deliberately differs from effective-date order.
@@ -224,7 +223,7 @@ public class AuthorizationHttpSqlTests(SqlTestDatabase database) : IClassFixture
                         EffectiveDate = day.AddDays(-3), CreatedAt = registeredAt });
                 await db.SaveChangesAsync();
                 foreach (var (person, branch) in new[] { (retireeA, a), (empty, a), (retireeB, b) })
-                    db.Add(new RetirementFile { Retiree = person, Rank = fileRank, PensionBranch = branch,
+                    db.Add(new RetirementFile { Retiree = person, PensionBranch = branch,
                         FileNumber = person.NationalID, StatusID = FileStatusConstants.Active });
                 db.UserRoleAssignments.AddRange(
                     new UserRoleAssignment { User = ua, Role = role, Branch = a },
@@ -267,7 +266,7 @@ public class AuthorizationHttpSqlTests(SqlTestDatabase database) : IClassFixture
                     row => row.GetProperty("nationalID").GetString()!, row => row.GetProperty("monthlyPension").GetDecimal());
                 Assert.Equal(amounts.OrderBy(p => p.Key), actual.OrderBy(p => p.Key));
                 Assert.All(rows.GetProperty("items").EnumerateArray(), row =>
-                    Assert.Equal("رتبة الملف للتقرير", row.GetProperty("rankName").GetString()));
+                    Assert.Equal("الرتبة المالية المحفوظة", row.GetProperty("rankName").GetString()));
                 var page = await DataAsync(client, token, report + "?PageSize=1");
                 Assert.Single(page.GetProperty("items").EnumerateArray());
                 Assert.Equal(amounts.Count, page.GetProperty("totalCount").GetInt32());
@@ -330,7 +329,7 @@ public class AuthorizationHttpSqlTests(SqlTestDatabase database) : IClassFixture
             Financial = await db.FinancialEntitlements.IgnoreQueryFilters().AsNoTracking().OrderBy(e => e.EntitlementID)
                 .Select(e => new { e.EntitlementID, e.RetireeID, e.RankID, e.Amount, e.EffectiveDate, e.EndDate, e.CreatedAt, e.IsDeleted, e.RowVersion }).ToListAsync(),
             Files = await db.RetirementFiles.AsNoTracking().OrderBy(f => f.FileID)
-                .Select(f => new { f.FileID, f.RankID, f.StatusID, f.ReviewStatus, f.LastReviewedFileState, f.RowVersion }).ToListAsync(),
+                .Select(f => new { f.FileID, f.StatusID, f.ReviewStatus, f.LastReviewedFileState, f.RowVersion }).ToListAsync(),
             Reviews = await db.FileReviewItems.CountAsync(), Holds = await db.PensionSuspensions.CountAsync(),
             Audit = await db.AuditLogs.CountAsync(), ImmutableAudit = await db.ImmutableAuditLogs.CountAsync(),
             Notifications = await db.Notifications.CountAsync(), Outbox = await db.NotificationOutbox.CountAsync()

@@ -76,18 +76,6 @@ public class RetirementFileServiceTests
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Never);
     }
 
-    [Fact]
-    public async Task UpdateAsync_RejectsIndependentRankChangeBeforeSaving()
-    {
-        var file = new RetirementFile { FileID = 7, RetireeID = 42, RankID = 1,
-            Retiree = new Retiree { RetireeID = 42 } };
-        SetupQuery(new[] { file }, u => u.RetirementFiles);
-        var result = await _service.UpdateAsync(7, new UpdateRetirementFileDto { RankID = 2 }, 1);
-        Assert.False(result.IsSuccess);
-        Assert.Equal(1, file.RankID);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Never);
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -113,11 +101,14 @@ public class RetirementFileServiceTests
         var review = new Mock<IFileReviewService>();
         review.Setup(r => r.RequestReviewAsync(7, 1, It.IsAny<DateTime?>()))
             .ReturnsAsync(PensionMS.Core.DTOs.Common.ApiResponse<bool>.Success(true));
+        var entitledService = new Mock<IEntitledPersonService>();
+        entitledService.Setup(e => e.ReEvaluateEntitlementStatusAsync(8))
+            .ReturnsAsync(PensionMS.Core.DTOs.Common.ApiResponse<bool>.Success(true));
         var scoped = new Mock<ITestBranchScope>();
         scoped.Setup(s => s.IsHQ()).Returns(true);
         var service = new RetirementFileService(_unitOfWorkMock.Object, _auditMock.Object,
             _missingService.Object, Mock.Of<IDocumentService>(),
-            TestPensionAccess.From(_unitOfWorkMock.Object, scoped.Object), Mock.Of<IEntitledPersonService>(),
+            TestPensionAccess.From(_unitOfWorkMock.Object, scoped.Object), entitledService.Object,
             Mock.Of<INotificationService>(), review.Object,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<RetirementFileService>.Instance, Mock.Of<IRetireeService>(), Mock.Of<IFinancialEntitlementService>(), Mock.Of<IPensionSuspensionService>());
 
@@ -135,6 +126,8 @@ public class RetirementFileServiceTests
         Assert.False(agent.IsActive);
         Assert.Equal(PaymentBookStatus.Cancelled, book.Status);
         Assert.True(missing.IsDeleted);
+        entitledService.Verify(e => e.ReEvaluateEntitlementStatusAsync(8), Times.Once);
+        review.Verify(r => r.RequestReviewAsync(7, 1, It.IsAny<DateTime?>()), Times.Once);
         _unitOfWorkMock.Verify(u => u.CommitAsync(), Times.Once);
         _auditMock.Verify(a => a.LogAsync(1, It.IsAny<string>(), "CorrectRetireeLifeStatus", "Retiree", 42,
             It.IsAny<string>(), It.IsAny<string>(), 2, It.IsAny<string?>(), It.IsAny<Guid?>()), Times.Once);
@@ -149,9 +142,11 @@ public class RetirementFileServiceTests
         var file = new RetirementFile { FileID = 7, RetireeID = 42, Retiree = retiree, PensionBranchID = 2,
             StatusID = FileStatusConstants.Active, AssignedEmployeeID = 1 };
         var recipient = new SalaryRecipient { RecipientID = 9, FileID = 7, RetireeID = 42, IsActive = true };
+        var agent = new Agent { AgentID = 10, FileID = 7, IsActive = true };
         var book = new PaymentBook { PaymentBookID = 11, FileID = 7, Status = PaymentBookStatus.Active };
         SetupQuery(new[] { file }, u => u.RetirementFiles);
         SetupQuery(new[] { recipient }, u => u.SalaryRecipients);
+        SetupQuery(new[] { agent }, u => u.Agents);
         SetupQuery(new[] { book }, u => u.PaymentBooks);
         SetupQuery(new[] { new EntitledPerson { EntitledID = 12, FileID = 7, StopCode = EntitledStopCodes.RetireeAlive } }, u => u.EntitledPersons);
         SetupQuery(Array.Empty<Document>(), u => u.Documents);
@@ -166,12 +161,15 @@ public class RetirementFileServiceTests
         entitledService.Setup(e => e.ReEvaluateEntitlementStatusAsync(12)).Callback(() =>
             Assert.False(persistedAlive, "يجب حفظ حالة الوفاة قبل إعادة تقييم المستحقين"))
             .ReturnsAsync(PensionMS.Core.DTOs.Common.ApiResponse<bool>.Success(true));
+        var review = new Mock<IFileReviewService>();
+        review.Setup(r => r.RequestReviewAsync(7, 1, It.IsAny<DateTime?>()))
+            .ReturnsAsync(PensionMS.Core.DTOs.Common.ApiResponse<bool>.Success(true));
         var scoped = new Mock<ITestBranchScope>();
         scoped.Setup(s => s.IsHQ()).Returns(true);
         var service = new RetirementFileService(_unitOfWorkMock.Object, _auditMock.Object,
             _missingService.Object, Mock.Of<IDocumentService>(),
             TestPensionAccess.From(_unitOfWorkMock.Object, scoped.Object), entitledService.Object,
-            Mock.Of<INotificationService>(), Mock.Of<IFileReviewService>(),
+            Mock.Of<INotificationService>(), review.Object,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<RetirementFileService>.Instance, Mock.Of<IRetireeService>(), Mock.Of<IFinancialEntitlementService>(), Mock.Of<IPensionSuspensionService>());
 
         var deathDate = new DateOnly(2024, 3, 4);
@@ -191,8 +189,10 @@ public class RetirementFileServiceTests
         Assert.Equal(HealthStatusConstants.Deceased, retiree.HealthStatusID);
         Assert.Equal(FileStatusConstants.Pending, file.StatusID);
         Assert.False(recipient.IsActive);
+        Assert.False(agent.IsActive);
         Assert.Equal(PaymentBookStatus.Cancelled, book.Status);
         _missingService.Verify(m => m.StageRequiredAsync(7, 1), Times.Once);
+        review.Verify(r => r.RequestReviewAsync(7, 1, It.IsAny<DateTime?>()), Times.Once);
         missingRepo.Verify(r => r.AddAsync(It.IsAny<MissingDocument>()), Times.Never);
         _unitOfWorkMock.Verify(u => u.CommitAsync(), Times.Once);
     }

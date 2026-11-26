@@ -71,7 +71,7 @@ public class DocumentExemptionService : IDocumentExemptionService
         {
             FileID          = dto.FileID,
             CreatedByUserID = userId,
-            ExemptionDate   = DateTime.UtcNow,
+            ExemptionDate   = SystemTime.UtcNow,
             DirectiveSource = dto.DirectiveSource,
             Notes           = dto.Notes
         };
@@ -146,7 +146,7 @@ public class DocumentExemptionService : IDocumentExemptionService
         }
 
         exemption.IsDeleted = true;
-        exemption.DeletedAt = DateTime.UtcNow;
+        exemption.DeletedAt = SystemTime.UtcNow;
         exemption.DeletedByUserID = userId;
         await _unitOfWork.SaveChangesAsync();
 

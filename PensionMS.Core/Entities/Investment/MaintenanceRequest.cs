@@ -37,7 +37,7 @@ public class MaintenanceRequest : ISoftDeletable
 
     public DateTime ReportedDate { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

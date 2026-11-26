@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { toDateOnlyYemen } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { Clock, User } from "lucide-react";
 import { Controller,useForm } from "react-hook-form";
@@ -95,8 +96,8 @@ export function AttendanceDialog({
       reset={form.reset}
       initialValues={{
           employeeID: employeeId || 0,
-          checkInTime: initialDate ? `${initialDate.toISOString().split('T')[0]}T08:00` : "",
-          checkOutTime: initialDate ? `${initialDate.toISOString().split('T')[0]}T16:00` : "",
+          checkInTime: initialDate ? `${toDateOnlyYemen(initialDate)}T08:00` : "",
+          checkOutTime: initialDate ? `${toDateOnlyYemen(initialDate)}T16:00` : "",
       }}
       showGlobalError
       formErrors={errors}

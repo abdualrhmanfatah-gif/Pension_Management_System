@@ -96,7 +96,7 @@ public class DocumentPledgeService : IDocumentPledgeService
             FileID          = dto.FileID,
             SuspensionID    = dto.SuspensionID,
             CreatedByUserID = userId,
-            PledgeDate      = DateTime.UtcNow,
+            PledgeDate      = SystemTime.UtcNow,
             Deadline        = dto.Deadline,
             Status          = "Active",
             PledgedByName   = dto.PledgedByName,
@@ -166,8 +166,8 @@ public class DocumentPledgeService : IDocumentPledgeService
         }
 
         pledge.Status      = MissingDocumentStatusConstants.Fulfilled;
-        pledge.FulfilledAt = DateTime.UtcNow;
-        pledge.UpdatedAt   = DateTime.UtcNow;
+        pledge.FulfilledAt = SystemTime.UtcNow;
+        pledge.UpdatedAt   = SystemTime.UtcNow;
 
         // استيفاء وثيقة التعهد التلقائية إن وجدت
         var pledgeDirectiveDocs = pledge.MissingDocuments
@@ -202,7 +202,7 @@ public class DocumentPledgeService : IDocumentPledgeService
         pledge.PledgedByName = dto.PledgedByName;
         pledge.PledgedByType = dto.PledgedByType ?? pledge.PledgedByType;
         pledge.Reason = dto.Reason;
-        pledge.UpdatedAt = DateTime.UtcNow;
+        pledge.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.DocumentPledges.Update(pledge);
         await _unitOfWork.SaveChangesAsync();
@@ -230,7 +230,7 @@ public class DocumentPledgeService : IDocumentPledgeService
 
         // Soft delete
         pledge.IsDeleted = true;
-        pledge.DeletedAt = DateTime.UtcNow;
+        pledge.DeletedAt = SystemTime.UtcNow;
         pledge.DeletedByUserID = userId;
 
         // Reset MissingDocuments status

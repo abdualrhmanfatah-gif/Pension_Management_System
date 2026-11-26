@@ -20,6 +20,7 @@ import {
 } from "@/components/ui";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import type { RetirementFileListItem } from "@/types/retirement";
+import { formatYemenDate } from "@/lib/date";
 
 const suspendSchema = z.object({
     fileID: z.string().min(1, "اختر ملف المتقاعد"),
@@ -145,12 +146,12 @@ export function PensionSuspensionsPage() {
         {
             key: "suspensionDate",
             header: "تاريخ الإيقاف",
-            render: (row: Suspension) => <span className="text-sm">{row.suspensionDate ? new Date(row.suspensionDate).toLocaleDateString("ar-SA") : "—"}</span>,
+            render: (row: Suspension) => <span className="text-sm">{row.suspensionDate ? formatYemenDate(row.suspensionDate) : "—"}</span>,
         },
         {
             key: "resumeDate",
             header: "تاريخ الاستئناف",
-            render: (row: Suspension) => <span className="text-sm">{row.resumeDate ? new Date(row.resumeDate).toLocaleDateString("ar-SA") : "—"}</span>,
+            render: (row: Suspension) => <span className="text-sm">{row.resumeDate ? formatYemenDate(row.resumeDate) : "—"}</span>,
         },
         {
             key: "suspensionReason",
@@ -265,12 +266,12 @@ export function PensionSuspensionsPage() {
                         </div>
                         <div className="flex justify-between">
                             <span className="text-muted-foreground">تاريخ الإيقاف:</span>
-                            <span className="font-medium">{new Date(selected.suspensionDate).toLocaleDateString("ar-SA")}</span>
+                            <span className="font-medium">{formatYemenDate(selected.suspensionDate)}</span>
                         </div>
                         {selected.resumeDate && (
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">تاريخ الاستئناف:</span>
-                                <span className="font-medium">{new Date(selected.resumeDate).toLocaleDateString("ar-SA")}</span>
+                                <span className="font-medium">{formatYemenDate(selected.resumeDate)}</span>
                             </div>
                         )}
                         <div className="flex justify-between">

@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { Calculator, FileText,User } from "lucide-react";
 import { Controller,useForm } from "react-hook-form";
 import * as z from "zod";
@@ -48,7 +49,7 @@ export function AddCostDialog({
         defaultValues: { 
             description: "", 
             amount: 0, 
-            costDate: new Date().toISOString().split('T')[0], 
+            costDate: todayYemen(),
             vendor: "", 
             notes: "" 
         } 

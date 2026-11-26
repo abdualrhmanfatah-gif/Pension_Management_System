@@ -42,7 +42,7 @@ public class FileNoteService : IFileNoteService
             Priority = 0,
             IsResolved = false,
             CreatedByUserID = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.FileNotes.AddAsync(note);
@@ -64,7 +64,7 @@ public class FileNoteService : IFileNoteService
             return ApiResponse<bool>.Fail("الملاحظة غير موجودة");
 
         note.IsDeleted = true;
-        note.DeletedAt = DateTime.UtcNow;
+        note.DeletedAt = SystemTime.UtcNow;
         note.DeletedByUserID = deletedByUserId;
 
         _unitOfWork.FileNotes.Update(note);

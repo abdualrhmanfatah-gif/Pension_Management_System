@@ -109,7 +109,7 @@ public class DocumentTypeService : IDocumentTypeService
             MaxFileSize = dto.MaxFileSize,
             AllowedExtensions = dto.AllowedExtensions,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.DocumentTypes.AddAsync(type);
@@ -147,7 +147,7 @@ public class DocumentTypeService : IDocumentTypeService
         if (dto.AllowedExtensions != null) type.AllowedExtensions = dto.AllowedExtensions;
         if (dto.IsActive.HasValue) type.IsActive = dto.IsActive.Value;
 
-        type.UpdatedAt = DateTime.UtcNow;
+        type.UpdatedAt = SystemTime.UtcNow;
         _unitOfWork.DocumentTypes.Update(type);
         await _unitOfWork.SaveChangesAsync();
 
@@ -181,7 +181,7 @@ public class DocumentTypeService : IDocumentTypeService
         if (type.Documents.Any())
         {
              type.IsActive = false;
-             type.UpdatedAt = DateTime.UtcNow;
+             type.UpdatedAt = SystemTime.UtcNow;
              _unitOfWork.DocumentTypes.Update(type);
              await _auditService.LogAsync(userId, "", "Deactivate", "DocumentType", id, oldValues, "Has dependencies - deactivated");
              await _unitOfWork.SaveChangesAsync();

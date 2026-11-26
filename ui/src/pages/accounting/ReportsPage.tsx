@@ -1,3 +1,4 @@
+import { currentYemenYear } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileText, Printer, RefreshCw } from "lucide-react";
 import { useCallback,useEffect, useState } from "react";
@@ -148,7 +149,7 @@ export function ReportsPage() {
   // اختيار السنة المالية تلقائياً
   useEffect(() => {
     if (fiscalYears && fiscalYears.length > 0 && !selectedYearId) {
-      const currentYear = new Date().getFullYear();
+      const currentYear = currentYemenYear();
       const match = fiscalYears.find((y) => y.yearName === String(currentYear));
       setSelectedYearId(match?.fiscalYearID ?? fiscalYears[fiscalYears.length - 1].fiscalYearID);
     }

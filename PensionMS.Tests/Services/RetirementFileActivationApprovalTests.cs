@@ -134,11 +134,14 @@ public class RetirementFileActivationApprovalTests
     }
 
     [Fact]
-    public async Task PartialItemApproval_StillWaitsForRemainingItemsWithoutBooksOrRecipients()
+    public async Task PartialItemApprovalSkipsFinancialRequirement_ButFinalItemRequiresActiveEntitlement()
     {
         var f = new RetirementLifecycleFixture();
         var first = f.AddItem();
         var second = f.AddItem();
+        // استحقاق للمرة الأولى يبدأ بعد نهاية الشهر: لا يدفع هذا الشهر ولا يجيز اعتماد البند الأخير.
+        f.Entitlements[0].EffectiveDate = new DateOnly(YemenTime.Today.Year, YemenTime.Today.Month, 1)
+            .AddMonths(1).ToDateTime(TimeOnly.MinValue);
         f.Books.Clear();
         BindRecipients(f, []);
         Assert.True((await f.Service.ApproveItemAsync(first.ItemID, 7)).IsSuccess);
@@ -147,6 +150,11 @@ public class RetirementFileActivationApprovalTests
         Assert.Equal(FileStatusConstants.Pending, f.File.StatusID);
         Assert.Equal(FileReviewStatus.PendingReview, f.File.ReviewStatus);
         Assert.Null(f.File.LastReviewedFileState);
+
+        var final = await f.Service.ApproveItemAsync(second.ItemID, 7);
+        Assert.False(final.IsSuccess);
+        Assert.Contains("لم يبدأ", final.Message!);
+        Assert.Equal(FileReviewItemStatusConstants.Pending, second.Status);
     }
 
     [Theory]
@@ -154,11 +162,16 @@ public class RetirementFileActivationApprovalTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public async Task EntitlementEnded_BypassesActivationFailuresForBothApprovalPaths(bool perItem, bool endedByDate)
+    public async Task EntitlementEnded_DoesNotBypassFinalApprovalChecks(bool perItem, bool endedByDate)
     {
         var f = new RetirementLifecycleFixture();
         var item = f.AddItem();
-        if (endedByDate) f.Entitlements[0].EndDate = YemenTime.TodayDateTime.AddDays(-1);
+        if (endedByDate)
+        {
+            // منتهٍ قبل بداية الشهر: لا يدفع هذا الشهر ولا يُفعّل الملف.
+            f.Entitlements[0].EndDate = new DateOnly(YemenTime.Today.Year, YemenTime.Today.Month, 1)
+                .ToDateTime(TimeOnly.MinValue).AddDays(-1);
+        }
         else
         {
             f.File.PreviousStatusID = FileStatusConstants.EntitlementEnded;
@@ -166,10 +179,11 @@ public class RetirementFileActivationApprovalTests
         BindRecipients(f, [new SalaryRecipient { FileID = 1, IsActive = true, RetireeID = 99 }]);
         f.RequiredDocuments.Add(new() { DocumentTypeID = DocumentTypeConstants.NationalId, AgentID = 8 });
         var result = await Approve(f, item.ItemID, perItem);
-        Assert.True(result.IsSuccess, result.Message);
-        Assert.Equal(FileStatusConstants.EntitlementEnded, f.File.StatusID);
-        Assert.Equal(FileReviewStatus.Approved, f.File.ReviewStatus);
-        Assert.Equal(FileReviewItemStatusConstants.Approved, item.Status);
+        Assert.False(result.IsSuccess);
+        Assert.Contains(endedByDate ? "منتهٍ" : "غير مؤهل", result.Message!);
+        Assert.Equal(FileStatusConstants.Pending, f.File.StatusID);
+        Assert.Equal(FileReviewStatus.PendingReview, f.File.ReviewStatus);
+        Assert.Equal(FileReviewItemStatusConstants.Pending, item.Status);
     }
 
     public static IEnumerable<object[]> RecordedEntitlementCases()
@@ -182,15 +196,20 @@ public class RetirementFileActivationApprovalTests
 
     [Theory]
     [MemberData(nameof(RecordedEntitlementCases))]
-    public async Task Approval_RequiresOnlyRecordedEntitlement_WithoutChangingFinancialPeriods(
+    public async Task FinalApprovalRequiresActiveEntitlement_AndReactivatesPreviouslyEndedFiles(
         bool perItem, bool previouslyEnded, string period)
     {
         var f = new RetirementLifecycleFixture();
         var item = f.AddItem();
         if (previouslyEnded) f.File.PreviousStatusID = FileStatusConstants.EntitlementEnded;
         var entitlement = Assert.Single(f.Entitlements);
-        if (period == "future") entitlement.EffectiveDate = YemenTime.TodayDateTime.AddDays(10);
-        if (period == "ended") entitlement.EndDate = YemenTime.TodayDateTime.AddDays(-1);
+        // المرجع بالشهر الكامل: مستقبلي = يبدأ بعد نهاية شهر الاعتماد؛ منتهٍ = انتهى قبل بدايته.
+        if (period == "future")
+            entitlement.EffectiveDate = new DateOnly(YemenTime.Today.Year, YemenTime.Today.Month, 1)
+                .AddMonths(1).ToDateTime(TimeOnly.MinValue);
+        if (period == "ended")
+            entitlement.EndDate = new DateOnly(YemenTime.Today.Year, YemenTime.Today.Month, 1)
+                .ToDateTime(TimeOnly.MinValue).AddDays(-1);
         var effectiveDate = entitlement.EffectiveDate;
         var endDate = entitlement.EndDate;
         var amount = entitlement.Amount;
@@ -207,21 +226,23 @@ public class RetirementFileActivationApprovalTests
 
         var result = await Approve(f, item.ItemID, perItem);
 
-        Assert.True(result.IsSuccess, result.Message);
-        Assert.Equal(FileReviewStatus.Approved, f.File.ReviewStatus);
-        Assert.Equal(previouslyEnded || period == "ended" ? FileStatusConstants.EntitlementEnded
-            : FileStatusConstants.Active, f.File.StatusID);
-        Assert.Equal(FileReviewItemStatusConstants.Approved, item.Status);
-        Assert.NotNull(f.File.LastReviewedFileState);
-        Assert.Equal(SuspensionStatusConstants.Lifted, reviewHold.Status);
+        var shouldComplete = period == "current";
+        Assert.Equal(shouldComplete, result.IsSuccess);
+        Assert.Equal(shouldComplete ? FileReviewStatus.Approved : FileReviewStatus.PendingReview, f.File.ReviewStatus);
+        Assert.Equal(shouldComplete ? FileStatusConstants.Active : FileStatusConstants.Pending, f.File.StatusID);
+        Assert.Equal(shouldComplete ? FileReviewItemStatusConstants.Approved : FileReviewItemStatusConstants.Pending, item.Status);
+        Assert.Equal(shouldComplete, f.File.LastReviewedFileState != null);
+        Assert.Equal(shouldComplete ? SuspensionStatusConstants.Lifted : SuspensionStatusConstants.Active, reviewHold.Status);
         Assert.Equal(SuspensionStatusConstants.Active, independentHold.Status);
+        if (!shouldComplete)
+            Assert.Contains(period == "future" ? "لم يبدأ" : "منتهٍ", result.Message!);
         Assert.Same(entitlement, Assert.Single(f.Entitlements));
         Assert.Equal(effectiveDate, entitlement.EffectiveDate);
         Assert.Equal(endDate, entitlement.EndDate);
         Assert.Equal(amount, entitlement.Amount);
         f.Unit.Verify(u => u.LockFileReviewAsync(1), Times.Once);
-        f.Unit.Verify(u => u.CommitAsync(), Times.Once);
-        f.Unit.Verify(u => u.RollbackAsync(), Times.Never);
+        f.Unit.Verify(u => u.CommitAsync(), shouldComplete ? Times.Once : Times.Never);
+        f.Unit.Verify(u => u.RollbackAsync(), shouldComplete ? Times.Never : Times.Once);
     }
 
     public static IEnumerable<object[]> MissingEntitlementCases()

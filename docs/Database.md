@@ -90,8 +90,8 @@
          │                 │                 │
          ▼                 ▼                 ▼
 ┌─────────────────┐ ┌──────────────┐ ┌──────────────────┐
-│  FileStatus     │ │  FileSnapshot│ │  FileReviewItem  │
-│  (audit log)    │ │  (immutable) │ │  (checklist)     │
+│  FileStatus     │ │  AuditLog    │ │  FileReviewItem  │
+│  (status log)   │ │  (audit)     │ │  (checklist)     │
 └─────────────────┘ └──────────────┘ └──────────────────┘
 ```
 
@@ -112,6 +112,7 @@
 | `CreatedAt` | `DateTime` | No | Creation timestamp |
 | `UpdatedAt` | `DateTime` | No | Last modification timestamp |
 | `Notes` | `string` | Yes | General notes |
+| `LastReviewedFileState` | `string (JSON)` | Yes | Latest approved pension state; not a version history |
 
 **Status Enum Values:**
 ```
@@ -276,18 +277,7 @@ Resubmitted, Suspended, Completed, Archived
 | `ChangedAt` | `DateTime` | Timestamp |
 | `Reason` | `string` | Reason for change |
 
-### 7.2 FileSnapshot
-
-| Column | Type | Description |
-|--------|------|-------------|
-| `Id` | `int` | Primary key |
-| `RetirementFileId` | `int` | FK to RetirementFile |
-| `SnapshotData` | `string (JSON)` | Full file state as JSON |
-| `Hash` | `string` | SHA-256 hash for integrity |
-| `CreatedAt` | `DateTime` | Timestamp |
-| `CreatedById` | `int` | FK to User |
-
-### 7.3 FileReviewItem
+### 7.2 FileReviewItem
 
 | Column | Type | Description |
 |--------|------|-------------|
@@ -331,7 +321,6 @@ Resubmitted, Suspended, Completed, Archived
 | RetirementFile → PaymentBook | 1:N | File can have multiple payment books |
 | RetirementFile → SettlementDecision | 1:N | File can have multiple settlements |
 | RetirementFile → FileStatus | 1:N | File has status change history |
-| RetirementFile → FileSnapshot | 1:N | File has immutable snapshots |
 | EntitledPerson → Guardian | N:1 | Minor EP has one guardian |
 | SalaryPaymentBatch → SalaryPaymentItem | 1:N | Batch has multiple line items |
 | SettlementsBatch → SettlementDecision | 1:N | Batch groups multiple decisions |

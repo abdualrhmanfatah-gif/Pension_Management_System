@@ -383,7 +383,10 @@ builder.Services.AddCors(options =>
 // ═══════════════════════════════════════
 // SIGNALR
 // ═══════════════════════════════════════
-builder.Services.AddSignalR();
+builder.Services.AddSignalR().AddJsonProtocol(options =>
+{
+    options.PayloadSerializerOptions.Converters.Add(new PensionMS.API.Converters.YemenDateTimeConverter());
+});
 
 // ═══════════════════════════════════════
 // RATE LIMITING

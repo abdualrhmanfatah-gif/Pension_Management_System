@@ -102,7 +102,7 @@ public static class OpeningBalanceSeeder
         int GetCatId(string code) =>
             categories.First(c => c.CategoryCode == code).CategoryID;
 
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
 
 
 

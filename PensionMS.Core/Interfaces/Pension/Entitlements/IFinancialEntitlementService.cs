@@ -18,7 +18,7 @@ public interface IFinancialEntitlementService
     /// <summary>
     /// جلب الاستحقاق الساري حالياً
     /// </summary>
-    Task<ApiResponse<FinancialEntitlementDto?>> GetActiveByRetireeIdAsync(int retireeId);
+    Task<ApiResponse<FinancialEntitlementSelectionDto>> GetActiveByRetireeIdAsync(int retireeId, DateOnly onDate);
 
     /// <summary>
     /// جلب استحقاق بالمعرف

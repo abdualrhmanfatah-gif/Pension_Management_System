@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { FileText,Gavel, ShieldCheck } from "lucide-react";
 import { Controller,useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { todayYemen } from "@/lib/date";
 
 import { DocumentChecklistField } from "@/components/domain/retirement/DocumentChecklistField";
 import {
@@ -61,7 +62,7 @@ export function ExemptionDialog({
         defaultValues: {
             missingDocumentIDs: initialData?.missingDocumentIDs || [],
             directiveSource: initialData?.directiveSource || "",
-            exemptionDate: initialData?.exemptionDate || new Date().toISOString().split('T')[0],
+            exemptionDate: initialData?.exemptionDate || todayYemen(),
             notes: initialData?.notes || "",
             exemptionFile: null,
         }

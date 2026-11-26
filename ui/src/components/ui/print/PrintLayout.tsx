@@ -1,6 +1,7 @@
 import { forwardRef, type ReactNode, useCallback,useMemo } from 'react';
 
 import { REPORT_HEADER_TEXT } from '@/components/domain/print/reportHeader.shared';
+import { formatYemenDate } from '@/lib/date';
 import { cn } from '@/lib/utils';
 
 /* ═══════════════════════════════════════════════════════════
@@ -132,13 +133,13 @@ const WATERMARK_POSITION_CLASSES: Record<WatermarkPosition, string> = {
    ═══════════════════════════════════════════════════════════ */
 
 function formatArabicDate(dateStr?: string) {
-  const date = dateStr ? new Date(dateStr) : new Date();
+  const date = dateStr ?? new Date();
   const opts: Intl.DateTimeFormatOptions = { numberingSystem: 'arab' };
   return {
-    day: date.toLocaleDateString('ar-YE', { ...opts, day: 'numeric' }),
-    month: date.toLocaleDateString('ar-YE', { ...opts, month: 'numeric' }),
-    year: date.toLocaleDateString('ar-YE', { ...opts, year: 'numeric' }),
-    full: date.toLocaleDateString('ar-YE', {
+    day: formatYemenDate(date, { ...opts, day: 'numeric' }),
+    month: formatYemenDate(date, { ...opts, month: 'numeric' }),
+    year: formatYemenDate(date, { ...opts, year: 'numeric' }),
+    full: formatYemenDate(date, {
       ...opts,
       year: 'numeric',
       month: 'long',
@@ -482,7 +483,7 @@ export const PrintLayout = forwardRef<HTMLDivElement, PrintLayoutProps>(
     const cfg = useMemo(() => ({ ...DEFAULT_CONFIG, ...userConfig }), [userConfig]);
     const dateObj = useMemo(() => formatArabicDate(date), [date]);
     const todayFormatted = useMemo(
-      () => new Date().toLocaleDateString('ar-YE', { year: 'numeric', month: 'long', day: 'numeric', numberingSystem: 'arab' }),
+      () => formatYemenDate(new Date(), { year: 'numeric', month: 'long', day: 'numeric', numberingSystem: 'arab' }),
       []
     );
 

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { todayYemen } from "@/lib/date";
 import { Pencil, PlusCircle, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -46,7 +47,7 @@ interface JournalEntryFormDialogProps {
 
 export function JournalEntryFormDialog({ open, onOpenChange }: JournalEntryFormDialogProps) {
   // ─── State (lines must be state — dynamic rows) ──
-  const [entryDate, setEntryDate] = useState(new Date().toISOString().split("T")[0]);
+  const [entryDate, setEntryDate] = useState(todayYemen());
   const [fiscalYearID, setFiscalYearID] = useState<number | null>(null);
   const [periodID, setPeriodID] = useState<number>(0);
   const [journalEntryTypeID, setJournalEntryTypeID] = useState<number>(0);
@@ -87,7 +88,7 @@ export function JournalEntryFormDialog({ open, onOpenChange }: JournalEntryFormD
   // ─── Reset on open ───────────────────────────────
   useEffect(() => {
     if (open) {
-      const today = new Date().toISOString().split("T")[0];
+      const today = todayYemen();
       setEntryDate(today);
       setPeriodID(0);
       setFiscalYearID(null);

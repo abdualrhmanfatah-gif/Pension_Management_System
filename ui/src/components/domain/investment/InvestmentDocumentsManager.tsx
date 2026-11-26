@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { useApiMutation } from "@/hooks";
 import { getDocumentUrl as getDocumentUrlUtil } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
+import { formatYemenDate } from "@/lib/date";
 
 interface DocumentItem {
     documentID: number;
@@ -265,7 +266,7 @@ export function InvestmentDocumentsManager({
                 const isExpired = date < new Date();
                 return (
                     <span className={`text-sm ${isExpired ? 'text-red-600 font-medium' : 'text-foreground'}`}>
-                        {date.toLocaleDateString("ar-YE")}
+                        {formatYemenDate(date)}
                     </span>
                 );
             }
@@ -273,7 +274,7 @@ export function InvestmentDocumentsManager({
         {
             key: "createdAt",
             header: "تاريخ الرفع",
-            render: (row: DocumentItem) => <span className="text-sm">{new Date(row.createdAt).toLocaleDateString("ar-YE")}</span>
+            render: (row: DocumentItem) => <span className="text-sm">{formatYemenDate(row.createdAt)}</span>
         },
         {
             key: "actions",

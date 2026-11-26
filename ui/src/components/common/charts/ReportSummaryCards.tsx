@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 
 import type { SummaryCardConfig } from '@/api/reports';
 import { StatCard } from '@/components/ui/StatCard';
+import { formatYemenDate } from "@/lib/date";
 
 interface ReportSummaryCardsProps {
     cards: SummaryCardConfig[];
@@ -67,7 +68,7 @@ export function ReportSummaryCards({ cards, data, summaryData, loading, error }:
                     : card.format === 'percent'
                         ? `${value.toFixed(1)}%`
                         : card.format === 'date'
-                            ? new Date(value).toLocaleDateString('ar-YE')
+                            ? formatYemenDate(value)
                             : value.toLocaleString('ar-YE');
 
                 const Icon = card.icon ? (ICON_MAP[card.icon] || BarChart3) : BarChart3;

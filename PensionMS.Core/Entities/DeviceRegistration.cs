@@ -16,7 +16,7 @@ public class DeviceRegistration
     public DateTime? LastSyncAt { get; set; }
     public bool IsActive { get; set; } = true;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public virtual ICollection<SyncQueue> SyncQueues { get; set; } = new List<SyncQueue>();

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { todayYemen } from "@/lib/date";
 import {
   AlertCircle,
   BookOpen,
@@ -78,7 +79,7 @@ interface InventoryLine {
 export function InitialOpeningBalancesPage() {
   const queryClient = useQueryClient();
   const [fiscalYearID, setFiscalYearID] = useState<number | null>(null);
-  const [asOfDate, setAsOfDate] = useState(new Date().toISOString().split("T")[0]);
+  const [asOfDate, setAsOfDate] = useState(todayYemen());
   const [lines, setLines] = useState<InitialOpeningBalanceLineDto[]>([]);
   const [assets, setAssets] = useState<AssetLine[]>([]);
   const [inventoryItems, setInventoryItems] = useState<InventoryLine[]>([]);

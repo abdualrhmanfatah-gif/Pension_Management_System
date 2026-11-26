@@ -9,6 +9,7 @@ import { ReportFilters } from "@/components/common/ReportFilters";
 import { Card, Heading } from "@/components/ui";
 import { chartColors } from "@/lib/chartColors";
 import { formatCurrency } from "@/lib/utils";
+import { formatYemenDate } from "@/lib/date";
 
 interface FixedAssetsReportProps {
   fiscalYearId?: number;
@@ -156,7 +157,7 @@ export function FixedAssetsReport(_props: FixedAssetsReportProps) {
                       <td className="p-3 font-medium">{asset.assetName}</td>
                       <td className="p-3 text-muted-foreground">{asset.categoryName || "—"}</td>
                       <td className="p-3 text-xs">
-                        {new Date(asset.inServiceDate).toLocaleDateString("ar-SA")}
+                        {formatYemenDate(asset.inServiceDate)}
                       </td>
                       <td className="p-3 font-mono">{formatCurrency(asset.acquiredCost)}</td>
                       <td className="p-3">{asset.depreciationRate}%</td>

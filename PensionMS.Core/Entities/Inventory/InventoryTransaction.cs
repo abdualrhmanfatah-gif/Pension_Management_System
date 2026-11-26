@@ -19,6 +19,6 @@ public class InventoryTransaction
     public int? PerformedByUserID { get; set; }
     public virtual User? PerformedByUser { get; set; }
     public Guid? BatchID { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public byte[]? RowVersion { get; set; }
 }

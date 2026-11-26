@@ -1,4 +1,6 @@
+using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.MissingDocuments;
+using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Rules.Documents;
 
@@ -7,10 +9,16 @@ namespace PensionMS.Core.Rules.RetirementFiles;
 /// <summary>سياسة السماح باعتماد تفعيل الملف؛ لا تنفذ الاعتماد أو حساب الاستحقاق أو إنشاء المتطلبات.</summary>
 public static class RetirementFileActivationRules
 {
+    /// <summary>الملف قابل للتعديل ما دامت حالته ضمن الحالات الحالية ولم يُحذف.</summary>
+    public static bool IsEditable(RetirementFile file) =>
+        !file.IsDeleted && FileStatusConstants.IsCurrent(file.StatusID ?? 0);
+
     public enum RejectionReason
     {
         None,
         MissingFinancialEntitlement,
+        EndedFinancialEntitlement,
+        FutureFinancialEntitlement,
         IneligibleDirectRetireeRecipient,
         InvalidEntitledRecipients,
         UnsatisfiedDocuments
@@ -24,8 +32,15 @@ public static class RetirementFileActivationRules
 
     public readonly record struct RecipientFacts(int? RetireeID, int? EntitledID, decimal? SharePercent);
 
-    public static Decision EvaluateFinancialPrerequisite(bool hasFinancialEntitlement) =>
-        new(hasFinancialEntitlement ? RejectionReason.None : RejectionReason.MissingFinancialEntitlement);
+    public static Decision EvaluateFinancialPrerequisite(FinancialEntitlementSelectionState state) =>
+        new(state switch
+        {
+            FinancialEntitlementSelectionState.Active => RejectionReason.None,
+            FinancialEntitlementSelectionState.Ended => RejectionReason.EndedFinancialEntitlement,
+            FinancialEntitlementSelectionState.Future => RejectionReason.FutureFinancialEntitlement,
+            FinancialEntitlementSelectionState.None => RejectionReason.MissingFinancialEntitlement,
+            _ => throw new ArgumentOutOfRangeException(nameof(state), state, null)
+        });
 
     /// <summary>المستلمون النشطون المختارون للملف؛ تُطلب معرفات المستحقين فقط عند الحاجة إلى فحص حصصهم.</summary>
     public static Decision EvaluateRecipients(int fileRetireeId, bool retireeIsAlive,

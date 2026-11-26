@@ -44,7 +44,7 @@ public class Employee : ISoftDeletable
     public DateTime HireDate { get; set; }
     public DateOnly? BirthDate { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

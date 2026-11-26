@@ -5,6 +5,9 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Reports;
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Rules.Entitlements;
+using PensionMS.Core.Time;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,7 +29,6 @@ public partial class ReportService
         var query = queries.Query(_unitOfWork.RetirementFiles, filter.BranchId)
             .AsNoTracking()
             .Include(f => f.Retiree)
-            .Include(f => f.Rank)
             .Include(f => f.Status)
             .Include(f => f.PensionBranch)
             .Include(f => f.MissingDocuments.Where(md => md.SubmittedAt == null))
@@ -47,15 +49,19 @@ public partial class ReportService
             .Take(filter.PageSize)
             .ToListAsync();
 
+        var rankByRetiree = await FinancialEntitlementQueries.SelectForMonth(
+                queries.Query(_unitOfWork.FinancialEntitlements, filter.BranchId).AsNoTracking().Include(e => e.Rank), YemenTime.Today)
+            .Where(e => files.Select(f => f.RetireeID).Contains(e.RetireeID))
+            .ToDictionaryAsync(e => e.RetireeID, e => e.Rank != null ? e.Rank.RankName : "");
         var data = files.Select(f => new FileStatusRow
         {
             FileID = f.FileID,
             FileNumber = f.FileNumber ?? "",
             RetireeName = f.Retiree?.FullName ?? "",
-            RankName = f.Rank?.RankName ?? "",
+            RankName = rankByRetiree.GetValueOrDefault(f.RetireeID) ?? "",
             Status = f.Status?.StatusName ?? "",
             BranchName = f.PensionBranch?.BranchName ?? "",
-            DaysPending = f.StatusID == FileStatusConstants.New ? (int)(DateTime.UtcNow - f.CreatedAt).TotalDays : 0,
+            DaysPending = f.StatusID == FileStatusConstants.New ? (int)(SystemTime.UtcNow - f.CreatedAt).TotalDays : 0,
             MissingDocsCount = f.MissingDocuments?.Count(md => md.SubmittedAt == null) ?? 0,
             CreatedAt = f.CreatedAt
         }).ToList();
@@ -86,22 +92,11 @@ public partial class ReportService
         return query;
     }
 
-    private IQueryable<FinancialEntitlement> BuildLatestRetireePensionsQuery(IPensionDataQuery queries)
-    {
-        var entitlements = queries.Query(_unitOfWork.FinancialEntitlements)
-            .AsNoTracking()
-            .Where(e => !e.IsDeleted);
-
-        // One pension per retiree, with a stable tie-breaker for identical timestamps.
-        return entitlements.Where(e => !entitlements.Any(newer => newer.RetireeID == e.RetireeID
-            && (newer.CreatedAt > e.CreatedAt
-                || (newer.CreatedAt == e.CreatedAt && newer.EntitlementID > e.EntitlementID))));
-    }
-
     internal IQueryable<ActiveRetireesSummaryDto> BuildActiveRetireesSummaryQuery(IPensionDataQuery queries, ReportFilter filter)
     {
         var retirees = BuildActiveRetireesQuery(queries, filter);
-        var pensions = BuildLatestRetireePensionsQuery(queries);
+        var pensions = FinancialEntitlementQueries.SelectForMonth(
+            queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking(), YemenTime.Today);
 
         // Aggregate before paging. The left join includes retirees with no pension record.
         var rows = from retiree in retirees
@@ -152,31 +147,45 @@ public partial class ReportService
             .IgnoreQueryFilters()
             .Include(r => r.ApprovalItem)
                 .ThenInclude(a => a.Category)
-            .Include(r => r.RetirementFiles.Where(f => !f.IsDeleted))
-                .ThenInclude(f => f.Rank)
             .Where(r => retireeIds.Contains(r.RetireeID))
             .ToListAsync();
 
         // ترتيب حسب IDs الأصلية
         retirees = retirees.OrderBy(r => retireeIds.IndexOf(r.RetireeID)).ToList();
 
-        // ── جلب الماشات ──
-        var financialData = await BuildLatestRetireePensionsQuery(queries)
-            .Where(e => retireeIds.Contains(e.RetireeID))
-            .ToDictionaryAsync(x => x.RetireeID, x => x.Amount);
-
+        // ── جلب المعاشات ──
+        var onDate = YemenTime.Today;
+        var entitlementRows = queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking()
+            .Where(e => retireeIds.Contains(e.RetireeID));
+        var paidForMonth = await FinancialEntitlementQueries.SelectForMonth(entitlementRows.Include(e => e.Rank), onDate)
+            .ToDictionaryAsync(e => e.RetireeID);
+        var datesByRetiree = (await entitlementRows.Where(e => !e.IsDeleted)
+                .Select(e => new { e.RetireeID, e.EffectiveDate }).ToListAsync())
+            .ToLookup(d => d.RetireeID);
+        var monthEnd = FinancialEntitlementQueries.MonthOf(onDate).Through.ToDateTime(TimeOnly.MinValue);
         var data = retirees.Select(r => {
-            var activeFile = r.RetirementFiles?.FirstOrDefault(f => !f.IsDeleted);
-            var monthlyPension = financialData.TryGetValue(r.RetireeID, out var amt) ? amt : 0m;
+            var paid = paidForMonth.GetValueOrDefault(r.RetireeID);
+            var retireeDates = datesByRetiree[r.RetireeID];
+            var selectionState = PensionEntitlementRules.EvaluateSelectionState(
+                paid, retireeDates.Any(d => d.EffectiveDate.Date > monthEnd), retireeDates.Any());
+            var monthlyPension = selectionState == PensionMS.Core.DTOs.Financial.FinancialEntitlementSelectionState.Active
+                ? paid!.Amount : 0m;
             return new ActiveRetireeRow
             {
                 RetireeID = r.RetireeID,
                 FullName = r.FullName ?? "",
                 NationalID = r.NationalID ?? "",
                 MilitaryNumber = r.MilitaryNumber ?? "",
-                RankName = activeFile?.Rank?.RankName ?? "",
+                RankName = paid?.Rank?.RankName ?? "",
                 Category = r.ApprovalItem?.Category?.CategoryName ?? "",
                 MonthlyPension = monthlyPension,
+                FinancialEntitlementStatus = selectionState switch
+                {
+                    PensionMS.Core.DTOs.Financial.FinancialEntitlementSelectionState.Active => "ساري",
+                    PensionMS.Core.DTOs.Financial.FinancialEntitlementSelectionState.Ended => "منتهٍ",
+                    PensionMS.Core.DTOs.Financial.FinancialEntitlementSelectionState.Future => "مستقبلي",
+                    _ => "لا يوجد استحقاق"
+                },
                 Status = r.IsAlive ? "حي" : "متوفى",
                 Governorate = r.Governorate ?? ""
             };
@@ -209,7 +218,7 @@ public partial class ReportService
         var result = await GetActiveRetireesAsync(pagedFilter);
         var data = result.RequireComplete();
 
-        var headers = new[] { "#", "الاسم", "الهوية", "الرقم العسكري", "الرتبة", "الفئة", "المعاش الشهري", "حالة الحياة", "المحافظة" };
+        var headers = new[] { "#", "الاسم", "الهوية", "الرقم العسكري", "الرتبة", "الفئة", "المعاش الشهري", "حالة الاستحقاق المالي", "حالة الحياة", "المحافظة" };
         var rows = data.Select((r, i) => new object?[]
         {
             i + 1,
@@ -219,6 +228,7 @@ public partial class ReportService
             r.RankName ?? "",
             r.Category ?? "",
             r.MonthlyPension,
+            r.FinancialEntitlementStatus,
             r.Status ?? "",
             r.Governorate ?? "",
         }).ToArray();
@@ -264,7 +274,7 @@ public partial class ReportService
             Reason = s.SuspensionReason ?? "",
             SuspendedDate = s.SuspensionDate,
             LiftedDate = s.EndDate,
-            DaysSuspended = (int)((s.EndDate ?? DateTime.UtcNow) - s.SuspensionDate).TotalDays,
+            DaysSuspended = (int)((s.EndDate ?? SystemTime.UtcNow) - s.SuspensionDate).TotalDays,
             IsActive = s.EndDate == null
         }).ToList();
 

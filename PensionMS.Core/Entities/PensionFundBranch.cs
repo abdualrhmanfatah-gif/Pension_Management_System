@@ -21,7 +21,7 @@ public class PensionFundBranch
     public string? ManagerPhone { get; set; }
     public bool IsActive { get; set; } = true;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public virtual ICollection<PensionFundBranch> ChildBranches { get; set; } = new List<PensionFundBranch>();

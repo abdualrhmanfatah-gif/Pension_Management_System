@@ -77,7 +77,7 @@ ui/src/
 
 | Entity | Description |
 |--------|-------------|
-| **RetirementFile** | Central entity — a complete retirement case file |
+| **RetirementFile** | Central entity — a complete retirement case file; stores latest approved state in `LastReviewedFileState` |
 | **Retiree** | The retired person (police officer / security personnel) |
 | **EntitledPerson** | Dependents eligible for pension (wife, children, etc.) |
 | **Agent** | Legal representative handling the file |
@@ -96,7 +96,6 @@ ui/src/
 | **FileReviewItem** | Review checklist item for file |
 | **FileStatus** | Status change log for file |
 | **FileNote** | Notes/comments on a file |
-| **FileSnapshot** | Immutable snapshot of file state |
 | **DocumentPledge** | Document pledge with expiry tracking |
 | **DocumentExemption** | Document exemption record |
 

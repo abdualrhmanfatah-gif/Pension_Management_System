@@ -14,7 +14,7 @@ public class RefreshToken
     public string Token { get; set; } = string.Empty;
 
     public DateTime ExpiresAt { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 
     public bool IsRevoked { get; set; }
     public DateTime? RevokedAt { get; set; }

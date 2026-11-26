@@ -23,6 +23,7 @@ import { useApiMutation } from "@/hooks";
 import { formatDate } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
 import type { SalaryBatchItem } from "@/types/salaries";
+import { formatYemenDate } from "@/lib/date";
 
 interface GenerateResult {
     generatedCount: number;
@@ -201,7 +202,7 @@ export function SalaryBatchDetailsPage() {
                     <div className="text-start">
                         <Heading level="h3" className="font-bold text-lg md:text-xl lg:text-2xl tracking-tight">{batch.batchNumber || `كشف #${batch.batchID}`}</Heading>
                         <Text variant="description" className="mt-1">
-                            {batch.bankName} — {new Date(batch.batchMonth).toLocaleDateString("ar-YE", { year: "numeric", month: "long" })}
+                            {batch.bankName} — {formatYemenDate(batch.batchMonth, { year: "numeric", month: "long" })}
                         </Text>
                     </div>
                 </div>

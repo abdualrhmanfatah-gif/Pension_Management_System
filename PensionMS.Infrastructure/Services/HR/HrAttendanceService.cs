@@ -82,7 +82,7 @@ public class HrAttendanceService : IHrAttendanceService
 
         var eventTime = dto.EventTime != null && TimeSpan.TryParse(dto.EventTime, out var parsed) 
             ? parsed 
-            : DateTime.UtcNow.TimeOfDay;
+            : SystemTime.UtcNow.TimeOfDay;
 
         var attendance = new AttendanceEvent
         {
@@ -93,7 +93,7 @@ public class HrAttendanceService : IHrAttendanceService
             Location = dto.Location,
             Notes = dto.Notes,
             IsManualEntry = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.AttendanceEvents.AddAsync(attendance);
@@ -103,12 +103,12 @@ public class HrAttendanceService : IHrAttendanceService
         var history = new ServiceHistoryEvent
         {
             EmployeeID = dto.EmployeeID,
-            EventDate = DateTime.UtcNow,
+            EventDate = SystemTime.UtcNow,
             EventType = HrEventTypeConstants.Attendance,
             Summary = $"تسجيل {dto.EventType} - {dto.Notes}",
             SourceEntityType = "AttendanceEvent",
             SourceEntityId = attendance.AttendanceEventID,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
         await _unitOfWork.ServiceHistoryEvents.AddAsync(history);
 

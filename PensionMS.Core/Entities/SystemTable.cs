@@ -11,7 +11,7 @@ public class SystemTable
     public string TableNameAr { get; set; } = string.Empty;
     public string? Description { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 
     public virtual ICollection<TablePermission> TablePermissions { get; set; } = new List<TablePermission>();
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();

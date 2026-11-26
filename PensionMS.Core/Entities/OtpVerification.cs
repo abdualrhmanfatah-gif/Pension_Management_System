@@ -15,5 +15,5 @@ public class OtpVerification
     public string Purpose { get; set; } = string.Empty;      // LOGIN | REGISTER | VERIFY_ACTION
     public bool IsUsed { get; set; }
     public DateTime ExpiresAt { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 }

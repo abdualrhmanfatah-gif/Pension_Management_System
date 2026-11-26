@@ -136,7 +136,7 @@ the contract; preserve current behavior unless the task explicitly changes it.
 - Store instants in UTC; keep calendar dates as calendar dates. Use `YemenTime` for Asia/Aden
   conversion and explicit evaluation dates inside Core rules.
 - Use the shared UI date helpers. Avoid direct `toLocaleDateString("ar-YE")` and ISO slicing
-  for calendar dates; see `ui/eslint.restricted-date-patterns.js`.
+  for calendar dates; `ui/eslint.config.js` rejects `toISOString()` calendar slicing.
   Determine whether a value is a date, wall time, or instant before adding/converting an offset.
 
 ## Frontend conventions

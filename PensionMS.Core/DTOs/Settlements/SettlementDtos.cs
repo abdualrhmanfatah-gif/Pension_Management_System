@@ -38,6 +38,8 @@ public class SettlementItemDto
     public string? RetireeFullName { get; set; }
     public int? RetireeID { get; set; }
     public DateTime? ExecutedAt { get; set; }
+    public int? ExecutedByUserID { get; set; }
+    public int? FinancialEntitlementID { get; set; }
     public string? CurrentRankName { get; set; }
     public string? ProcessedRankName { get; set; }
     public decimal? ProcessedRankSalary { get; set; }

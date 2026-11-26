@@ -11,6 +11,7 @@ import { Badge, Button, CrudPageLayout, ErrorState } from "@/components/ui";
 import { type CustomColumnDef } from "@/components/ui/DataTable";
 import { useCrudState } from "@/hooks";
 import { useHasPermission } from "@/stores/authStore";
+import { formatYemenDate } from "@/lib/date";
 
 interface RiskAssessmentsTabProps {
     projectId?: number;
@@ -57,7 +58,7 @@ export function RiskAssessmentsTab({ projectId }: RiskAssessmentsTabProps) {
             {
                 key: "assessedDate",
                 header: "تاريخ التقييم",
-                render: (row: RiskAssessmentDto) => <span className="text-sm font-medium">{new Date(row.assessedDate).toLocaleDateString("ar-YE")}</span>
+                render: (row: RiskAssessmentDto) => <span className="text-sm font-medium">{formatYemenDate(row.assessedDate)}</span>
             },
             {
                 key: "riskType",

@@ -28,7 +28,7 @@ public class Notification
     public int? ActorID { get; set; } // The user who triggered the notification
     public virtual User? Actor { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 
     public byte[]? RowVersion { get; set; }
 

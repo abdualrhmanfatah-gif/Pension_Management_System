@@ -41,7 +41,7 @@ public class AuthService : IAuthService
             return AuthResponse.Fail("اسم المستخدم أو كلمة المرور غير صحيحة");
         }
 
-        if (user.IsLocked && user.LockedUntil.HasValue && user.LockedUntil > DateTime.UtcNow)
+        if (user.IsLocked && user.LockedUntil.HasValue && user.LockedUntil > SystemTime.UtcNow)
         {
             _logger.LogWarning("محاولة دخول لحساب مقفل: {Username} حتى {LockedUntil}", user.Username, user.LockedUntil);
             return AuthResponse.Fail($"الحساب مقفل حتى {user.LockedUntil:yyyy-MM-dd HH:mm}");
@@ -53,7 +53,7 @@ public class AuthService : IAuthService
             if (user.FailedLoginAttempts >= 5)
             {
                 user.IsLocked = true;
-                user.LockedUntil = DateTime.UtcNow.AddMinutes(30);
+                user.LockedUntil = SystemTime.UtcNow.AddMinutes(30);
                 _logger.LogCritical("تم إقفال حساب المستخدم {Username} بسبب محاولات دخول فاشلة متكررة", user.Username);
 
                 // إرسال إشعار لمدراء النظام
@@ -65,7 +65,7 @@ public class AuthService : IAuthService
                     Type = NotificationConstants.Types.Error,
                     Category = NotificationConstants.Categories.Security,
                     Priority = NotificationConstants.Priorities.High,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = SystemTime.UtcNow,
                     ActorID = user.UserID
                 });
             }
@@ -77,22 +77,22 @@ public class AuthService : IAuthService
         user.FailedLoginAttempts = 0;
         user.IsLocked = false;
         user.LockedUntil = null;
-        user.LastLogin = DateTime.UtcNow;
+        user.LastLogin = SystemTime.UtcNow;
 
         // Generate tokens
         var token = GenerateJwtToken(user);
         var refreshToken = GenerateRefreshToken();
-        var expiry = DateTime.UtcNow.AddMinutes(GetTokenExpiryMinutes());
+        var expiry = SystemTime.UtcNow.AddMinutes(GetTokenExpiryMinutes());
 
         // Save refresh token (both old column and new table for migration)
         user.RefreshToken = refreshToken;
-        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(GetRefreshTokenExpiryDays());
+        user.RefreshTokenExpiryTime = SystemTime.UtcNow.AddDays(GetRefreshTokenExpiryDays());
         await _unitOfWork.RefreshTokens.AddAsync(new RefreshToken
         {
             UserId = user.UserID,
             Token = refreshToken,
             ExpiresAt = user.RefreshTokenExpiryTime.Value,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         });
 
         // Handle Device Registration
@@ -111,7 +111,7 @@ public class AuthService : IAuthService
                     DeviceType = request.DeviceType,
                     LastKnownIP = request.IPAddress,
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = SystemTime.UtcNow
                 };
                 await _unitOfWork.DeviceRegistrations.AddAsync(device);
             }
@@ -121,7 +121,7 @@ public class AuthService : IAuthService
                 if (!string.IsNullOrEmpty(request.DeviceName)) device.DeviceName = request.DeviceName;
                 if (!string.IsNullOrEmpty(request.DeviceType)) device.DeviceType = request.DeviceType;
                 if (!string.IsNullOrEmpty(request.IPAddress)) device.LastKnownIP = request.IPAddress;
-                device.UpdatedAt = DateTime.UtcNow;
+                device.UpdatedAt = SystemTime.UtcNow;
             }
         }
 
@@ -129,7 +129,7 @@ public class AuthService : IAuthService
         await _unitOfWork.LoginHistories.AddAsync(new LoginHistory
         {
             UserID = user.UserID,
-            LoginTime = DateTime.UtcNow,
+            LoginTime = SystemTime.UtcNow,
             IsSuccessful = true,
             DeviceID = request.DeviceID,
             IPAddress = request.IPAddress
@@ -173,7 +173,7 @@ public class AuthService : IAuthService
             // Grace period: السماح للتوكن المُلغى خلال 30 ثانية (لدعم التبويبات المتعددة)
             if (stored.IsRevoked)
             {
-                if (stored.RevokedAt.HasValue && (DateTime.UtcNow - stored.RevokedAt.Value).TotalSeconds <= 30
+                if (stored.RevokedAt.HasValue && (SystemTime.UtcNow - stored.RevokedAt.Value).TotalSeconds <= 30
                     && !string.IsNullOrEmpty(stored.ReplacedByToken))
                 {
                     // استخدام التوكن البديل — تبويب آخر جدد التوكن مؤخراً
@@ -194,7 +194,7 @@ public class AuthService : IAuthService
                 }
             }
 
-            if (stored.ExpiresAt <= DateTime.UtcNow)
+            if (stored.ExpiresAt <= SystemTime.UtcNow)
                 return AuthResponse.Fail("رمز التحديث منتهي الصلاحية");
 
             var user = await _unitOfWork.Users.Query()
@@ -205,7 +205,7 @@ public class AuthService : IAuthService
             if (user == null)
             {
                 stored.IsRevoked = true;
-                stored.RevokedAt = DateTime.UtcNow;
+                stored.RevokedAt = SystemTime.UtcNow;
                 await _unitOfWork.SaveChangesAsync();
                 return AuthResponse.Fail("المستخدم غير موجود أو غير نشط");
             }
@@ -213,22 +213,22 @@ public class AuthService : IAuthService
             // Rotate: generate new tokens, revoke old
             var newToken = GenerateJwtToken(user);
             var newRefreshToken = GenerateRefreshToken();
-            var expiry = DateTime.UtcNow.AddMinutes(GetTokenExpiryMinutes());
+            var expiry = SystemTime.UtcNow.AddMinutes(GetTokenExpiryMinutes());
 
             stored.IsRevoked = true;
-            stored.RevokedAt = DateTime.UtcNow;
+            stored.RevokedAt = SystemTime.UtcNow;
             stored.ReplacedByToken = newRefreshToken;
 
             await _unitOfWork.RefreshTokens.AddAsync(new RefreshToken
             {
                 UserId = user.UserID,
                 Token = newRefreshToken,
-                ExpiresAt = DateTime.UtcNow.AddDays(GetRefreshTokenExpiryDays()),
-                CreatedAt = DateTime.UtcNow
+                ExpiresAt = SystemTime.UtcNow.AddDays(GetRefreshTokenExpiryDays()),
+                CreatedAt = SystemTime.UtcNow
             });
 
             user.RefreshToken = newRefreshToken;
-            user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(GetRefreshTokenExpiryDays());
+            user.RefreshTokenExpiryTime = SystemTime.UtcNow.AddDays(GetRefreshTokenExpiryDays());
 
             await _unitOfWork.SaveChangesAsync();
 
@@ -260,7 +260,7 @@ public class AuthService : IAuthService
         if (legacyUser.RefreshToken != request.RefreshToken)
             return AuthResponse.Fail("رمز التحديث غير صالح");
 
-        if (legacyUser.RefreshTokenExpiryTime <= DateTime.UtcNow)
+        if (legacyUser.RefreshTokenExpiryTime <= SystemTime.UtcNow)
             return AuthResponse.Fail("رمز التحديث منتهي الصلاحية");
 
         // Revoke old token in RefreshTokens table if it exists there
@@ -269,23 +269,23 @@ public class AuthService : IAuthService
         if (oldRecord != null)
         {
             oldRecord.IsRevoked = true;
-            oldRecord.RevokedAt = DateTime.UtcNow;
+            oldRecord.RevokedAt = SystemTime.UtcNow;
         }
 
         // Generate new tokens
         var newJwt = GenerateJwtToken(legacyUser);
         var newRefresh = GenerateRefreshToken();
-        var tokenExpiry = DateTime.UtcNow.AddMinutes(GetTokenExpiryMinutes());
+        var tokenExpiry = SystemTime.UtcNow.AddMinutes(GetTokenExpiryMinutes());
 
         legacyUser.RefreshToken = newRefresh;
-        legacyUser.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(GetRefreshTokenExpiryDays());
+        legacyUser.RefreshTokenExpiryTime = SystemTime.UtcNow.AddDays(GetRefreshTokenExpiryDays());
 
         await _unitOfWork.RefreshTokens.AddAsync(new RefreshToken
         {
             UserId = legacyUser.UserID,
             Token = newRefresh,
             ExpiresAt = legacyUser.RefreshTokenExpiryTime.Value,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         });
 
         await _unitOfWork.SaveChangesAsync();
@@ -321,7 +321,7 @@ public class AuthService : IAuthService
         foreach (var token in activeTokens)
         {
             token.IsRevoked = true;
-            token.RevokedAt = DateTime.UtcNow;
+            token.RevokedAt = SystemTime.UtcNow;
         }
 
         await _unitOfWork.SaveChangesAsync();
@@ -339,7 +339,7 @@ public class AuthService : IAuthService
         // Grace period: السماح للتوكن المُلغى خلال 30 ثانية (لدعم التبويبات المتعددة)
         if (stored.IsRevoked)
         {
-            if (stored.RevokedAt.HasValue && (DateTime.UtcNow - stored.RevokedAt.Value).TotalSeconds <= 30
+            if (stored.RevokedAt.HasValue && (SystemTime.UtcNow - stored.RevokedAt.Value).TotalSeconds <= 30
                 && !string.IsNullOrEmpty(stored.ReplacedByToken))
             {
                 var replacement = await _unitOfWork.RefreshTokens.Query()
@@ -359,7 +359,7 @@ public class AuthService : IAuthService
             }
         }
 
-        if (stored.ExpiresAt <= DateTime.UtcNow)
+        if (stored.ExpiresAt <= SystemTime.UtcNow)
             return AuthResponse.Fail("رمز التحديث منتهي الصلاحية");
 
         var user = await _unitOfWork.Users.Query()
@@ -370,7 +370,7 @@ public class AuthService : IAuthService
         if (user == null)
         {
             stored.IsRevoked = true;
-            stored.RevokedAt = DateTime.UtcNow;
+            stored.RevokedAt = SystemTime.UtcNow;
             await _unitOfWork.SaveChangesAsync();
             return AuthResponse.Fail("المستخدم غير موجود أو غير نشط");
         }
@@ -378,22 +378,22 @@ public class AuthService : IAuthService
         // Rotate: generate new tokens, revoke old
         var newToken = GenerateJwtToken(user);
         var newRefreshToken = GenerateRefreshToken();
-        var expiry = DateTime.UtcNow.AddMinutes(GetTokenExpiryMinutes());
+        var expiry = SystemTime.UtcNow.AddMinutes(GetTokenExpiryMinutes());
 
         stored.IsRevoked = true;
-        stored.RevokedAt = DateTime.UtcNow;
+        stored.RevokedAt = SystemTime.UtcNow;
         stored.ReplacedByToken = newRefreshToken;
 
         await _unitOfWork.RefreshTokens.AddAsync(new RefreshToken
         {
             UserId = user.UserID,
             Token = newRefreshToken,
-            ExpiresAt = DateTime.UtcNow.AddDays(GetRefreshTokenExpiryDays()),
-            CreatedAt = DateTime.UtcNow
+            ExpiresAt = SystemTime.UtcNow.AddDays(GetRefreshTokenExpiryDays()),
+            CreatedAt = SystemTime.UtcNow
         });
 
         user.RefreshToken = newRefreshToken;
-        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(GetRefreshTokenExpiryDays());
+        user.RefreshTokenExpiryTime = SystemTime.UtcNow.AddDays(GetRefreshTokenExpiryDays());
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -421,7 +421,7 @@ public class AuthService : IAuthService
         if (stored == null) return false;
 
         stored.IsRevoked = true;
-        stored.RevokedAt = DateTime.UtcNow;
+        stored.RevokedAt = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
         return true;
     }
@@ -448,8 +448,8 @@ public class AuthService : IAuthService
         // Update password
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.MustChangePassword = false;
-        user.PasswordChangedAt = DateTime.UtcNow;
-        user.UpdatedAt = DateTime.UtcNow;
+        user.PasswordChangedAt = SystemTime.UtcNow;
+        user.UpdatedAt = SystemTime.UtcNow;
         
         _unitOfWork.Users.Update(user);
         await _unitOfWork.SaveChangesAsync();
@@ -495,7 +495,7 @@ public class AuthService : IAuthService
             issuer: _configuration["JwtSettings:Issuer"],
             audience: _configuration["JwtSettings:Audience"],
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(GetTokenExpiryMinutes()),
+            expires: SystemTime.UtcNow.AddMinutes(GetTokenExpiryMinutes()),
             signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
         );
 

@@ -320,7 +320,7 @@ export function FinancialSection({ fileId, retireeId }: FinancialSectionProps) {
 
     const endRecipientMutation = useApiMutation(
         async ({ id, reason }: { id: number; reason: string }) => {
-            return retirementApi.endRecipient(id, { endDate: new Date().toISOString(), reason });
+            return retirementApi.endRecipient(id, { endDate: todayYemen(), reason });
         },
         {
             successMessage: "تم إنهاء مستلم المعاش بنجاح",

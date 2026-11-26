@@ -48,7 +48,7 @@ public class InvestmentProjectService : IInvestmentProjectService
             ExpectedROI = dto.ExpectedROI,
             StartDate = dto.StartDate,
             EndDate = dto.EndDate,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.InvestmentProjects.AddAsync(project);
@@ -93,7 +93,7 @@ public class InvestmentProjectService : IInvestmentProjectService
         project.StartDate = dto.StartDate;
         project.EndDate = dto.EndDate;
         var oldStatus = project.Status;
-        project.UpdatedAt = DateTime.UtcNow;
+        project.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.InvestmentProjects.Update(project);
         await _unitOfWork.SaveChangesAsync();
@@ -112,7 +112,7 @@ public class InvestmentProjectService : IInvestmentProjectService
             return ApiResponse<bool>.Fail("المشروع غير موجود");
 
         project.IsDeleted = true;
-        project.DeletedAt = DateTime.UtcNow;
+        project.DeletedAt = SystemTime.UtcNow;
         project.DeletedByUserID = userId;
 
         _unitOfWork.InvestmentProjects.Update(project);
@@ -284,7 +284,7 @@ public class InvestmentProjectService : IInvestmentProjectService
             FiscalYearID = dto.FiscalYearID,
             PlannedAmount = dto.PlannedAmount,
             ActualSpent = dto.ActualSpent,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.InvestmentPlans.AddAsync(plan);
@@ -304,7 +304,7 @@ public class InvestmentProjectService : IInvestmentProjectService
         plan.FiscalYearID = dto.FiscalYearID;
         plan.PlannedAmount = dto.PlannedAmount;
         plan.ActualSpent = dto.ActualSpent;
-        plan.UpdatedAt = DateTime.UtcNow;
+        plan.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.InvestmentPlans.Update(plan);
         await _unitOfWork.SaveChangesAsync();
@@ -321,7 +321,7 @@ public class InvestmentProjectService : IInvestmentProjectService
             return ApiResponse<bool>.Fail("الخطة غير موجودة");
 
         plan.IsDeleted = true;
-        plan.DeletedAt = DateTime.UtcNow;
+        plan.DeletedAt = SystemTime.UtcNow;
         plan.DeletedByUserID = userId;
 
         _unitOfWork.InvestmentPlans.Update(plan);

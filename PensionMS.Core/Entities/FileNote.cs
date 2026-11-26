@@ -24,7 +24,7 @@ public class FileNote : ISoftDeletable
     public bool IsResolved { get; set; }
     public DateTime? ResolvedAt { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

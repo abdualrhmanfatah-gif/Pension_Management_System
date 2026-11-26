@@ -545,7 +545,7 @@ public class DocumentService : IDocumentService
             InvestmentPlanID = dto.InvestmentPlanID,
             RiskAssessmentID = dto.RiskAssessmentID,
             EmployeeID = dto.EmployeeID,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         if (_unitOfWork.HasActiveTransaction)
@@ -555,7 +555,7 @@ public class DocumentService : IDocumentService
                 catch (Exception ex) { _logger.LogError(ex, "تعذر تنظيف مرفق وثيقة بعد التراجع عن المعاملة: {Path}", relativePath); }
             });
 
-        var uploadTime = DateTime.UtcNow;
+        var uploadTime = SystemTime.UtcNow;
         try
         {
             await _unitOfWork.Documents.AddAsync(doc);
@@ -597,7 +597,7 @@ public class DocumentService : IDocumentService
                 if (expense != null)
                 {
                     expense.DocumentCount++;
-                    expense.UpdatedAt = DateTime.UtcNow;
+                    expense.UpdatedAt = SystemTime.UtcNow;
                     _unitOfWork.OperationalExpenses.Update(expense);
                 }
             }
@@ -660,7 +660,7 @@ public class DocumentService : IDocumentService
 
         var found = docs.Select(d => d.DocumentID).ToHashSet();
         var skipped = distinctIds.Where(id => !found.Contains(id)).ToList();
-        var timestamp = requestedAt ?? DateTime.UtcNow;
+        var timestamp = requestedAt ?? SystemTime.UtcNow;
 
         try
         {
@@ -740,7 +740,7 @@ public class DocumentService : IDocumentService
                     if (pledge != null && pledge.Status != MissingDocumentStatusConstants.Fulfilled)
                     {
                         pledge.Status = MissingDocumentStatusConstants.Fulfilled;
-                        pledge.FulfilledAt = DateTime.UtcNow;
+                        pledge.FulfilledAt = SystemTime.UtcNow;
                         _unitOfWork.DocumentPledges.Update(pledge);
 
                         var pledgeDirectiveDocs = await _unitOfWork.MissingDocuments.Query()
@@ -964,11 +964,11 @@ public class DocumentService : IDocumentService
         var oldValues = new { doc.DocumentID, doc.DocumentTypeID, doc.FileName, doc.FilePath, doc.IsDeleted };
 
         doc.IsDeleted = true;
-        doc.DeletedAt = DateTime.UtcNow;
+        doc.DeletedAt = SystemTime.UtcNow;
         doc.DeletedByUserID = deletedByUserId;
 
         _unitOfWork.Documents.Update(doc);
-        var deleteTime = DateTime.UtcNow;
+        var deleteTime = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         await _immutableAudit.LogAsync(deletedByUserId, "", "DeleteDocument", "Document", doc.DocumentID,
@@ -981,7 +981,7 @@ public class DocumentService : IDocumentService
             if (expense != null && expense.DocumentCount > 0)
             {
                 expense.DocumentCount--;
-                expense.UpdatedAt = DateTime.UtcNow;
+                expense.UpdatedAt = SystemTime.UtcNow;
                 _unitOfWork.OperationalExpenses.Update(expense);
                 await _unitOfWork.SaveChangesAsync();
             }
@@ -1149,7 +1149,7 @@ public class DocumentService : IDocumentService
             doc.IssueDate = dto.IssueDate;
         if (dto.ExpiryDate.HasValue)
             doc.ExpiryDate = dto.ExpiryDate;
-        doc.UpdatedAt = DateTime.UtcNow;
+        doc.UpdatedAt = SystemTime.UtcNow;
 
         if (ownerSent)
         {
@@ -1162,7 +1162,7 @@ public class DocumentService : IDocumentService
         }
 
         _unitOfWork.Documents.Update(doc);
-        var updateTime = DateTime.UtcNow;
+        var updateTime = SystemTime.UtcNow;
         try
         {
             await _unitOfWork.SaveChangesAsync();
@@ -1254,8 +1254,8 @@ public class DocumentService : IDocumentService
         doc.ReviewNotes = dto.Notes;
         doc.RejectionReason = dto.RejectionReason;
         doc.ReviewedByUserID = reviewedByUserId;
-        doc.ReviewedAt = DateTime.UtcNow;
-        doc.UpdatedAt = DateTime.UtcNow;
+        doc.ReviewedAt = SystemTime.UtcNow;
+        doc.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.Documents.Update(doc);
         await _unitOfWork.SaveChangesAsync();
@@ -1266,7 +1266,7 @@ public class DocumentService : IDocumentService
 
         await RecalculateMissingAsync(doc.FileID, doc.DocumentTypeID);
         await _unitOfWork.SaveChangesAsync();
-        await RefreshAfterDocumentChangeAsync([(doc.FileID, doc.EntitledID)], reviewedByUserId, DateTime.UtcNow);
+        await RefreshAfterDocumentChangeAsync([(doc.FileID, doc.EntitledID)], reviewedByUserId, SystemTime.UtcNow);
 
         return ApiResponse<bool>.Success(true, "تم حفظ نتيجة الفحص بنجاح");
     }

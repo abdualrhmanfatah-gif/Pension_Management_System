@@ -19,6 +19,7 @@ using Microsoft.IdentityModel.Tokens;
 using Moq;
 using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Documents;
+using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.DTOs.EntitledPersons;
 using PensionMS.Core.DTOs.SalaryRecipients;
 using PensionMS.Core.Entities;
@@ -435,23 +436,30 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
         var seed = await SeedAsync(active: true, recipient: false);
         var foreign = await SeedAsync(active: true, recipient: false);
         var day = YemenTime.TodayDateTime;
+        // تثبيت كل الروائع على حدود الشهر حتى تكون النتيجة ثابتة في أي يوم من الشهر.
+        var first = new DateOnly(YemenTime.Today.Year, YemenTime.Today.Month, 1);
         await using (var db = database.OpenContext())
         {
             var retireeId = (await db.RetirementFiles.FindAsync(seed.File))!.RetireeID;
             var rank = new Rank { RankName = "رتبة مرجع الحصة", RankLevel = 1, BaseSalary = 999999 };
             db.Ranks.Add(rank);
-            if (scenario is not ("missing" or "future-only"))
+            if (scenario == "ended")
+            {
+                // منتهٍ قبل بداية الشهر: لا سريان فيه ولا حصة تُحسب منه.
+                db.FinancialEntitlements.Add(new FinancialEntitlement { RetireeID = retireeId, Rank = rank, Amount = 90000,
+                    EffectiveDate = first.AddMonths(-1).ToDateTime(TimeOnly.MinValue),
+                    EndDate = first.AddDays(-1).ToDateTime(TimeOnly.MinValue) });
+            }
+            else if (scenario is not ("missing" or "future-only"))
             {
                 db.FinancialEntitlements.Add(new FinancialEntitlement { RetireeID = retireeId, Rank = rank, Amount = 90000,
-                    EffectiveDate = day.AddDays(scenario == "same-day" ? -2 : -10) });
-                await db.SaveChangesAsync();
+                    EffectiveDate = first.AddMonths(-1).ToDateTime(TimeOnly.MinValue) });
                 db.FinancialEntitlements.Add(new FinancialEntitlement { RetireeID = retireeId, Rank = rank, Amount = 120000,
-                    EffectiveDate = day.AddDays(-2), EndDate = day.AddDays(scenario == "ended" ? -1 : 0) });
-                await db.SaveChangesAsync();
+                    EffectiveDate = first.ToDateTime(TimeOnly.MinValue) });
             }
-            if (scenario != "missing")
+            if (scenario == "future-only")
                 db.FinancialEntitlements.Add(new FinancialEntitlement { RetireeID = retireeId, Rank = rank,
-                    Amount = 150000, EffectiveDate = day.AddDays(2) });
+                    Amount = 150000, EffectiveDate = first.AddMonths(1).ToDateTime(TimeOnly.MinValue) });
             db.FinancialEntitlements.AddRange(
                 new FinancialEntitlement { RetireeID = retireeId, Rank = rank, Amount = 999999,
                     EffectiveDate = day, IsDeleted = true, DeletedAt = DateTime.UtcNow, DeletedByUserID = seed.Actor },
@@ -465,19 +473,21 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
         int savedPersonId;
         using (var services = new Services(database.OpenContext()))
         {
-            var active = await services.Financial.GetActiveByRetireeIdAsync(await GetRetireeIdAsync(seed.File));
+            var active = await services.Financial.GetActiveByRetireeIdAsync(await GetRetireeIdAsync(seed.File), YemenTime.Today);
             Assert.True(active.IsSuccess, active.Message);
             if (scenario is "active" or "same-day" or "exceeds")
             {
-                Assert.Equal(120000m, active.Data!.Amount);
-                Assert.True(active.Data.IsActive);
-                Assert.Equal("رتبة مرجع الحصة", active.Data.RankName);
+                Assert.Equal(120000m, active.Data!.Entitlement!.Amount);
+                Assert.True(active.Data.Entitlement!.IsActive);
+                Assert.Equal("رتبة مرجع الحصة", active.Data.Entitlement!.RankName);
             }
-            else Assert.Null(active.Data);
+            else Assert.Equal(scenario == "future-only" ? FinancialEntitlementSelectionState.Future
+                : scenario == "missing" ? FinancialEntitlementSelectionState.None : FinancialEntitlementSelectionState.Ended,
+                active.Data!.State);
             var result = await ApplyAmountAsync(services, seed, operation, amount);
             Assert.Equal(shouldSucceed, result.Success);
             if (!shouldSucceed)
-                Assert.Contains(scenario == "exceeds" ? "يتجاوز" : "سارٍ", result.Message!);
+                Assert.Contains(scenario == "exceeds" ? "يتجاوز" : scenario == "ended" ? "انتهى" : "سارٍ", result.Message!);
             savedPersonId = result.PersonId;
         }
         if (!shouldSucceed)
@@ -497,7 +507,10 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
         var amounts = await financialVerify.FinancialEntitlements.AsNoTracking()
             .Where(e => e.RetireeID == (financialVerify.RetirementFiles.Where(f => f.FileID == seed.File).Select(f => f.RetireeID).First()))
             .OrderBy(e => e.EntitlementID).Select(e => e.Amount).ToListAsync();
-        Assert.Equal(scenario == "missing" ? Array.Empty<decimal>() : scenario == "future-only" ? new[] { 150000m } : new[] { 90000m, 120000m, 150000m }, amounts);
+        Assert.Equal(scenario == "missing" ? Array.Empty<decimal>()
+            : scenario == "future-only" ? new[] { 150000m }
+            : scenario == "ended" ? new[] { 90000m }
+            : new[] { 90000m, 120000m }, amounts);
     }
 
     [Theory]
@@ -514,7 +527,7 @@ public class EntitledPersonWorkflowSqlTests(SqlTestDatabase database) : IClassFi
         var before = await ShareConversionProofAsync(seed.File);
         using (var services = new Services(database.OpenContext(), branchId: foreignBranch))
         {
-            Assert.Null((await services.Financial.GetActiveByRetireeIdAsync(await GetRetireeIdAsync(seed.File))).Data);
+            Assert.Equal(FinancialEntitlementSelectionState.None, (await services.Financial.GetActiveByRetireeIdAsync(await GetRetireeIdAsync(seed.File), YemenTime.Today)).Data!.State);
             if (operation == "create")
                 await Assert.ThrowsAsync<EntityNotFoundException>(() => ApplyAmountAsync(services, seed, operation, 30000m));
             else Assert.False((await ApplyAmountAsync(services, seed, operation, 30000m)).Success);

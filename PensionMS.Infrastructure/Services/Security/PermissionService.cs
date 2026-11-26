@@ -145,7 +145,7 @@ public class PermissionService : IPermissionService
                 {
                     RoleId = roleId,
                     PermissionId = pid,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = SystemTime.UtcNow
                 });
             }
 

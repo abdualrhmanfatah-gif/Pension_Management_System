@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ClipboardList, FileText, FileUp, User } from "lucide-react";
 import { useId, useMemo } from "react";
 import { Controller, type Resolver, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 
 import { documentsApi } from "@/api/documents";
@@ -85,14 +86,18 @@ export function UploadDocumentDialog({
         queryKey: ["file-entities", fileId],
         queryFn: async () => {
             if (!fileId) return [];
-            const [agents, guardians, entitled] = await Promise.all([
+            const [file, agents, guardians, entitled] = await Promise.all([
+                retirementApi.getFile(fileId).catch(() => null),
                 retirementApi.getAgents(fileId).catch((): AgentSummary[] => []),
                 retirementApi.getGuardians(fileId).catch((): GuardianSummary[] => []),
                 retirementApi.getEntitledPersons(fileId).catch((): EntitledPersonDto[] => [])
             ]);
+            const retireeID = file
+                ? file.retireeID ?? (file as unknown as { RetireeID?: number }).RetireeID
+                : undefined;
             
-            const entities = [
-                { value: "retiree", label: "المتقاعد (صاحب الملف)" }
+            const entities: { value: string; label: string; retireeID?: number }[] = [
+                { value: "retiree", label: "المتقاعد (صاحب الملف)", retireeID }
             ];
             
             agents.forEach((a: AgentSummary) => entities.push({ value: `agent_${a.agentID}`, label: `الوكيل: ${a.fullName}` }));
@@ -158,6 +163,7 @@ export function UploadDocumentDialog({
             formData.append(key, String(value));
             ownerSent = true;
         };
+        const fileRetireeID = fileEntities?.find(entity => entity.value === "retiree")?.retireeID;
 
         if (missingEntityIds) {
             appendIfPresent("RetireeID", missingEntityIds.retireeID);
@@ -166,7 +172,20 @@ export function UploadDocumentDialog({
             appendIfPresent("EntitledPersonID", missingEntityIds.entitledID);
             appendIfPresent("PledgeID", missingEntityIds.pledgeID);
             appendIfPresent("ExemptionID", missingEntityIds.exemptionID);
-        } else if (values.ownerEntity && values.ownerEntity !== "retiree") {
+            if (!ownerSent && values.documentTypeID === 2) {
+                if (!fileRetireeID) {
+                    toast.error("تعذر تحديد المتقاعد المرتبط بهذا الملف");
+                    return;
+                }
+                appendIfPresent("RetireeID", fileRetireeID);
+            }
+        } else if (values.ownerEntity === "retiree") {
+            if (!fileRetireeID) {
+                toast.error("تعذر تحديد المتقاعد المرتبط بهذا الملف");
+                return;
+            }
+            appendIfPresent("RetireeID", fileRetireeID);
+        } else if (values.ownerEntity) {
             const [type, id] = values.ownerEntity.split("_");
             if (id) {
                 if (type === "agent") formData.append("AgentID", id);

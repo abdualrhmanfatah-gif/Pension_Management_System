@@ -6,6 +6,7 @@ using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.Discrepancy;
 using PensionMS.Core.DTOs.Reports;
 using PensionMS.Core.Interfaces;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Services.Reporting;
 
@@ -138,12 +139,16 @@ public class RetirementFileReportService : IRetirementFileReportService
 
     private IQueryable<RetirementFileReportRow> BuildReportQuery(IPensionDataQuery queries, int? branchId)
     {
+        var entitlements = FinancialEntitlementQueries.SelectForMonth(
+            queries.Query(_unitOfWork.FinancialEntitlements, branchId).AsNoTracking(),
+            PensionMS.Core.Time.YemenTime.Today);
         return from rf in queries.Query(_unitOfWork.RetirementFiles, branchId)
                     .AsNoTracking()
-                    .Include(f => f.Rank)
                     .Include(f => f.Status)
                     .Include(f => f.PensionBranch)
                 join r in queries.Query(_unitOfWork.Retirees, branchId) on rf.RetireeID equals r.RetireeID
+                join entitlement in entitlements on rf.RetireeID equals entitlement.RetireeID into entitlementJoin
+                from entitlement in entitlementJoin.DefaultIfEmpty()
                 join ss in queries.Query(_unitOfWork.SocialStatuses) on r.SocialStatusID equals ss.SocialStatusID into ssJoin
                 from ss in ssJoin.DefaultIfEmpty()
                 join hs in queries.Query(_unitOfWork.HealthStatuses) on r.HealthStatusID equals hs.HealthStatusID into hsJoin
@@ -156,8 +161,8 @@ public class RetirementFileReportService : IRetirementFileReportService
                     RetireeName = r.FullName,
                     MilitaryNumber = r.MilitaryNumber,
                     NationalID = r.NationalID,
-                    RankID = rf.RankID,
-                    RankName = rf.Rank != null ? rf.Rank.RankName : null,
+                    RankID = entitlement != null ? entitlement.RankID : null,
+                    RankName = entitlement != null && entitlement.Rank != null ? entitlement.Rank.RankName : null,
                     PensionBranchID = rf.PensionBranchID,
                     BranchName = rf.PensionBranch != null ? rf.PensionBranch.BranchName : null,
                     GovernorateName = r.Governorate,

@@ -69,7 +69,7 @@ public class AssetStocktakeService : IAssetStocktakeService
         var stocktake = new AssetStocktake
         {
             FiscalYearID = fiscalYearId,
-            StocktakeDate = DateTime.UtcNow,
+            StocktakeDate = SystemTime.UtcNow,
             Status = StocktakeStatus.InProgress,  
             CreatedByUserID = userId,
             Notes = null,
@@ -148,7 +148,7 @@ public class AssetStocktakeService : IAssetStocktakeService
 
         stocktake.Status = StocktakeStatus.Completed;  // ✅ تصحيح: استخدم Constant
         stocktake.VerifiedByUserID = userId;
-        stocktake.VerifiedAt = DateTime.UtcNow;
+        stocktake.VerifiedAt = SystemTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -161,7 +161,7 @@ public class AssetStocktakeService : IAssetStocktakeService
 
     public async Task<AssetStocktakeDto?> GetLatestStocktakeAsync()
     {
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         var fiscalYear = await _unitOfWork.FiscalYears.Query()
             .FirstOrDefaultAsync(y => !y.IsDeleted && y.StartDate <= now && y.EndDate >= now);
 

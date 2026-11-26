@@ -7,7 +7,20 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import simpleImportSort from 'eslint-plugin-simple-import-sort'
 import unusedImports from 'eslint-plugin-unused-imports'
 
-import { restrictedDatePatterns } from './eslint.restricted-date-patterns.js'
+const restrictedDatePatterns = [
+  {
+    selector:
+      "MemberExpression[computed=true][property.value=0] > CallExpression[callee.property.name='split'][callee.object.callee.property.name='toISOString']",
+    message:
+      "لا تستخرج تاريخاً تقويمياً من toISOString() — استخدم todayYemen() أو toDateOnlyYemen() من '@/lib/date' (ADR 0001).",
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(slice|substring)$/][callee.object.callee.property.name='toISOString']",
+    message:
+      "لا تستخرج تاريخاً تقويمياً من toISOString() — استخدم todayYemen() أو toDateOnlyYemen() من '@/lib/date' (ADR 0001).",
+  },
+]
 
 export default defineConfig([
   globalIgnores(['dist']),

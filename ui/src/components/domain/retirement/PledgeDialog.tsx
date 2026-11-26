@@ -17,6 +17,7 @@ import {
   NoteBox,
   Textarea} from "@/components/ui";
 import type { MissingDocOption } from "@/utils/missing-documents";
+import { formatYemenDate } from "@/lib/date";
 
 // ─── Validation Schema ─────────────────────────────────
 
@@ -143,7 +144,7 @@ export function PledgeDialog({
         if (!deadlineMonths || isNaN(deadlineMonths)) return null;
         const d = new Date();
         d.setMonth(d.getMonth() + Number(deadlineMonths));
-        return d.toLocaleDateString("ar-YE", { year: 'numeric', month: 'long', day: 'numeric' });
+        return formatYemenDate(d, { year: 'numeric', month: 'long', day: 'numeric' });
     };
 
     const addAnotherRef = useRef(false);

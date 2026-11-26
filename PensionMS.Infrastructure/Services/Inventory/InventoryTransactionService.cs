@@ -19,7 +19,7 @@ public class InventoryTransactionService : IInventoryTransactionService
 
     private async Task<string> GenerateWithdrawalOrderNumberAsync()
     {
-        var year = DateTime.UtcNow.Year;
+        var year = SystemTime.UtcNow.Year;
         var prefix = $"WO-{year}-";
         var lastOrder = await _unitOfWork.InventoryTransactions.Query()
             .AsNoTracking()
@@ -233,13 +233,13 @@ public class InventoryTransactionService : IInventoryTransactionService
             WithdrawalOrderNumber = dto.WithdrawalOrderNumber,
             TransactionDate = dto.TransactionDate,
             PerformedByUserID = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.InventoryTransactions.AddAsync(transaction);
 
         item.Quantity = newQty;
-        item.UpdatedAt = DateTime.UtcNow;
+        item.UpdatedAt = SystemTime.UtcNow;
         item.UpdatedByUserID = userId;
         _unitOfWork.InventoryItems.Update(item);
 
@@ -309,11 +309,11 @@ public class InventoryTransactionService : IInventoryTransactionService
                 TransactionDate = dto.TransactionDate,
                 PerformedByUserID = userId,
                 BatchID = batchId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             });
 
             item.Quantity = newQty;
-            item.UpdatedAt = DateTime.UtcNow;
+            item.UpdatedAt = SystemTime.UtcNow;
             item.UpdatedByUserID = userId;
         }
 

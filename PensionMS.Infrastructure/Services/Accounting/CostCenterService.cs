@@ -50,7 +50,7 @@ public class CostCenterService : ICostCenterService
             ParentCostCenterID = dto.ParentCostCenterID,
             IsActive = true,
             IsDeleted = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
         await _unitOfWork.CostCenters.AddAsync(entity);
         await _unitOfWork.SaveChangesAsync();
@@ -66,7 +66,7 @@ public class CostCenterService : ICostCenterService
         entity.Name = dto.Name;
         entity.ParentCostCenterID = dto.ParentCostCenterID;
         entity.IsActive = dto.IsActive;
-        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.CostCenters.Update(entity);
         await _unitOfWork.SaveChangesAsync();
@@ -80,7 +80,7 @@ public class CostCenterService : ICostCenterService
             return ApiResponse<bool>.Fail("مركز التكلفة غير موجود");
 
         entity.IsActive = false;
-        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedAt = SystemTime.UtcNow;
         _unitOfWork.CostCenters.Update(entity);
         await _unitOfWork.SaveChangesAsync();
         return ApiResponse<bool>.Success(true, "تم إلغاء تنشيط مركز التكلفة");

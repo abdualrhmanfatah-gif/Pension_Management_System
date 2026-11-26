@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { Building, Calendar, DollarSign, FileText } from "lucide-react";
 import { useCallback, useMemo } from "react";
@@ -82,7 +83,7 @@ export function ProjectDialog({
             description: "",
             plannedBudget: 0,
             expectedROI: 0,
-            startDate: new Date().toISOString().split("T")[0],
+            startDate: todayYemen(),
             endDate: "",
         }), []),
     });

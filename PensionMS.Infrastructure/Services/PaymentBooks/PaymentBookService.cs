@@ -228,7 +228,7 @@ public class PaymentBookService : IPaymentBookService
                 RecipientType = dto.RecipientType,
                 Notes = dto.Notes,
                 IssuingBranchID = dto.IssuingBranchID,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = SystemTime.UtcNow,
                 CreatedByUserID = userId
             };
         }
@@ -245,7 +245,7 @@ public class PaymentBookService : IPaymentBookService
             if (currentActive != null)
             {
                 currentActive.Status = previousStatus;
-                currentActive.UpdatedAt = DateTime.UtcNow;
+                currentActive.UpdatedAt = SystemTime.UtcNow;
                 currentActive.UpdatedByUserID = userId;
                 _unitOfWork.PaymentBooks.Update(currentActive);
             }
@@ -263,7 +263,7 @@ public class PaymentBookService : IPaymentBookService
                 RecipientType = dto.RecipientType,
                 Notes = dto.Notes,
                 IssuingBranchID = dto.IssuingBranchID,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = SystemTime.UtcNow,
                 CreatedByUserID = userId
             };
         }
@@ -288,7 +288,7 @@ public class PaymentBookService : IPaymentBookService
                 return ApiResponse<PaymentBookDto>.Fail(recipientResult.Message ?? "تعذر تعيين مستلم المعاش");
         }
 
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
         // Upload book image if provided
         if (dto.BookImage != null)
@@ -321,7 +321,7 @@ public class PaymentBookService : IPaymentBookService
             foreach (var md in missingDocs)
             {
                 md.Status = MissingDocumentStatusConstants.Fulfilled;
-                md.SubmittedAt = DateTime.UtcNow;
+                md.SubmittedAt = SystemTime.UtcNow;
                 _unitOfWork.MissingDocuments.Update(md);
             }
 
@@ -355,7 +355,7 @@ public class PaymentBookService : IPaymentBookService
                     DocumentTypeID = DocumentTypeConstants.PaymentBookImage,
                     Status = MissingDocumentStatusConstants.Pending,
                     Notes = $"دفتر الصرف رقم {book.BookNumber}",
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = SystemTime.UtcNow
                 };
                 await _unitOfWork.MissingDocuments.AddAsync(missingDoc);
             }
@@ -368,7 +368,8 @@ public class PaymentBookService : IPaymentBookService
         return ApiResponse<PaymentBookDto>.Success(MapToDto(book), "تم إصدار دفتر الصرف بنجاح");
     }
 
-    public async Task<ApiResponse<PaymentBookDto>> UpdateAsync(int id, UpdatePaymentBookDto dto, int userId)
+    public Task<ApiResponse<PaymentBookDto>> UpdateAsync(int id, UpdatePaymentBookDto dto, int userId) =>
+        ExecuteBookChangeAsync(id, async () =>
     {
         var queries = await _access.ForCurrentOperationAsync();
         var book = await queries.Query(_unitOfWork.PaymentBooks).FirstOrDefaultAsync(e => e.PaymentBookID == id);
@@ -385,18 +386,21 @@ public class PaymentBookService : IPaymentBookService
         if (dto.RecipientType != null) book.RecipientType = dto.RecipientType;
         if (dto.Notes != null) book.Notes = dto.Notes;
         if (dto.IssuingBranchID.HasValue) book.IssuingBranchID = dto.IssuingBranchID;
-        book.UpdatedAt = DateTime.UtcNow;
+        book.UpdatedAt = SystemTime.UtcNow;
         book.UpdatedByUserID = userId;
 
         _unitOfWork.PaymentBooks.Update(book);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
-        await _reviewService.RequestReviewAsync(book.FileID, userId, now);
+        var review = await _reviewService.RequestReviewAsync(book.FileID, userId, now);
+        if (!review.IsSuccess)
+            return ApiResponse<PaymentBookDto>.Fail(review.Message ?? "تعذر طلب مراجعة تعديل دفتر الصرف");
 
         return ApiResponse<PaymentBookDto>.Success(MapToDto(book), "تم تحديث الدفتر");
-    }
+    });
 
-    public async Task<ApiResponse<bool>> DeleteAsync(int id, int userId)
+    public Task<ApiResponse<bool>> DeleteAsync(int id, int userId) =>
+        ExecuteBookChangeAsync(id, async () =>
     {
         var queries = await _access.ForCurrentOperationAsync();
         var book = await queries.Query(_unitOfWork.PaymentBooks).FirstOrDefaultAsync(e => e.PaymentBookID == id);
@@ -407,15 +411,43 @@ public class PaymentBookService : IPaymentBookService
             return ApiResponse<bool>.Fail("الدفتر ملغي مسبقاً");
 
         book.Status = PaymentBookStatus.Cancelled;
-        book.UpdatedAt = DateTime.UtcNow;
+        book.UpdatedAt = SystemTime.UtcNow;
         book.UpdatedByUserID = userId;
 
         _unitOfWork.PaymentBooks.Update(book);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
-        await _reviewService.RequestReviewAsync(book.FileID, userId, now);
+        var review = await _reviewService.RequestReviewAsync(book.FileID, userId, now);
+        if (!review.IsSuccess)
+            return ApiResponse<bool>.Fail(review.Message ?? "تعذر طلب مراجعة إلغاء دفتر الصرف");
 
         return ApiResponse<bool>.Success(true, "تم إلغاء تفعيل الدفتر");
+    });
+
+    private async Task<ApiResponse<T>> ExecuteBookChangeAsync<T>(int bookId, Func<Task<ApiResponse<T>>> operation)
+    {
+        var initialQueries = await _access.ForCurrentOperationAsync();
+        var fileId = await initialQueries.Query(_unitOfWork.PaymentBooks)
+            .Where(book => book.PaymentBookID == bookId && !book.IsDeleted)
+            .Select(book => (int?)book.FileID)
+            .FirstOrDefaultAsync();
+        if (!fileId.HasValue)
+            return ApiResponse<T>.Fail("الدفتر غير موجود");
+
+        return await UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, async () =>
+        {
+            await _unitOfWork.LockFileReviewAsync(fileId.Value);
+
+            var scopedQueries = await _access.ForCurrentOperationAsync();
+            var book = await scopedQueries.Query(_unitOfWork.PaymentBooks)
+                .Where(candidate => candidate.PaymentBookID == bookId && !candidate.IsDeleted)
+                .Select(candidate => new { candidate.FileID })
+                .FirstOrDefaultAsync();
+            if (book == null || book.FileID != fileId.Value)
+                return ApiResponse<T>.Fail("الدفتر غير موجود");
+
+            return await operation();
+        });
     }
 
     private async Task<string> GenerateNextBookNumberAsync()
@@ -452,7 +484,7 @@ public class PaymentBookService : IPaymentBookService
         }
 
         // Fallback: use timestamp suffix
-        return $"{prefix}{DateTime.UtcNow.Ticks % 100000:D5}";
+        return $"{prefix}{SystemTime.UtcNow.Ticks % 100000:D5}";
     }
 
     private static string GetPreviousStatus(string? changeReason) => changeReason switch

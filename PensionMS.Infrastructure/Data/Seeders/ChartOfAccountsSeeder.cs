@@ -30,7 +30,7 @@ public static class ChartOfAccountsSeeder
                 IsPostable = isPostable,
                 AccountCategory = GetCategory(code),
                 IsActive = code.StartsWith("4") ? ActiveRevenueAccountCodes.Contains(code) : !InactiveUsageAccountCodes.Contains(code),
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
 
             context.ChartOfAccounts.Add(account);
@@ -61,7 +61,7 @@ public static class ChartOfAccountsSeeder
                 IsPostable = isPostable,
                 AccountCategory = GetCategory(code),
                 IsActive = code.StartsWith("4") ? ActiveRevenueAccountCodes.Contains(code) : !InactiveUsageAccountCodes.Contains(code),
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
 
             context.ChartOfAccounts.Add(account);

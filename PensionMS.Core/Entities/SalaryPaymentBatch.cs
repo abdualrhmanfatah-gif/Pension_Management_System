@@ -27,7 +27,7 @@ public class SalaryPaymentBatch : ISoftDeletable
     public DateTime? ApprovedAt { get; set; }
     public string? Notes { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }

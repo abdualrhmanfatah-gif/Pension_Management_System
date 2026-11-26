@@ -432,7 +432,7 @@ public class PayrollTransactionSqlTests(SqlTestDatabase database) : IClassFixtur
                 ApprovalItem = new MinistryApprovalItem { FullName = "إحالة اختبار", MilitaryNumber = number,
                     Rank = rank, IsProcessed = true, EnrollmentDate = new(1980, 1, 1), RetirementDate = new(2020, 1, 1),
                     Batch = new MinistryApprovalBatch { ImportedByUser = actor } } };
-            var file = new RetirementFile { FileNumber = number, Retiree = retiree, Rank = rank, AssignedEmployee = actor,
+            var file = new RetirementFile { FileNumber = number, Retiree = retiree, AssignedEmployee = actor,
                 PensionBranch = branch, StatusID = initial ? FileStatusConstants.Pending : FileStatusConstants.Active,
                 PreviousStatusID = initial ? FileStatusConstants.New : null,
                 ReviewStatus = initial ? FileReviewStatus.PendingReview : FileReviewStatus.Approved,

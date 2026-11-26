@@ -137,7 +137,7 @@ public class CorrespondenceService : ICorrespondenceService
             EmployeeID = dto.EmployeeID,
             CreatedByUserID = userId,
             Notes = dto.Notes?.Trim(),
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.Correspondences.AddAsync(entry);
@@ -164,7 +164,7 @@ public class CorrespondenceService : ICorrespondenceService
         entry.ExternalPartyID = dto.ExternalPartyID;
         entry.EmployeeID = dto.EmployeeID;
         entry.Notes = dto.Notes?.Trim();
-        entry.UpdatedAt = DateTime.UtcNow;
+        entry.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.Correspondences.Update(entry);
         await _unitOfWork.SaveChangesAsync();
@@ -178,7 +178,7 @@ public class CorrespondenceService : ICorrespondenceService
         if (entry == null) return ApiResponse<bool>.Fail("المراسلة غير موجودة");
 
         entry.IsDeleted = true;
-        entry.DeletedAt = DateTime.UtcNow;
+        entry.DeletedAt = SystemTime.UtcNow;
 
         _unitOfWork.Correspondences.Update(entry);
         await _unitOfWork.SaveChangesAsync();
@@ -217,7 +217,7 @@ public class CorrespondenceService : ICorrespondenceService
             PartyType = dto.PartyType.Trim(),
             ContactInfo = dto.ContactInfo?.Trim(),
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.ExternalParties.AddAsync(party);
@@ -243,7 +243,7 @@ public class CorrespondenceService : ICorrespondenceService
         party.Name = dto.Name.Trim();
         party.PartyType = dto.PartyType.Trim();
         party.ContactInfo = dto.ContactInfo?.Trim();
-        party.UpdatedAt = DateTime.UtcNow;
+        party.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.ExternalParties.Update(party);
         await _unitOfWork.SaveChangesAsync();
@@ -268,7 +268,7 @@ public class CorrespondenceService : ICorrespondenceService
             return ApiResponse<bool>.Fail("لا يمكن حذف هذه الجهة لوجود مراسلات مرتبطة بها");
 
         party.IsDeleted = true;
-        party.DeletedAt = DateTime.UtcNow;
+        party.DeletedAt = SystemTime.UtcNow;
 
         _unitOfWork.ExternalParties.Update(party);
         await _unitOfWork.SaveChangesAsync();
@@ -345,7 +345,7 @@ public class CorrespondenceService : ICorrespondenceService
                 MimeType = file.ContentType,
                 UploadedByUserID = userId,
                 OwnerType = DocumentOwnerType.Correspondence,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
 
             await _unitOfWork.Documents.AddAsync(doc);
@@ -386,7 +386,7 @@ public class CorrespondenceService : ICorrespondenceService
             return ApiResponse<bool>.Fail("الملف غير موجود");
 
         doc.IsDeleted = true;
-        doc.DeletedAt = DateTime.UtcNow;
+        doc.DeletedAt = SystemTime.UtcNow;
         
         _unitOfWork.Documents.Update(doc);
         await _unitOfWork.SaveChangesAsync();

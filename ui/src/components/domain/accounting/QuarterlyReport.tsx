@@ -1,4 +1,5 @@
-﻿import { useQuery } from "@tanstack/react-query";
+import { currentYemenYear, formatYemenDate } from "@/lib/date";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback,useEffect, useState } from "react";
 
 import { fiscalYearsApi, quartersApi,reportsApi } from "@/api/accounting";
@@ -36,7 +37,7 @@ export function QuarterlyReport({ fiscalYearId, externalFilters, hideInternalCon
     if (fiscalYearId) {
       setSelectedYearId(fiscalYearId);
     } else if (fiscalYears && fiscalYears.length > 0 && !selectedYearId) {
-      const currentYear = new Date().getFullYear();
+      const currentYear = currentYemenYear();
       const match = fiscalYears.find((y: FiscalYearSummaryDto) => y.yearName === String(currentYear));
       setSelectedYearId(match?.fiscalYearID ?? fiscalYears[fiscalYears.length - 1].fiscalYearID);
     }
@@ -174,8 +175,8 @@ export function QuarterlyReport({ fiscalYearId, externalFilters, hideInternalCon
             <strong>{selectedQuarter.quarterName}</strong> — {selectedQuarter.periods.length} فترات
           </span>
           <span>
-            من {new Date(selectedQuarter.startDate).toLocaleDateString("ar-SA")} إلى{" "}
-            {new Date(selectedQuarter.endDate).toLocaleDateString("ar-SA")}
+            من {formatYemenDate(selectedQuarter.startDate)} إلى{" "}
+            {formatYemenDate(selectedQuarter.endDate)}
           </span>
         </div>
       )}
@@ -211,8 +212,8 @@ export function QuarterlyReport({ fiscalYearId, externalFilters, hideInternalCon
                 {formatCurrency(data.netIncome)}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                من {new Date(selectedQuarter.startDate).toLocaleDateString("ar-SA")} إلى{" "}
-                {new Date(selectedQuarter.endDate).toLocaleDateString("ar-SA")}
+                من {formatYemenDate(selectedQuarter.startDate)} إلى{" "}
+                {formatYemenDate(selectedQuarter.endDate)}
               </p>
             </div>
           </div>

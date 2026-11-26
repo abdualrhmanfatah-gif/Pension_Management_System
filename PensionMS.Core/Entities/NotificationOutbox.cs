@@ -22,7 +22,7 @@ public class NotificationOutbox
     public OutboxStatus Status { get; set; } = OutboxStatus.Pending;
     public byte RetryCount { get; set; }
     public byte MaxRetries { get; set; } = 3;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? LastAttemptAt { get; set; }
     public string? ErrorMessage { get; set; }
 }

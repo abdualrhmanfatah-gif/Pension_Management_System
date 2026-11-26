@@ -255,7 +255,16 @@ export function ReviewItemCard({ item, onApprove, onReject }: ReviewItemCardProp
                 )}
 
                 {/* Field Details */}
-                {hasFieldDetails && (
+                {item.fieldChangesParseError ? (
+                    <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-lg">
+                        <div className="flex items-start gap-2 min-w-0">
+                            <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                            <p className="text-xs font-bold text-amber-700 dark:text-amber-400 leading-relaxed">
+                                تعذّر عرض تفاصيل الحقول لهذا البند — بيانات التفاصيل المخزنة تالفة. القيم الرئيسية أعلاه صحيحة.
+                            </p>
+                        </div>
+                    </div>
+                ) : hasFieldDetails && (
                     <div className="mt-3">
                         <Button
                             variant="ghost"

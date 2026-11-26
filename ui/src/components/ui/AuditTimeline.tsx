@@ -16,6 +16,7 @@ import {
     Skeleton
 } from "@/components/ui";
 import { AUDIT_CHANGE_TYPE, BOOLEAN_STRING } from "@/constants";
+import { formatYemenDate, formatYemenDateTime} from "@/lib/date";
 
 // ─── Constants ──────────────────────────────────────────
 
@@ -95,7 +96,7 @@ export function AuditTimeline({ logs, isLoading, hasCorrelation = true }: AuditT
         
         const groups: { key: string, items: AuditLogItem[] }[] = [];
         logs.forEach(log => {
-            const dateKey = new Date(log.changedAt).toLocaleDateString("ar-YE", { 
+            const dateKey = formatYemenDate(log.changedAt, {
                 weekday: 'long', 
                 year: 'numeric', 
                 month: 'long', 
@@ -191,7 +192,7 @@ export function AuditTimeline({ logs, isLoading, hasCorrelation = true }: AuditT
                                                             {item.changedByUser}
                                                         </div>
                                                         <span className="text-caption sm:text-xs text-muted-foreground">•</span>
-                                                        <span className="text-caption sm:text-xs font-mono text-muted-foreground">{new Date(item.changedAt).toLocaleTimeString("ar-YE", { hour: '2-digit', minute: '2-digit' })}</span>
+                                                        <span className="text-caption sm:text-xs font-mono text-muted-foreground">{formatYemenDateTime(item.changedAt, { hour: '2-digit', minute: '2-digit' })}</span>
                                                     </div>
                                                 </div>
                                             </div>

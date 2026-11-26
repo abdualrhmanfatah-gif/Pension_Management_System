@@ -1,3 +1,4 @@
+import { currentYemenYear, formatYemenDate } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { Calendar, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -35,7 +36,7 @@ export function FiscalPeriodsPage() {
   // Auto-select current year when data loads
   useEffect(() => {
     if (fiscalYears && fiscalYearID === null) {
-      const currentYear = new Date().getFullYear().toString();
+      const currentYear = currentYemenYear().toString();
       const match = fiscalYears.find(y => y.yearName === currentYear);
       if (match) {
         setFiscalYearID(match.fiscalYearID);
@@ -104,8 +105,8 @@ export function FiscalPeriodsPage() {
       {activePeriod && (
         <div className="bg-emerald-500/5 border border-emerald-500 text-emerald-800 px-4 py-3 rounded-xl text-sm">
           الفترة النشطة حالياً: <strong>{activePeriod.periodName}</strong> —
-          من {new Date(activePeriod.startDate).toLocaleDateString("ar-SA")}
-          إلى {new Date(activePeriod.endDate).toLocaleDateString("ar-SA")}
+          من {formatYemenDate(activePeriod.startDate)}
+          إلى {formatYemenDate(activePeriod.endDate)}
         </div>
       )}
 

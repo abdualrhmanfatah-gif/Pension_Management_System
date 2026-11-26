@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Hash,Info } from "lucide-react";
 import { useEffect } from "react";
@@ -42,7 +43,7 @@ export function CorrespondenceFormDialog({ open, onOpenChange, direction, onSave
       correspondenceTypeID: 0,
       sequentialNumber: 1,
       referenceNumber: "",
-      correspondenceDate: new Date().toISOString().split("T")[0],
+      correspondenceDate: todayYemen(),
       subject: "",
       pageNumber: "",
       externalPartyID: null,

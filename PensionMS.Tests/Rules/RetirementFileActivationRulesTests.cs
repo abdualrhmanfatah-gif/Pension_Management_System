@@ -1,4 +1,5 @@
 using PensionMS.Core.Constants;
+using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.DTOs.MissingDocuments;
 using PensionMS.Core.Entities;
 using static PensionMS.Core.Rules.RetirementFiles.RetirementFileActivationRules;
@@ -10,11 +11,13 @@ public class RetirementFileActivationRulesTests
     private static readonly DateOnly EvaluationDate = new(2026, 10, 25);
 
     [Theory]
-    [InlineData(false, RejectionReason.MissingFinancialEntitlement)]
-    [InlineData(true, RejectionReason.None)]
-    public void FinancialPrerequisite_RequiresExistenceWithoutAnEffectivenessCondition(bool exists, RejectionReason expected)
+    [InlineData(FinancialEntitlementSelectionState.None, RejectionReason.MissingFinancialEntitlement)]
+    [InlineData(FinancialEntitlementSelectionState.Future, RejectionReason.FutureFinancialEntitlement)]
+    [InlineData(FinancialEntitlementSelectionState.Ended, RejectionReason.EndedFinancialEntitlement)]
+    [InlineData(FinancialEntitlementSelectionState.Active, RejectionReason.None)]
+    public void FinancialPrerequisite_RequiresAnActiveEntitlement(FinancialEntitlementSelectionState state, RejectionReason expected)
     {
-        AssertDecision(EvaluateFinancialPrerequisite(exists), expected);
+        AssertDecision(EvaluateFinancialPrerequisite(state), expected);
     }
 
     [Theory]

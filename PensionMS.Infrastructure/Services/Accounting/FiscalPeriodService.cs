@@ -55,7 +55,7 @@ public class FiscalPeriodService : IFiscalPeriodService
             TotalBudget = dto.TotalBudget,
             IsClosed = false,
             IsDeleted = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
         await _unitOfWork.FiscalYears.AddAsync(fiscalYear);
         await _unitOfWork.SaveChangesAsync();
@@ -76,7 +76,7 @@ public class FiscalPeriodService : IFiscalPeriodService
                 EndDate = qEnd,
                 IsClosed = false,
                 IsDeleted = false,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.Quarters.AddAsync(quarter);
             quarters.Add(quarter);
@@ -104,7 +104,7 @@ public class FiscalPeriodService : IFiscalPeriodService
                 EndDate = mEnd,
                 IsClosed = false,
                 IsDeleted = false,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.FiscalPeriods.AddAsync(period);
         }
@@ -243,7 +243,7 @@ public class FiscalPeriodService : IFiscalPeriodService
             {
                 period.IsClosed = true;
                 period.ClosedByUserID = userId;
-                period.ClosedAt = DateTime.UtcNow;
+                period.ClosedAt = SystemTime.UtcNow;
             }
 
             foreach (var period in periods)
@@ -261,7 +261,7 @@ public class FiscalPeriodService : IFiscalPeriodService
             }
 
             quarter.IsClosed = true;
-            quarter.UpdatedAt = DateTime.UtcNow;
+            quarter.UpdatedAt = SystemTime.UtcNow;
             await _unitOfWork.SaveChangesAsync();
             await _unitOfWork.CommitAsync();
         }

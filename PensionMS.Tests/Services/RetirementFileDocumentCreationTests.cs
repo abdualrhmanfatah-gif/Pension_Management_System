@@ -30,7 +30,7 @@ public class RetirementFileDocumentCreationTests
         Assert.Equal(FileStatusConstants.New, result.Data!.StatusID);
         Assert.Equal("موقوف", result.Data.SalaryStatus);
         Assert.Equal("identity/selected.png", result.Data.IdDocumentPath);
-        Assert.Equal(77, f.CreatedFile!.RankID);
+        Assert.Equal("رتبة الاختبار", result.Data.RankName);
         f.Financial.Verify(s => s.CreateForFileAsync(7, 1), Times.Once);
         var calls = f.Unit.Invocations.Select(i => i.Method.Name).ToList();
         Assert.True(calls.IndexOf(nameof(IUnitOfWork.LockRetireeEntitlementsAsync)) <
@@ -650,7 +650,7 @@ public class RetirementFileDocumentCreationTests
             StoredDocuments = Bind<Document>(u => u.Documents, []);
             Unit.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
             Financial.Setup(s => s.CreateForFileAsync(7, 1)).ReturnsAsync(
-                ApiResponse<FinancialEntitlementDto>.Success(new FinancialEntitlementDto { Amount = 120000, RankID = 77 }));
+                ApiResponse<FinancialEntitlementDto>.Success(new FinancialEntitlementDto { Amount = 120000, RankID = 77, RankName = "رتبة الاختبار" }));
             Suspensions.Setup(s => s.GetSalaryStatusAsync(7)).ReturnsAsync(ApiResponse<string>.Success("موقوف"));
             Documents.Setup(d => d.GetRetireeIdentityPathAsync(7)).ReturnsAsync(ApiResponse<string?>.Success("identity/selected.png"));
             Unit.Setup(u => u.BeginTransactionAsync()).Callback(() => Unit.Setup(u => u.HasActiveTransaction).Returns(true))

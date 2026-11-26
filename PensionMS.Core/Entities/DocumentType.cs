@@ -21,7 +21,7 @@ public class DocumentType
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public virtual ICollection<Document> Documents { get; set; } = new List<Document>();

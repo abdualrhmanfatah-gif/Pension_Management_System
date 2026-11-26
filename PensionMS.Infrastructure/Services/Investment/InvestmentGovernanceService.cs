@@ -35,7 +35,7 @@ public class InvestmentGovernanceService : IInvestmentGovernanceService
             MitigationPlan = dto.MitigationPlan,
             ResponsiblePerson = dto.ResponsiblePerson,
             AssessedDate = dto.AssessedDate,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.InvestmentRiskAssessments.AddAsync(risk);
@@ -106,7 +106,7 @@ public class InvestmentGovernanceService : IInvestmentGovernanceService
             WorkflowStage = dto.WorkflowStage,
             DecisionHistory = "[]", // Initially empty JSON array
             Status = LookupConstants.Pending,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.InvestmentApprovalRequests.AddAsync(request);
@@ -136,13 +136,13 @@ public class InvestmentGovernanceService : IInvestmentGovernanceService
         {
             Status = dto.Status,
             Note = dto.DecisionNote,
-            Date = DateTime.UtcNow.ToString("O"),
+            Date = SystemTime.UtcNow.ToString("O"),
             UserID = userId
         });
 
         request.DecisionHistory = System.Text.Json.JsonSerializer.Serialize(history);
 
-        request.UpdatedAt = DateTime.UtcNow;
+        request.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.InvestmentApprovalRequests.Update(request);
         await _unitOfWork.SaveChangesAsync();

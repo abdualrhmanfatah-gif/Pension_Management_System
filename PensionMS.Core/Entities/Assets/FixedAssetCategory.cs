@@ -19,7 +19,7 @@ public class FixedAssetCategory
     public int? DeprExpenseAccountID { get; set; }
     public virtual ChartOfAccount? DeprExpenseAccount { get; set; }
     public bool IsActive { get; set; } = true;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
     public int? CreatedByUserID { get; set; }
     public virtual User? CreatedByUser { get; set; }

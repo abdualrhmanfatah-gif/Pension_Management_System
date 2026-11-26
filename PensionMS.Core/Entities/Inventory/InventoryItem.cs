@@ -2,7 +2,7 @@ using PensionMS.Core.Interfaces;
 
 namespace PensionMS.Core.Entities.Inventory;
 
-public class InventoryItem : ISoftDeletable
+public class InventoryItem : AuditableEntity, ISoftDeletable
 {
     public int InventoryItemID { get; set; }
 
@@ -18,11 +18,7 @@ public class InventoryItem : ISoftDeletable
     public string? SerialNumber { get; set; }
     public string? Notes { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
-    public int? CreatedByUserID { get; set; }
     public virtual User? CreatedByUser { get; set; }
-    public int? UpdatedByUserID { get; set; }
     public virtual User? UpdatedByUser { get; set; }
     public byte[]? RowVersion { get; set; }
 

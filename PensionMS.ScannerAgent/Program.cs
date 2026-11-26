@@ -537,7 +537,7 @@ class Program
         {
             byte[] pageBytes = ProcessImage(tempFiles[i], widthPixels, heightPixels, offsetXPixels, offsetYPixels, out _);
             list.Add(new { 
-                name = $"scan_page_{i + 1}_{DateOnly.FromDateTime(DateTime.UtcNow):yyyyMMdd}.jpg", 
+                name = $"scan_page_{i + 1}_{DateOnly.FromDateTime(SystemTime.UtcNow):yyyyMMdd}.jpg",
                 type = "image/jpeg", 
                 data = Convert.ToBase64String(pageBytes) 
             });

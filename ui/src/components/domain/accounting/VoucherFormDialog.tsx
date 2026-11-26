@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { Landmark, Receipt } from "lucide-react";
 import { useEffect, useMemo } from "react";
@@ -54,7 +55,7 @@ export function VoucherFormDialog({ open, onOpenChange }: Props) {
     resolver: zodResolver(voucherSchema) as Resolver<VoucherFormValues>,
     defaultValues: {
       voucherType: 1,
-      voucherDate: new Date().toISOString().split("T")[0],
+      voucherDate: todayYemen(),
       payeeName: "",
       amount: 0,
       description: "",

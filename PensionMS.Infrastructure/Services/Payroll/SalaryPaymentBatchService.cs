@@ -201,12 +201,12 @@ public class SalaryPaymentBatchService : ISalaryPaymentBatchService
             BatchMonth = dto.BatchMonth,
             BatchNumber = dto.BatchNumber,
             ImportedByUserID = userId,
-            ReceivedDate = DateTime.UtcNow,
+            ReceivedDate = SystemTime.UtcNow,
             Status = BatchStatusConstants.Draft,
             Notes = dto.Notes,
             TotalCount = 0,
             TotalAmount = 0,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.SalaryPaymentBatches.AddAsync(batch);
@@ -270,7 +270,7 @@ public class SalaryPaymentBatchService : ISalaryPaymentBatchService
         if (await queries.Query(_unitOfWork.RetirementFiles).AnyAsync(f => savedFileIds.Contains(f.FileID) &&
             f.StatusID == FileStatusConstants.Pending && f.PreviousStatusID == FileStatusConstants.New))
             return ApiResponse<bool>.Fail("يتضمن الكشف ملفًا لم يعتمد للمرة الأولى؛ أعد توليد الكشف لاستبعاد الملفات غير المعتمدة");
-        var current = await _payrollGenerationService.GenerateForBatchAsync(batch, DateTime.UtcNow, userId);
+        var current = await _payrollGenerationService.GenerateForBatchAsync(batch, SystemTime.UtcNow, userId);
         var currentItems = current.GeneratedItems.Where(i => savedFileIds.Contains(i.FileID)).ToList();
         if (savedItems.Count == 0 || savedItems.Count != currentItems.Count || savedItems.Any(old =>
             !currentItems.Any(item => item.FileID == old.FileID && item.RecipientID == old.RecipientID &&
@@ -281,7 +281,7 @@ public class SalaryPaymentBatchService : ISalaryPaymentBatchService
 
         batch.Status = BatchStatusConstants.Approved;
         batch.ApprovedByUserID = userId;
-        batch.ApprovedAt = DateTime.UtcNow;
+        batch.ApprovedAt = SystemTime.UtcNow;
 
         // Accounting: pension disbursement entry
         var periodId = await _journalEntry.GetPeriodIdForDateAsync(batch.ApprovedAt.Value);
@@ -330,7 +330,7 @@ public class SalaryPaymentBatchService : ISalaryPaymentBatchService
             return ApiResponse<bool>.Fail("لا يمكن حذف كشف معتمد");
 
         batch.IsDeleted = true;
-        batch.DeletedAt = DateTime.UtcNow;
+        batch.DeletedAt = SystemTime.UtcNow;
         batch.DeletedByUserID = userId;
         await _unitOfWork.SaveChangesAsync();
 
@@ -359,7 +359,7 @@ public class SalaryPaymentBatchService : ISalaryPaymentBatchService
                     ? "كشف الصرف غير موجود" : "لا يمكن توليد عناصر لكشف معتمد");
             }
 
-            var now = DateTime.UtcNow;
+            var now = SystemTime.UtcNow;
             await _unitOfWork.LockPayrollPeriodAsync(batch.BatchMonth);
             var genResult = await _payrollGenerationService.GenerateForBatchAsync(batch, now, userId);
             var existingItems = await queries.Query(_unitOfWork.SalaryPaymentItems)

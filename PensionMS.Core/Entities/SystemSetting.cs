@@ -15,6 +15,6 @@ public class SystemSetting
     public string? Description { get; set; }
     public string? Category { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 }

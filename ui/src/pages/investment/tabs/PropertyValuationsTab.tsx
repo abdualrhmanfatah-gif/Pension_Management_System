@@ -9,6 +9,7 @@ import { InvestmentDocsViewerDialog } from "@/components/domain/investment/Inves
 import { ValuationDialog } from "@/components/domain/investment/ValuationDialog";
 import { Button, CrudPageLayout, type CustomColumnDef, ErrorState, useConfirm } from "@/components/ui";
 import { useApiMutation, useCrudState } from "@/hooks";
+import { formatYemenDate } from "@/lib/date";
 
 interface PropertyValuationsTabProps {
     propertyId: number;
@@ -59,7 +60,7 @@ export function PropertyValuationsTab({ propertyId }: PropertyValuationsTabProps
             key: "valuationDate",
             header: "تاريخ التقييم",
             render: (row) => (
-                <span className="font-medium font-mono">{new Date(row.valuationDate).toLocaleDateString("ar-YE")}</span>
+                <span className="font-medium font-mono">{formatYemenDate(row.valuationDate)}</span>
             )
         },
         {
@@ -129,7 +130,7 @@ export function PropertyValuationsTab({ propertyId }: PropertyValuationsTabProps
                 onOpenChange={crud.closeViewer}
                 entityType="property-valuation"
                 entityId={crud.viewerTarget?.valuationID || 0}
-                title={`وثائق التقييم: ${crud.viewerTarget && new Date(crud.viewerTarget.valuationDate).toLocaleDateString("ar-YE")}`}
+                title={`وثائق التقييم: ${crud.viewerTarget && formatYemenDate(crud.viewerTarget.valuationDate)}`}
             />
 
             {ConfirmDialogElement}

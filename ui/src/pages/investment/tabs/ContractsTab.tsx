@@ -10,6 +10,7 @@ import { InvestmentDocsViewerDialog } from "@/components/domain/investment/Inves
 import { Badge, Button, CrudPageLayout, type CustomColumnDef, ErrorState, useConfirm } from "@/components/ui";
 import { useApiMutation, useCrudState } from "@/hooks";
 import { useHasPermission } from "@/stores/authStore";
+import { formatYemenDate } from "@/lib/date";
 
 interface ContractsTabProps {
     propertyId?: number;
@@ -91,8 +92,8 @@ export function ContractsTab({ propertyId, tenantId }: ContractsTabProps) {
             header: "الفترة",
             render: (row) => (
                 <div className="text-xs text-start">
-                    <div>{new Date(row.startDate).toLocaleDateString("ar-YE")}</div>
-                    <div className="text-muted-foreground">إلى {new Date(row.endDate).toLocaleDateString("ar-YE")}</div>
+                    <div>{formatYemenDate(row.startDate)}</div>
+                    <div className="text-muted-foreground">إلى {formatYemenDate(row.endDate)}</div>
                 </div>
             )
         },

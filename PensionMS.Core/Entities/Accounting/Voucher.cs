@@ -33,7 +33,7 @@ public class Voucher : ISoftDeletable
 
     public VoucherStatus Status { get; set; } = VoucherStatus.Draft;
 
-    public DateTime VoucherDate { get; set; } = DateTime.UtcNow;
+    public DateTime VoucherDate { get; set; } = SystemTime.UtcNow;
 
     // ── الطرف المستفيد / الدافع ──
     [MaxLength(200)]
@@ -88,7 +88,7 @@ public class Voucher : ISoftDeletable
     [ForeignKey(nameof(CreatedByUserID))]
     public virtual User CreatedByUser { get; set; } = null!;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     // ── ISoftDeletable ──

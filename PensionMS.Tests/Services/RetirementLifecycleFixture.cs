@@ -27,6 +27,7 @@ internal sealed class RetirementLifecycleFixture
     public List<MissingDocument> MissingDocuments { get; } = [];
     public List<DocumentPledge> Pledges { get; } = [];
     public List<DocumentExemption> Exemptions { get; } = [];
+    public Mock<ITestBranchScope> Scope { get; } = new();
     public FileReviewService Service { get; }
 
     public RetirementLifecycleFixture()
@@ -52,15 +53,22 @@ internal sealed class RetirementLifecycleFixture
         Set(u => u.StatusTransitionLogs, []);
         Set(u => u.AuditLogs, []);
         Set(u => u.SalaryPaymentItems, []);
+        // قوائم LoadLookupsAsync لعرض الفروق؛ فارغة تكفي للاختبارات غير المتعلقة بالقيم المحلولة.
+        Set(u => u.SocialStatuses, []);
+        Set(u => u.HealthStatuses, []);
+        Set(u => u.FileStatuses, []);
+        Set(u => u.Ranks, []);
+        Set(u => u.RetireeCategories, []);
+        Set(u => u.PensionFundBranches, []);
+        Set(u => u.Relationships, []);
         Entitlements.Add(new FinancialEntitlement { EntitlementID = 5, RetireeID = 2, Amount = 1000, EffectiveDate = DateTime.UtcNow.AddYears(-1) });
         Books.Add(new PaymentBook { PaymentBookID = 6, FileID = 1, Status = PaymentBookStatus.Active,
             IssueDate = Core.Time.YemenTime.Today.AddYears(-1), ExpiryDate = Core.Time.YemenTime.Today.AddYears(1) });
         Unit.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
-        var scope = new Mock<ITestBranchScope>();
-        scope.Setup(s => s.IsHQ()).Returns(true);
+        Scope.Setup(s => s.IsHQ()).Returns(true);
         var missing = new Mock<IMissingDocumentService>();
         missing.Setup(m => m.GetRequiredPairsAsync(1)).ReturnsAsync(RequiredDocuments);
-        Service = new FileReviewService(Unit.Object, TestPensionAccess.From(Unit.Object, scope.Object), missing.Object);
+        Service = new FileReviewService(Unit.Object, TestPensionAccess.From(Unit.Object, Scope.Object), missing.Object);
     }
 
     public FileReviewItem AddItem(int status = FileReviewItemStatusConstants.Pending, bool historical = false)

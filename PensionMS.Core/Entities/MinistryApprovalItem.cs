@@ -35,7 +35,7 @@ public class MinistryApprovalItem : ISoftDeletable
     public string? Notes { get; set; }
     public string? LinkNumber { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import api from "@/api/axios";
 import { Badge, Button, Card, type CustomColumnDef, DataTable, DateInput, Heading, Input, Loader, PageLayout, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StatCard, StickyHeader, Text } from "@/components/ui";
+import { formatYemenDateTime } from "@/lib/date";
 
 interface LoginEntry {
     loginID: number;
@@ -143,7 +144,7 @@ export function LoginHistoryPage() {
                     <DataTable
                         columns={[
                             { key: "userName", header: "اسم المستخدم", render: (row) => <div><div className="font-medium">{row.userName || row.attemptedUsername}</div>{row.userName && row.userName !== row.attemptedUsername && <div className="text-[10px] sm:text-xs text-muted-foreground">حاول بـ: {row.attemptedUsername}</div>}</div> },
-                            { key: "loginTime", header: "وقت المحاولة", render: (row) => <span className="text-xs font-mono">{new Date(row.loginTime).toLocaleString("ar-YE")}</span> },
+                            { key: "loginTime", header: "وقت المحاولة", render: (row) => <span className="text-xs font-mono">{formatYemenDateTime(row.loginTime)}</span> },
                             { key: "isSuccessful", header: "الحالة", render: (row) => row.isSuccessful ? <Badge variant="success" className="gap-1"><CheckCircle className="w-3 h-3" /> ناجح</Badge> : <Badge variant="destructive" className="gap-1"><XCircle className="w-3 h-3" /> فشل</Badge> },
                             { key: "ipAddress", header: "عنوان IP", render: (row) => <span className="text-xs font-mono text-muted-foreground">{row.ipAddress}</span> },
                             { key: "userAgent", header: "معلومات الجهاز", render: (row) => <div className="flex items-center gap-2 text-xs text-muted-foreground max-w-[300px] truncate" title={row.userAgent || ""}><Monitor className="w-3 h-3 flex-shrink-0" /><span className="truncate">{row.userAgent || "—"}</span></div> },

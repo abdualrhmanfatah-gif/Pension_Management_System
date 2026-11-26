@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { normalizeDateInputValue, todayYemen } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, FileText,User } from "lucide-react";
 import type { SubmitHandler } from "react-hook-form";
@@ -79,8 +80,8 @@ export function LeaveRequestDialog({
     defaultValues: {
       employeeID: "",
       leaveTypeID: "",
-      startDate: new Date().toISOString().split('T')[0],
-      endDate: new Date().toISOString().split('T')[0],
+      startDate: todayYemen(),
+      endDate: todayYemen(),
       reason: "",
       notes: "",
     },
@@ -117,8 +118,8 @@ export function LeaveRequestDialog({
   const initialValues = leaveRequest ? {
     employeeID: String(leaveRequest.employeeID),
     leaveTypeID: String(leaveRequest.leaveTypeID),
-    startDate: new Date(leaveRequest.startDate).toISOString().split('T')[0],
-    endDate: new Date(leaveRequest.endDate).toISOString().split('T')[0],
+    startDate: normalizeDateInputValue(leaveRequest.startDate),
+    endDate: normalizeDateInputValue(leaveRequest.endDate),
     reason: leaveRequest.reason || "",
     notes: leaveRequest.notes || "",
   } : undefined;

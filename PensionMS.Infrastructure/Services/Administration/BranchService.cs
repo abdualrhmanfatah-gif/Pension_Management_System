@@ -63,7 +63,7 @@ public class BranchService : IBranchService
             ManagerName = dto.ManagerName,
             ManagerPhone = dto.ManagerPhone,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.PensionFundBranches.AddAsync(branch);
@@ -89,7 +89,7 @@ public class BranchService : IBranchService
         if (dto.ManagerPhone != null) branch.ManagerPhone = dto.ManagerPhone;
         if (dto.IsActive.HasValue) branch.IsActive = dto.IsActive.Value;
 
-        branch.UpdatedAt = DateTime.UtcNow;
+        branch.UpdatedAt = SystemTime.UtcNow;
         _unitOfWork.PensionFundBranches.Update(branch);
         await _unitOfWork.SaveChangesAsync();
 
@@ -105,7 +105,7 @@ public class BranchService : IBranchService
 
         var oldValues = branch.IsActive.ToString();
         branch.IsActive = !branch.IsActive;
-        branch.UpdatedAt = DateTime.UtcNow;
+        branch.UpdatedAt = SystemTime.UtcNow;
         
         _unitOfWork.PensionFundBranches.Update(branch);
         await _unitOfWork.SaveChangesAsync();
@@ -130,7 +130,7 @@ public class BranchService : IBranchService
         if (branch.Users.Any() || branch.RetirementFiles.Any())
         {
             branch.IsActive = false; 
-            branch.UpdatedAt = DateTime.UtcNow;
+            branch.UpdatedAt = SystemTime.UtcNow;
             _unitOfWork.PensionFundBranches.Update(branch);
             await _auditService.LogAsync(userId, "", "Deactivate", "PensionFundBranch", id, oldValues, "Has dependencies - deactivated");
             await _unitOfWork.SaveChangesAsync();

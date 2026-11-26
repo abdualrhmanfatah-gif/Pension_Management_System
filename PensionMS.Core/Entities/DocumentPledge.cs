@@ -34,7 +34,7 @@ public class DocumentPledge : ISoftDeletable
     public DateTime? ExtendedAt { get; set; }
     public string? ExtensionReason { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

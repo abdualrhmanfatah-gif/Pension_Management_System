@@ -109,7 +109,7 @@ public class UserService : IUserService
                 CreatedByUserID = createdByUserId,
                 IsActive = true,
                 MustChangePassword = true,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
 
             await _unitOfWork.Users.AddAsync(user);
@@ -124,7 +124,7 @@ public class UserService : IUserService
                     RoleId = dto.RoleID.Value,
                     BranchId = dto.BranchID,
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = SystemTime.UtcNow
                 });
                 await _unitOfWork.SaveChangesAsync();
             }
@@ -201,7 +201,7 @@ public class UserService : IUserService
             }
             if (dto.BranchID.HasValue) user.BranchID = dto.BranchID.Value;
 
-            user.UpdatedAt = DateTime.UtcNow;
+            user.UpdatedAt = SystemTime.UtcNow;
             _unitOfWork.Users.Update(user);
             await _unitOfWork.SaveChangesAsync();
             await _unitOfWork.CommitAsync();
@@ -251,7 +251,7 @@ public class UserService : IUserService
         if (ownsTransaction) await _unitOfWork.BeginTransactionAsync();
         try
         {
-            var now = DateTime.UtcNow;
+            var now = SystemTime.UtcNow;
             user.IsDeleted = true;
             user.IsActive = false;
             user.IsLocked = true;
@@ -303,8 +303,8 @@ public class UserService : IUserService
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.MustChangePassword = true;
-        user.PasswordChangedAt = DateTime.UtcNow;
-        user.UpdatedAt = DateTime.UtcNow;
+        user.PasswordChangedAt = SystemTime.UtcNow;
+        user.UpdatedAt = SystemTime.UtcNow;
         
         _unitOfWork.Users.Update(user);
         await _unitOfWork.SaveChangesAsync();
@@ -342,8 +342,8 @@ public class UserService : IUserService
         // Update password
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.MustChangePassword = false;
-        user.PasswordChangedAt = DateTime.UtcNow;
-        user.UpdatedAt = DateTime.UtcNow;
+        user.PasswordChangedAt = SystemTime.UtcNow;
+        user.UpdatedAt = SystemTime.UtcNow;
         
         _unitOfWork.Users.Update(user);
         await _unitOfWork.SaveChangesAsync();
@@ -446,7 +446,7 @@ public class UserService : IUserService
                     PermissionId = item.PermissionId,
                     IsGranted = item.IsGranted,
                     GrantedByUserId = currentUserId,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = SystemTime.UtcNow
                 });
             }
 
@@ -517,7 +517,7 @@ public class UserService : IUserService
                 await _unitOfWork.UserRoleAssignments.AddAsync(new UserRoleAssignment
                 {
                     UserId = id, RoleId = assignment.RoleId, BranchId = assignment.BranchId,
-                    RegionId = assignment.RegionId, IsActive = true, CreatedAt = DateTime.UtcNow
+                    RegionId = assignment.RegionId, IsActive = true, CreatedAt = SystemTime.UtcNow
                 });
             await _unitOfWork.SaveChangesAsync();
             await _audit.LogAsync(currentUserId, "", "SetRoleAssignments", "User", id, oldValues,

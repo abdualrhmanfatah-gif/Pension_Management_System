@@ -179,7 +179,7 @@ public class PdfReportExporter
                 // ═══ اليسار — التاريخ والرقم ═══
                 table.Cell().AlignLeft().PaddingLeft(8).Column(leftCol =>
                 {
-                    var now = DateTime.UtcNow;
+                    var now = SystemTime.UtcNow;
 
                     leftCol.Item().AlignRight().Text(text =>
                     {

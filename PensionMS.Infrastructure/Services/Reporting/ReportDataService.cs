@@ -5,6 +5,7 @@ using PensionMS.Core.DTOs.Reports;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Reporting;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 using ReportFilterDto = PensionMS.Core.DTOs.Reports.ReportFilter;
 
 namespace PensionMS.Infrastructure.Services.Reporting;
@@ -38,21 +39,29 @@ public class ReportDataService : IReportDataService
                     r.CreatedAt })
                 .ToListAsync().ContinueWith(t => t.Result.Cast<object>().ToArray()),
 
-            ["basic-retirement-files"] = async f => await (await _access.ForPermissionAsync("Report.Pension.View" )).Query(_unitOfWork.RetirementFiles, f.BranchId)
-                .AsNoTracking()
-                .Include(r => r.Retiree)
-                .Include(r => r.Status)
-                .Include(r => r.Rank)
-                .Include(r => r.PensionBranch)
-                .Where(r => !r.IsDeleted)
-                .Where(r => !f.StatusId.HasValue || r.StatusID == f.StatusId.Value)
-                .OrderByDescending(r => r.CreatedAt)
-                .Select(r => new { r.FileNumber, RetireeName = r.Retiree != null ? r.Retiree.FullName : "",
-                    RankName = r.Rank != null ? r.Rank.RankName : "",
-                    BranchName = r.PensionBranch != null ? r.PensionBranch.BranchName : "",
-                    StatusName = r.Status != null ? r.Status.StatusName : "",
-                    r.FileOpenDate, r.CreatedAt })
-                .ToListAsync().ContinueWith(t => t.Result.Cast<object>().ToArray()),
+            ["basic-retirement-files"] = async f =>
+            {
+                var scopedQueries = await _access.ForPermissionAsync("Report.Pension.View");
+                var currentEntitlements = FinancialEntitlementQueries.SelectForMonth(
+                    scopedQueries.Query(_unitOfWork.FinancialEntitlements, f.BranchId).AsNoTracking(),
+                    PensionMS.Core.Time.YemenTime.Today);
+                var rows = await scopedQueries.Query(_unitOfWork.RetirementFiles, f.BranchId)
+                    .AsNoTracking()
+                    .Include(r => r.Retiree)
+                    .Include(r => r.Status)
+                    .Include(r => r.PensionBranch)
+                    .Where(r => !r.IsDeleted)
+                    .Where(r => !f.StatusId.HasValue || r.StatusID == f.StatusId.Value)
+                    .OrderByDescending(r => r.CreatedAt)
+                    .Select(r => new { r.FileNumber, RetireeName = r.Retiree != null ? r.Retiree.FullName : "",
+                        RankName = currentEntitlements.Where(e => e.RetireeID == r.RetireeID)
+                            .Select(e => e.Rank != null ? e.Rank.RankName : "").FirstOrDefault() ?? "",
+                        BranchName = r.PensionBranch != null ? r.PensionBranch.BranchName : "",
+                        StatusName = r.Status != null ? r.Status.StatusName : "",
+                        r.FileOpenDate, r.CreatedAt })
+                    .ToListAsync();
+                return rows.Cast<object>().ToArray();
+            },
 
             ["basic-entitled-persons"] = async f => await (await _access.ForPermissionAsync("Report.Entitlements.View" )).Query(_unitOfWork.EntitledPersons, f.BranchId)
                 .AsNoTracking()

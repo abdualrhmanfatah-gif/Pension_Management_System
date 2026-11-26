@@ -132,6 +132,11 @@ public class FieldChangeDto
     public List<FieldChangeDetailDto>? FieldDetails { get; set; }
 
     /// <summary>
+    /// تعذّر فك تفاصيل الحقول المخزنة (JSON تالف) — تعرض الواجهة تنبيهاً بدل التفاصيل
+    /// </summary>
+    public bool FieldChangesParseError { get; set; }
+
+    /// <summary>
     /// اسم المستخدم الذي قام بالتعديل
     /// </summary>
     public string? ModifiedByUserName { get; set; }

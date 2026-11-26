@@ -208,7 +208,7 @@ public class FixedAssetService : IFixedAssetService
             AccumDeprAccountID = accumDeprAccountId,
             DeprExpenseAccountID = deprExpAccountId,
             Status = AssetStatus.Active,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = SystemTime.UtcNow,
             CreatedByUserID = userId
         };
 
@@ -360,12 +360,12 @@ public class FixedAssetService : IFixedAssetService
             asset.Status = dto.Status.Value;
             if (dto.Status.Value == AssetStatus.Disposed)
             {
-                asset.DisposalDate = DateTime.UtcNow;
+                asset.DisposalDate = SystemTime.UtcNow;
                 asset.DisposalReason = dto.DisposalReason;
             }
         }
 
-        asset.UpdatedAt = DateTime.UtcNow;
+        asset.UpdatedAt = SystemTime.UtcNow;
         asset.UpdatedByUserID = userId;
 
         await _unitOfWork.SaveChangesAsync();
@@ -396,7 +396,7 @@ public class FixedAssetService : IFixedAssetService
             return ApiResponse<bool>.Fail("لا يمكن حذف الأصل لوجود عهد نشطة مرتبطة به");
 
         asset.IsDeleted = true;
-        asset.DeletedAt = DateTime.UtcNow;
+        asset.DeletedAt = SystemTime.UtcNow;
         asset.DeletedByUserID = userId;
         await _unitOfWork.SaveChangesAsync();
 
@@ -519,7 +519,7 @@ public class FixedAssetService : IFixedAssetService
                     AccumulatedDepreciation = asset.AccumulatedDepreciation,
                     NetBookValue = asset.NetBookValue,
                     IsPosted = false,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = SystemTime.UtcNow
                 };
 
                 _dbContext.DepreciationSchedules.Add(schedule);
@@ -645,7 +645,7 @@ public class FixedAssetService : IFixedAssetService
         foreach (var schedule in postedSchedules)
         {
             schedule.IsPosted = true;
-            schedule.PostedDate = DateTime.UtcNow;
+            schedule.PostedDate = SystemTime.UtcNow;
         }
 
         await _dbContext.SaveChangesAsync();
@@ -926,7 +926,7 @@ public class FixedAssetService : IFixedAssetService
             DeprExpenseAccountID = dto.DeprExpenseAccountID,
             IsActive = true,
             CreatedByUserID = userId,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = SystemTime.UtcNow,
         };
         _dbContext.FixedAssetCategories.Add(entity);
         await _dbContext.SaveChangesAsync();
@@ -950,7 +950,7 @@ public class FixedAssetService : IFixedAssetService
         if (dto.AccumDeprAccountID.HasValue) entity.AccumDeprAccountID = dto.AccumDeprAccountID;
         if (dto.DeprExpenseAccountID.HasValue) entity.DeprExpenseAccountID = dto.DeprExpenseAccountID;
         if (dto.IsActive.HasValue) entity.IsActive = dto.IsActive.Value;
-        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedAt = SystemTime.UtcNow;
         entity.UpdatedByUserID = userId;
 
         await _dbContext.SaveChangesAsync();
@@ -980,7 +980,7 @@ public class FixedAssetService : IFixedAssetService
             return ApiResponse<bool>.Fail("التصنيف غير موجود");
 
         entity.IsActive = !entity.IsActive;
-        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedAt = SystemTime.UtcNow;
         entity.UpdatedByUserID = userId;
         await _dbContext.SaveChangesAsync();
         return ApiResponse<bool>.Success(true, entity.IsActive ? "تم تفعيل التصنيف" : "تم تعطيل التصنيف");

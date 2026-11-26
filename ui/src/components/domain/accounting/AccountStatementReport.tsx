@@ -1,4 +1,5 @@
-﻿import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { formatYemenDate, todayYemen } from "@/lib/date";
 import { useCallback,useEffect, useState } from "react";
 
 import { accountsApi, reportsApi } from "@/api/accounting";
@@ -24,8 +25,8 @@ export function AccountStatementReport({ fiscalYearId, fromDate: propFromDate, t
   const [internalAccountId, setInternalAccountId] = useState<number | null>(null);
   const accountId = externalFilters?.accountId !== undefined ? externalFilters.accountId : internalAccountId;
   const [filters, setFilters] = useState<Record<string, any>>({
-    fromDate: propFromDate || new Date(new Date().getFullYear(), 0, 1).toISOString().split("T")[0],
-    toDate: propToDate || new Date().toISOString().split("T")[0],
+    fromDate: propFromDate || `${todayYemen().slice(0, 4)}-01-01`,
+    toDate: propToDate || todayYemen(),
   });
 
   useEffect(() => {
@@ -68,7 +69,7 @@ export function AccountStatementReport({ fiscalYearId, fromDate: propFromDate, t
   const chartContent = items.length > 0 ? (
     <ReportLineChart
       data={items.map(item => ({
-        name: new Date(item.entryDate).toLocaleDateString('ar-SA', { month: 'short', day: 'numeric' }),
+        name: formatYemenDate(item.entryDate, { month: 'short', day: 'numeric' }),
         balance: item.runningBalance,
       }))}
       xKey="name"
@@ -149,7 +150,7 @@ export function AccountStatementReport({ fiscalYearId, fromDate: propFromDate, t
             <tbody>
               {items.map((item, i) => (
                 <tr key={i} className="border-t border-border hover:bg-muted/20">
-                  <td className="p-2 text-xs">{new Date(item.entryDate).toLocaleDateString("ar-SA")}</td>
+                  <td className="p-2 text-xs">{formatYemenDate(item.entryDate)}</td>
                   <td className="p-2 font-mono text-xs ltr" dir="ltr">{item.entryNumber}</td>
                   <td className="p-2 text-xs">{item.description}</td>
                   <td className="p-2 text-start font-mono text-xs">{item.debit > 0 ? formatCurrency(item.debit) : "—"}</td>

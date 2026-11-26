@@ -111,7 +111,7 @@ namespace PensionMS.Infrastructure.Data.Seeders
                             RoleID = su.RoleID,
                             BranchID = mainBranch.PensionBranchID,
                             IsActive = true,
-                            CreatedAt = DateTime.UtcNow
+                            CreatedAt = SystemTime.UtcNow
                         };
                         context.Users.Add(newUser);
                         try
@@ -131,7 +131,7 @@ namespace PensionMS.Infrastructure.Data.Seeders
                             RoleId = su.RoleID,
                             BranchId = null,
                             IsActive = true,
-                            CreatedAt = DateTime.UtcNow
+                            CreatedAt = SystemTime.UtcNow
                         });
                         await context.SaveChangesAsync();
                         logger.LogInformation("✅ تم إنشاء المستخدم: {Username} (دور {RoleID})", su.Username, su.RoleID);

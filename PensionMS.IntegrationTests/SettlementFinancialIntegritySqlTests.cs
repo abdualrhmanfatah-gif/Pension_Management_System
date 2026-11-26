@@ -239,7 +239,7 @@ public partial class SettlementReferralPreservationSqlTests
             Assert.Equal(day.ToDateTime(TimeOnly.MinValue), winner.EffectiveDate);
             Assert.Null(winner.EndDate);
             Assert.Equal(winner.EffectiveDate.AddDays(-1), rows[0].EndDate);
-            Assert.Equal(winner.EntitlementID, PensionMS.Core.Rules.Entitlements.PensionEntitlementRules.SelectOn(rows, day)!.EntitlementID);
+            Assert.Equal(winner.EntitlementID, PensionMS.Infrastructure.Services.Pension.Entitlements.FinancialEntitlementQueries.LatestStarted(rows, day)!.EntitlementID);
             successfulIds = sources.Where(s => s.ExecutedAt != null).Select(s => s.SettlementItemID).ToArray();
             Assert.Equal(higherFirst ? 1 : 2, successfulIds.Length);
             Assert.Equal(successfulIds.Length, sources.Where(s => s.ExecutedAt != null).Select(s => s.FinancialEntitlementID).Distinct().Count());
@@ -356,7 +356,7 @@ public partial class SettlementReferralPreservationSqlTests
         Assert.Equal(new decimal[] { 90000, 120000, 150000 }, rows.Select(e => e.Amount));
         Assert.Equal(rows[1].EffectiveDate, rows[2].EffectiveDate);
         Assert.Equal(rows[1].EffectiveDate, rows[1].EndDate);
-        var selected = PensionMS.Core.Rules.Entitlements.PensionEntitlementRules.SelectOn(rows, YemenTime.Today);
+        var selected = PensionMS.Infrastructure.Services.Pension.Entitlements.FinancialEntitlementQueries.SelectForMonth(rows, YemenTime.Today);
         Assert.Equal(150000m, selected!.Amount);
         Assert.Equal(2, await verify.SettlementItems.CountAsync(i => i.RetireeID == retiree.RetireeID && i.FinancialEntitlementID != null));
     }
@@ -461,8 +461,8 @@ public partial class SettlementReferralPreservationSqlTests
         Assert.Equal(notes, ended.Notes);
         Assert.Contains("إنهاء رسمي", ended.Notes);
         Assert.Equal(YemenTime.TodayDateTime.AddDays(-2), ended.EndDate);
-        Assert.Equal(120000m, (await PensionMS.Core.Rules.Entitlements.PensionEntitlementRules
-            .SelectOn(verify.FinancialEntitlements.Where(e => e.RetireeID == scenario.RetireeId), YemenTime.Today).SingleAsync()).Amount);
+        Assert.Equal(120000m, (await PensionMS.Infrastructure.Services.Pension.Entitlements.FinancialEntitlementQueries
+            .SelectForMonth(verify.FinancialEntitlements.Where(e => e.RetireeID == scenario.RetireeId), YemenTime.Today).SingleAsync()).Amount);
     }
 
     private static string ArabicNumber(string number) => "\u00a0" + string.Concat(number.Select(c =>

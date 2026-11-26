@@ -2,6 +2,18 @@ namespace PensionMS.Core.DTOs.Financial;
 
 public sealed record SettlementEntitlementResult(FinancialEntitlementDto Entitlement, bool IsReplay);
 
+public enum FinancialEntitlementSelectionState
+{
+    Active,
+    Ended,
+    Future,
+    None
+}
+
+public sealed record FinancialEntitlementSelectionDto(
+    FinancialEntitlementSelectionState State,
+    FinancialEntitlementDto? Entitlement);
+
 public class FinancialEntitlementDto
 {
     /// <summary>رتبة التطبيق المحفوظة؛ تظل مجهولة للصف التاريخي غير المثبت.</summary>

@@ -9,6 +9,7 @@ import { ReportFilters } from "@/components/common/ReportFilters";
 import { Card, Heading } from "@/components/ui";
 import { chartColors } from "@/lib/chartColors";
 import { formatCurrency } from "@/lib/utils";
+import { formatYemenDate } from "@/lib/date";
 
 interface DepreciationReportProps {
   fiscalYearId?: number;
@@ -168,7 +169,7 @@ export function DepreciationReport(_props: DepreciationReportProps) {
                       <td className="p-3 font-mono text-emerald-600 dark:text-emerald-400 font-bold">{formatCurrency(asset.netBookValue)}</td>
                       <td className="p-3 text-xs text-muted-foreground">
                         {asset.lastDepreciationDate
-                          ? new Date(asset.lastDepreciationDate).toLocaleDateString("ar-SA")
+                          ? formatYemenDate(asset.lastDepreciationDate)
                           : "لم يتم بعد"}
                       </td>
                     </tr>

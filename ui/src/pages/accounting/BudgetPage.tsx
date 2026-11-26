@@ -1,3 +1,4 @@
+import { currentYemenYear } from "@/lib/date";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -109,7 +110,7 @@ export function BudgetPage() {
   // Auto-select current year
   useEffect(() => {
     if (fiscalYears && fiscalYearID === null) {
-      const currentYear = new Date().getFullYear().toString();
+      const currentYear = currentYemenYear().toString();
       const match = fiscalYears.find((y) => y.yearName === currentYear);
       if (match) {
         setFiscalYearID(match.fiscalYearID);

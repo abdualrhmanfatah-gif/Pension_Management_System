@@ -27,6 +27,7 @@ import {
 import { useCreateFileIntent } from "@/constants/shortcuts";
 import { cn, getStatusColorClass } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
+import { formatYemenDate } from "@/lib/date";
 
 interface RetirementFileListItem {
     fileID: number;
@@ -151,7 +152,7 @@ export function DataEntryView() {
             render: (row: RetirementFileListItem) => (
                 <span className="text-sm text-muted-foreground">
                     {row.fileOpenDate
-                        ? new Date(row.fileOpenDate).toLocaleDateString("ar-SA")
+                        ? formatYemenDate(row.fileOpenDate)
                         : "—"}
                 </span>
             ),

@@ -23,6 +23,7 @@ import {
   SummaryRow,
 } from "@/components/ui";
 import { JOURNAL_STATUS } from "@/constants";
+import { formatYemenDate, formatYemenDateTime} from "@/lib/date";
 import { formatCurrency } from "@/lib/utils";
 import type { JournalEntryLineDto } from "@/types/accounting";
 
@@ -66,7 +67,7 @@ export function JournalEntryViewDialog({ open, onOpenChange, entryId }: JournalE
             <SummaryCard>
               <SummaryRow className="sm:grid-cols-3">
                 <InfoPair label="رقم القيد" value={entry.entryNumber} icon={<Hash className="w-3.5 h-3.5" />} mono dir="ltr" />
-                <InfoPair label="التاريخ" value={new Date(entry.entryDate).toLocaleDateString("ar-SA")} icon={<Calendar className="w-3.5 h-3.5" />} />
+                <InfoPair label="التاريخ" value={formatYemenDate(entry.entryDate)} icon={<Calendar className="w-3.5 h-3.5" />} />
                 <InfoPair
                   label="الحالة"
                   icon={<CheckCircle className="w-3.5 h-3.5" />}
@@ -147,7 +148,7 @@ export function JournalEntryViewDialog({ open, onOpenChange, entryId }: JournalE
               <SummaryCard>
                 <InfoPair
                   label="ترحيل"
-                  value={`${entry.postedByUserName} — ${entry.postedAt ? new Date(entry.postedAt).toLocaleString("ar-SA") : ""}`}
+                  value={`${entry.postedByUserName} — ${entry.postedAt ? formatYemenDateTime(entry.postedAt) : ""}`}
                   icon={<CheckCircle className="w-3.5 h-3.5" />}
                 />
               </SummaryCard>

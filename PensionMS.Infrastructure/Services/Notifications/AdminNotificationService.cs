@@ -78,7 +78,7 @@ public class AdminNotificationService : IAdminNotificationService
 
     public async Task<ApiResponse<AdminNotificationStatsDto>> GetStatsAsync()
     {
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         var todayStart = now.Date;
 
         var totalNotifications = await _unitOfWork.Notifications.CountAsync();

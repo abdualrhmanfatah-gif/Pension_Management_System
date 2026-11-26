@@ -13,7 +13,7 @@ public class LeaveType : ISoftDeletable
     public bool CountsTowardsService { get; set; } = true;
     public int MaxDaysPerRequest { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

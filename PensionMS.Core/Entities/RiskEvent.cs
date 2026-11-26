@@ -42,7 +42,7 @@ public class RiskEvent
     /// <summary>
     /// تاريخ وتوقت رفع الحدث
     /// </summary>
-    public DateTime RaisedAt { get; set; } = DateTime.UtcNow;
+    public DateTime RaisedAt { get; set; } = SystemTime.UtcNow;
 
     /// <summary>
     /// تاريخ حل الحدث

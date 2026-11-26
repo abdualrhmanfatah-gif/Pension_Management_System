@@ -10,7 +10,7 @@ namespace PensionMS.Infrastructure.Data.Seeders
         {
             if (!await context.InventoryItems.AnyAsync())
             {
-                var now = System.DateTime.UtcNow;
+                var now = SystemTime.UtcNow;
 
                 var items = new[]
                 {

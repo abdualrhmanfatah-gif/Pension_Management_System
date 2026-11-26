@@ -84,12 +84,3 @@ public class SystemExtraConfiguration : IEntityTypeConfiguration<DeviceRegistrat
         builder.HasKey(e => e.DeviceID);
     }
 }
-
-public class FileSnapshotConfiguration : IEntityTypeConfiguration<FileSnapshot>
-{
-    public void Configure(EntityTypeBuilder<FileSnapshot> builder)
-    {
-        builder.HasKey(e => e.Id);
-        builder.HasIndex(fs => new { fs.FileId, fs.Version }).IsUnique();
-    }
-}

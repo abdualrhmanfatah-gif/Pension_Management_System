@@ -16,7 +16,7 @@ public class UserPermission
     /// <summary>منح (true) أو سحب (false) — override على صلاحيات الدور</summary>
     public bool IsGranted { get; set; } = true;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 
     public int? GrantedByUserId { get; set; }
     public virtual User? GrantedByUser { get; set; }

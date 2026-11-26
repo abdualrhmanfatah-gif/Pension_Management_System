@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { todayYemen } from "@/lib/date";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useCallback,useState } from "react";
 
@@ -51,7 +52,7 @@ function SectionRow({ section, depth }: { section: BalanceSheetSectionDto; depth
 
 export function BalanceSheetReport({ fiscalYearId, asOfDate, externalFilters, hideInternalControls }: BalanceSheetReportProps) {
   const [internalFilters, setInternalFilters] = useState<Record<string, any>>({
-    toDate: asOfDate || new Date().toISOString().split("T")[0],
+    toDate: asOfDate || todayYemen(),
   });
 
   const filters = {

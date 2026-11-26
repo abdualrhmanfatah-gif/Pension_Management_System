@@ -5,7 +5,7 @@ namespace PensionMS.Core.DTOs.Accounting;
 public class CreateVoucherDto
 {
     public VoucherType VoucherType { get; set; }
-    public DateTime VoucherDate { get; set; } = DateTime.UtcNow;
+    public DateTime VoucherDate { get; set; } = SystemTime.UtcNow;
     public string? PayeeName { get; set; }
     public string? PayerName { get; set; }
     public decimal Amount { get; set; }

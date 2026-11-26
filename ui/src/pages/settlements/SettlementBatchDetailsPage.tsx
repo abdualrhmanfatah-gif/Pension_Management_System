@@ -11,10 +11,24 @@ import { Button, CrudPageLayout, EmptyState, Loader, PageLayout, StatCard } from
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { useApiMutation } from "@/hooks";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
+import { getSettlementExecutionState } from "@/lib/settlementExecutionState";
 import { formatDate } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
 
 // ─── Page ──────────────────────────────────────────────
+
+function SettlementExecutionStatus({ item }: { item: SettlementItemDto }) {
+    switch (getSettlementExecutionState(item)) {
+        case "unmatched":
+            return <div className="text-xs text-warning flex items-center gap-1 mt-0.5"><XCircle className="w-4 h-4" /> غير مطابق</div>;
+        case "pending":
+            return <div className="text-xs text-warning flex items-center gap-1 mt-0.5"><AlertTriangle className="w-4 h-4" /> مرتبط — بانتظار التنفيذ</div>;
+        case "executed":
+            return <div className="text-xs text-success flex items-center gap-1 mt-0.5"><CheckCircle2 className="w-4 h-4" /> التسوية منفذة</div>;
+        case "incomplete":
+            return <div className="text-xs text-destructive flex items-center gap-1 mt-0.5"><AlertTriangle className="w-4 h-4" /> تنفيذ غير مكتمل — يحتاج مراجعة</div>;
+    }
+}
 
 export function SettlementBatchDetailsPage() {
     const { id } = useParams<{ id: string }>();
@@ -175,15 +189,7 @@ export function SettlementBatchDetailsPage() {
             render: (row: SettlementItemDto) => (
                 <div>
                     <div className="font-medium">{row.retireeFullName}</div>
-                    {row.executedAt ? (
-                        <div className="text-xs text-success flex items-center gap-1 mt-0.5">
-                            <CheckCircle2 className="w-4 h-4" /> مطابق
-                        </div>
-                    ) : (
-                        <div className="text-xs text-warning flex items-center gap-1 mt-0.5">
-                            <XCircle className="w-4 h-4" /> غير مطابق
-                        </div>
-                    )}
+                    <SettlementExecutionStatus item={row} />
                 </div>
             )
         },
@@ -210,25 +216,29 @@ export function SettlementBatchDetailsPage() {
         {
             key: "actions",
             header: "",
-            render: (row: SettlementItemDto) => (
-                <div className="flex items-center gap-2">
-                    {row.retireeID ? (
-                        <span className="text-xs text-success">التسوية منفذة</span>
-                    ) : (
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            className="text-xs h-7"
-                            onClick={() => {
-                                setSelectedItemToLink(row);
-                                setLinkDialogOpen(true);
-                            }}
-                        >
-                            تنفيذ التسوية
-                        </Button>
-                    )}
-                </div>
-            )
+            render: (row: SettlementItemDto) => {
+                const executionState = getSettlementExecutionState(row);
+
+                if (executionState === "executed")
+                    return <span className="text-xs text-success">التسوية منفذة</span>;
+
+                if (executionState === "incomplete")
+                    return <span className="text-xs text-destructive">تنفيذ غير مكتمل — يحتاج مراجعة</span>;
+
+                return (
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        className="text-xs h-7"
+                        onClick={() => {
+                            setSelectedItemToLink(row);
+                            setLinkDialogOpen(true);
+                        }}
+                    >
+                        {executionState === "pending" ? "تنفيذ التسوية" : "ربط وتنفيذ التسوية"}
+                    </Button>
+                );
+            }
         }
     ];
 
@@ -254,7 +264,8 @@ export function SettlementBatchDetailsPage() {
             const idx = focusedIndexRef.current;
             if (idx >= 0 && idx < items.length) {
                 const row = items[idx];
-                if (!row.retireeID) {
+                const executionState = getSettlementExecutionState(row);
+                if (executionState === "unmatched" || executionState === "pending") {
                     setSelectedItemToLink(row);
                     setLinkDialogOpen(true);
                 }

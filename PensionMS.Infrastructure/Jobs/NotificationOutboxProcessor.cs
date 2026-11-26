@@ -15,7 +15,7 @@ public class NotificationOutboxProcessor : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<NotificationOutboxProcessor> _logger;
-    private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(5);
 
     public NotificationOutboxProcessor(
         IServiceScopeFactory scopeFactory,
@@ -91,7 +91,7 @@ public class NotificationOutboxProcessor : BackgroundService
                     .Group($"User_{notification.UserID}")
                     .ReceiveNotification(dto);
                 item.Status = OutboxStatus.Sent;
-                item.LastAttemptAt = DateTime.UtcNow;
+                item.LastAttemptAt = SystemTime.UtcNow;
                 item.ErrorMessage = null;
                 deliveredUsers.Add(notification.UserID);
                 _logger.LogDebug("Outbox item {OutboxId} sent successfully", item.OutboxId);
@@ -99,7 +99,7 @@ public class NotificationOutboxProcessor : BackgroundService
             catch (Exception ex)
             {
                 item.RetryCount++;
-                item.LastAttemptAt = DateTime.UtcNow;
+                item.LastAttemptAt = SystemTime.UtcNow;
                 item.ErrorMessage = ex.Message;
 
                 if (item.RetryCount >= item.MaxRetries)

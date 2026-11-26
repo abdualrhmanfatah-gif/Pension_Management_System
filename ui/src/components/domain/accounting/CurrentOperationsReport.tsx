@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { chartColors } from "@/lib/chartColors";
 import { formatCurrency } from "@/lib/utils";
 import type { FiscalPeriodDto, TrialBalanceItemDto } from "@/types/accounting";
+import { formatYemenDate } from "@/lib/date";
 
 interface CurrentOperationsReportProps {
   fiscalYearId?: number;
@@ -126,8 +127,8 @@ export function CurrentOperationsReport({ fiscalYearId, externalFilters, hideInt
       </div>
       {selectedPeriod && (
         <div className="text-sm text-muted-foreground">
-          من {new Date(selectedPeriod.startDate).toLocaleDateString("ar-SA")} إلى{" "}
-          {new Date(selectedPeriod.endDate).toLocaleDateString("ar-SA")}
+          من {formatYemenDate(selectedPeriod.startDate)} إلى{" "}
+          {formatYemenDate(selectedPeriod.endDate)}
         </div>
       )}
     </Card>

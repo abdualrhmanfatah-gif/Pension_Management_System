@@ -33,7 +33,7 @@ public class CreateTransactionDto
     public string? InvoiceNumber { get; set; }
     public string? ReferenceNumber { get; set; }
     public string? Reason { get; set; }
-    public DateTime TransactionDate { get; set; } = DateTime.UtcNow;
+    public DateTime TransactionDate { get; set; } = SystemTime.UtcNow;
 }
 
 public class BulkTransactionItemDto
@@ -52,6 +52,6 @@ public class CreateBulkTransactionDto
     public string? InvoiceNumber { get; set; }
     public string? ReferenceNumber { get; set; }
     public string? Reason { get; set; }
-    public DateTime TransactionDate { get; set; } = DateTime.UtcNow;
+    public DateTime TransactionDate { get; set; } = SystemTime.UtcNow;
     public List<BulkTransactionItemDto> Items { get; set; } = new();
 }

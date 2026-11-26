@@ -27,7 +27,7 @@ public class WorkOrder : ISoftDeletable
     public string? InvoiceFilePath { get; set; }
     public string? CompletionCertPath { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

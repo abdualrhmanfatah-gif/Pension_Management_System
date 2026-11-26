@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using PensionMS.Core.Entities;
+using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.Rules.Entitlements;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 
 namespace PensionMS.Tests.Services;
 
@@ -70,30 +72,59 @@ public class FinancialEntitlementDecisionTests
         Assert.True(decision.IsAllowed);
         Assert.Equal(second.EntitlementID, decision.PreviousId);
         Assert.Equal(Day.ToDateTime(TimeOnly.MinValue), decision.PreviousEnd);
-        Assert.Same(third, PensionEntitlementRules.SelectOn(new[] { third, first, second }, Day));
-        third.EndDate = third.EffectiveDate;
-        Assert.Null(PensionEntitlementRules.SelectOn(new[] { first, second, third }, Day.AddDays(1)));
+        Assert.Same(third, FinancialEntitlementQueries.SelectForMonth(new[] { third, first, second }, Day));
     }
 
     [Fact]
-    public void SqlSelection_ChoosesLatestBeforeCheckingItsEnd()
+    public void SqlSelection_PicksNewestRowEffectiveDuringMonthWindow()
     {
         using var db = new PensionDbContext(new DbContextOptionsBuilder<PensionDbContext>()
             .UseSqlServer("Server=unused;Database=unused;Trusted_Connection=True;TrustServerCertificate=True").Options);
-        var sql = PensionEntitlementRules.SelectOn(db.FinancialEntitlements, Day).ToQueryString();
+        var sql = FinancialEntitlementQueries.SelectForMonth(db.FinancialEntitlements, Day).ToQueryString();
         Assert.Contains("NOT EXISTS", sql);
         Assert.Contains("[EntitlementID] >", sql);
         Assert.Contains("CONVERT(date", sql);
     }
 
+    [Fact]
+    public void NewestRowEffectiveDuringMonthWins_EvenWhenEndedInsideIt()
+    {
+        var older = Row(1);
+        older.EffectiveDate = Day.AddYears(-2).ToDateTime(TimeOnly.MinValue);
+        var newer = Row(2);
+        newer.EffectiveDate = Day.AddDays(-10).ToDateTime(TimeOnly.MinValue);
+        newer.EndDate = Day.AddDays(-1).ToDateTime(TimeOnly.MinValue);
+
+        // سريان داخل الشهر يبقى مصروفاً؛ السجل المفتوح الأقدم لا يحل بديلاً عنه.
+        Assert.Same(newer, FinancialEntitlementQueries.SelectForMonth([older, newer], Day));
+        Assert.Equal(FinancialEntitlementSelectionState.Active,
+            PensionEntitlementRules.EvaluateSelectionState(newer, false, true));
+    }
+
+    [Fact]
+    public void EndedBeforeMonthAndUpcomingStart_StayDistinctWithoutAnySelectedRow()
+    {
+        var future = Row(2);
+        future.EffectiveDate = Day.AddMonths(1).ToDateTime(TimeOnly.MinValue);
+        var deleted = Row(3, deleted: true);
+
+        Assert.Null(FinancialEntitlementQueries.SelectForMonth([future], Day));
+        Assert.Equal(FinancialEntitlementSelectionState.Future,
+            PensionEntitlementRules.EvaluateSelectionState(null, true, true));
+        Assert.Null(FinancialEntitlementQueries.SelectForMonth([deleted], Day));
+        Assert.Equal(FinancialEntitlementSelectionState.None,
+            PensionEntitlementRules.EvaluateSelectionState(null, false, false));
+        Assert.Null(FinancialEntitlementQueries.LatestStarted([future], Day));
+    }
+
     [Theory]
-    [InlineData(1, null, false, "مستقبلي")]
-    [InlineData(-2, 0, true, "ساري")]
-    [InlineData(-2, 2, true, "ساري")]
+    [InlineData(1, null, false, "مستبدل")]      // فعّال داخل الشهر دون أن يكون الأجدد
+    [InlineData(27, null, false, "مستقبلي")]    // يبدأ بعد نهاية الشهر
+    [InlineData(-5, -5, false, "منتهٍ")]        // انتهى قبل بداية الشهر
+    [InlineData(-5, 5, false, "مستبدل")]
     [InlineData(0, 0, false, "مستبدل")]
-    [InlineData(-2, null, false, "مستبدل")]
-    [InlineData(-2, -1, false, "منتهٍ")]
-    public void ReadState_UsesExplicitDayAndSelectedEffect(int startOffset, int? endOffset,
+    [InlineData(-2, 2, true, "ساري")]
+    public void ReadState_UsesExplicitMonthWindowAndSelectedEffect(int startOffset, int? endOffset,
         bool selected, string expected)
     {
         var state = PensionEntitlementRules.EvaluateReadState(Day.AddDays(startOffset).ToDateTime(TimeOnly.MinValue),

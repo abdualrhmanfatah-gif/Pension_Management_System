@@ -84,7 +84,6 @@ export interface RetirementFileDetail {
     reviewedByUser?: string | null;
     personalPhotoPath?: string | null;
     idDocumentPath?: string | null;
-    rankID?: number | null;
     pensionBranchID?: number | null;
     statusID?: number | null;
     hasMinors?: boolean;
@@ -471,6 +470,13 @@ export interface FinancialEntitlement {
     createdAt: string;
 }
 
+export type FinancialEntitlementSelectionState = "Active" | "Ended" | "Future" | "None";
+
+export interface FinancialEntitlementSelection {
+    state: FinancialEntitlementSelectionState;
+    entitlement: FinancialEntitlement | null;
+}
+
 export type EntitlementSummary = Pick<FinancialEntitlement,
     'entitlementID' | 'rankName' | 'amount' | 'effectiveDate' | 'endDate' | 'isActive' | 'status'>;
 
@@ -507,6 +513,7 @@ export interface FieldChange {
     itemId?: number | null;
     itemStatus?: number | null;
     fieldChangesJson?: string | null;
+    fieldChangesParseError?: boolean;
     fieldDetails?: FieldChangeDetail[] | null;
     modifiedByUserName?: string | null;
 }
@@ -514,6 +521,9 @@ export interface FieldChange {
 export interface FileReviewDiffSection {
     sectionName: string;
     sectionType: string;
+    entityType?: number | null;
+    entityID?: number | null;
+    entityKey?: number | null;
     entityDisplayName?: string | null;
     fieldChanges: FieldChange[];
 }
@@ -627,6 +637,7 @@ export interface FileReviewItem {
     retirementFileID: number;
     entityType?: number | null;
     entityID?: number | null;
+    entityKey?: number | null;
     fieldName: string;
     oldValue: string | null;
     newValue: string | null;
@@ -634,6 +645,7 @@ export interface FileReviewItem {
     sectionType?: string | null;
     entityDisplayName?: string | null;
     fieldChangesJson?: string | null;
+    fieldChangesParseError?: boolean;
     status: number;
     reviewedByUserID?: number | null;
     reviewedAt?: string | null;

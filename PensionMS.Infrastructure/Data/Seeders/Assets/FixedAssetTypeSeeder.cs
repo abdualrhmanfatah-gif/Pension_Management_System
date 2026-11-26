@@ -10,7 +10,7 @@ public static class FixedAssetTypeSeeder
     {
         if (await context.FixedAssetTypes.AnyAsync()) return;
 
-        var now = System.DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
 
         var types = new[]
         {

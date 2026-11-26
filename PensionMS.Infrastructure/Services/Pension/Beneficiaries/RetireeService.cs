@@ -11,6 +11,7 @@ using PensionMS.Core.Helpers;
 using PensionMS.Core.Rules.RetirementFiles;
 using PensionMS.Core.Rules.Entitlements;
 using PensionMS.Core.Time;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Services.Pension.Beneficiaries;
 
@@ -303,7 +304,7 @@ public class RetireeService : IRetireeService
             retiree.IsAlive = initialIsAlive.Value;
             retiree.DeathDate = initialIsAlive.Value ? null : deathDate;
         }
-        retiree.UpdatedAt = DateTime.UtcNow;
+        retiree.UpdatedAt = SystemTime.UtcNow;
         if (userId.HasValue) retiree.UpdatedByUserID = userId;
         return ApiResponse<bool>.Success(true);
     }
@@ -389,7 +390,7 @@ public class RetireeService : IRetireeService
             }
 
             retiree.IsDeleted = true;
-            retiree.DeletedAt = DateTime.UtcNow;
+            retiree.DeletedAt = SystemTime.UtcNow;
             retiree.DeletedByUserID = deletedByUserId;
 
             _unitOfWork.Retirees.Update(retiree);
@@ -448,7 +449,6 @@ public class RetireeService : IRetireeService
         // ملفات التقاعد (مع الرتبة لعرضها في الاستحقاقات لاحقاً)
         var files = await queries.Query(_unitOfWork.RetirementFiles)
             .AsNoTracking()
-            .Include(f => f.Rank)
             .Include(f => f.Status)
             .Include(f => f.PensionBranch)
             .Where(f => f.RetireeID == id)
@@ -458,7 +458,10 @@ public class RetireeService : IRetireeService
                 FileID = f.FileID,
                 FileNumber = f.FileNumber,
                 StatusName = f.Status != null ? f.Status.StatusName : null,
-                RankName = f.Rank != null ? f.Rank.RankName : null,
+                RankName = FinancialEntitlementQueries.SelectForMonth(
+                    queries.Query(_unitOfWork.FinancialEntitlements, null).AsNoTracking(), YemenTime.Today)
+                    .Where(e => e.RetireeID == f.RetireeID)
+                    .Select(e => e.Rank != null ? e.Rank.RankName : null).FirstOrDefault(),
                 BranchName = f.PensionBranch != null ? f.PensionBranch.BranchName : "غير محدد",
                 FileOpenDate = f.FileOpenDate
             })
@@ -489,9 +492,9 @@ public class RetireeService : IRetireeService
 
         // رتبة كل استحقاق من مرجعه المحفوظ، لا من رتبة الملف الحالية.
         var onDate = YemenTime.Today;
-        var entitlementQuery = queries.Query(_unitOfWork.FinancialEntitlements)
+        var entitlementQuery = queries.Query(_unitOfWork.FinancialEntitlements, null)
             .AsNoTracking().Where(e => e.RetireeID == id && !e.IsDeleted);
-        var activeEntitlements = PensionEntitlementRules.SelectOn(entitlementQuery, onDate);
+        var activeEntitlements = FinancialEntitlementQueries.SelectForMonth(entitlementQuery, onDate);
         var entitlements = await entitlementQuery
             .OrderByDescending(e => e.EffectiveDate)
             .ThenByDescending(e => e.EntitlementID)

@@ -100,7 +100,7 @@ public class JournalEntryService : IJournalEntryService
                 TotalCredit = totalCredit,
                 Status = "Draft",
                 CreatedByUserID = userId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.JournalEntries.AddAsync(entry);
             await _unitOfWork.SaveChangesAsync();
@@ -208,7 +208,7 @@ public class JournalEntryService : IJournalEntryService
         {
             entry.Status = "Posted";
             entry.PostedByUserID = userId;
-            entry.PostedAt = DateTime.UtcNow;
+            entry.PostedAt = SystemTime.UtcNow;
 
             foreach (var line in entry.Lines)
             {
@@ -251,7 +251,7 @@ public class JournalEntryService : IJournalEntryService
             return ApiResponse<JournalEntryDto>.Fail("تم عكس هذا القيد مسبقاً");
 
         var currentPeriod = await _unitOfWork.FiscalPeriods.Query()
-            .Where(p => p.StartDate <= DateTime.UtcNow && p.EndDate >= DateTime.UtcNow && !p.IsDeleted && !p.IsClosed)
+            .Where(p => p.StartDate <= SystemTime.UtcNow && p.EndDate >= SystemTime.UtcNow && !p.IsDeleted && !p.IsClosed)
             .FirstOrDefaultAsync();
 
         if (currentPeriod == null)
@@ -264,11 +264,11 @@ public class JournalEntryService : IJournalEntryService
         {
             entry.Status = "Reversed";
 
-            var reversalEntryNumber = await GenerateEntryNumberAsync(DateTime.UtcNow);
+            var reversalEntryNumber = await GenerateEntryNumberAsync(SystemTime.UtcNow);
             reversal = new JournalEntry
             {
                 EntryNumber = reversalEntryNumber,
-                EntryDate = DateTime.UtcNow,
+                EntryDate = SystemTime.UtcNow,
                 PeriodID = currentPeriod.PeriodID,
                 JournalEntryTypeID = entry.JournalEntryTypeID,
                 SourceReferenceID = entry.SourceReferenceID,
@@ -277,10 +277,10 @@ public class JournalEntryService : IJournalEntryService
                 TotalCredit = entry.TotalDebit,
                 Status = "Posted",
                 PostedByUserID = userId,
-                PostedAt = DateTime.UtcNow,
+                PostedAt = SystemTime.UtcNow,
                 ReversedEntryID = id,
                 CreatedByUserID = userId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.JournalEntries.AddAsync(reversal);
             await _unitOfWork.SaveChangesAsync();
@@ -324,7 +324,7 @@ public class JournalEntryService : IJournalEntryService
                 if (voucher != null && voucher.Status == VoucherStatus.Posted)
                 {
                     voucher.Status = VoucherStatus.Draft;
-                    voucher.UpdatedAt = DateTime.UtcNow;
+                    voucher.UpdatedAt = SystemTime.UtcNow;
                 }
             }
 
@@ -389,9 +389,9 @@ public class JournalEntryService : IJournalEntryService
                 TotalCredit = request.Amount,
                 Status = "Posted",
                 PostedByUserID = userId,
-                PostedAt = DateTime.UtcNow,
+                PostedAt = SystemTime.UtcNow,
                 CreatedByUserID = userId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
 
             var lines = new List<JournalEntryLine>
@@ -473,9 +473,9 @@ public class JournalEntryService : IJournalEntryService
             TotalCredit = request.Amount,
             Status = "Posted",
             PostedByUserID = userId,
-            PostedAt = DateTime.UtcNow,
+            PostedAt = SystemTime.UtcNow,
             CreatedByUserID = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         var lines = new List<JournalEntryLine>
@@ -737,7 +737,7 @@ public class JournalEntryService : IJournalEntryService
             Description = line.Description ?? entry.Description,
             ReferenceNo = line.CheckNo,
             IsReconciled = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.BankTransactions.AddAsync(bankTransaction);

@@ -1,3 +1,4 @@
+import { currentYemenYear } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Play,Printer } from "lucide-react";
 import { useNavigate,useParams } from "react-router-dom";
@@ -91,7 +92,7 @@ export function RetireeStatementPrint() {
 
             <div className="w-full flex justify-center">
                 <PrintLayout
-                    reportNumber={`RET-${id}-${new Date().getFullYear()}`}
+                    reportNumber={`RET-${id}-${currentYemenYear()}`}
                     attachments={`ملف التقاعد رقم ${id}`}
                     config={{ sectionTitle: "إدارة المعاشات" }}
                 >

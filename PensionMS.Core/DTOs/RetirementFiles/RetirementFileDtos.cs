@@ -48,7 +48,6 @@ public class CorrectRetireeLifeStatusDto
 
 public class UpdateRetirementFileDto
 {
-    public int? RankID { get; set; }
     public int? BranchID { get; set; }
     public DateOnly? RetirementDate { get; set; }
     public DateOnly? ServiceStartDate { get; set; }
@@ -205,6 +204,9 @@ public class FileReviewSectionDto
 {
     public string SectionName { get; set; } = string.Empty;
     public string SectionType { get; set; } = string.Empty; // File, Agent, Guardian, EntitledPerson, PaymentBook, etc.
+    public int? EntityType { get; set; }
+    public int? EntityID { get; set; }
+    public int? EntityKey { get; set; }
     public string? EntityDisplayName { get; set; }
     public List<FieldChangeDto> FieldChanges { get; set; } = new();
 }

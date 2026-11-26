@@ -9,6 +9,8 @@ using PensionMS.Core.Interfaces;
 using PensionMS.Infrastructure.Data;
 using PensionMS.Infrastructure.Repositories;
 using PensionMS.Infrastructure.Services.Reporting;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
+using PensionMS.Core.Time;
 
 namespace PensionMS.Tests.Services;
 
@@ -80,7 +82,9 @@ public class ReportingBranchScopeTests
         Assert.All(new[]
         {
             files.GroupBy(f => f.StatusID).Select(g => new { StatusID = g.Key, Count = g.Count() }).ToQueryString(),
-            files.GroupBy(f => f.Rank.RankName ?? "بدون رتبة").Select(g => new { RankName = g.Key, Count = g.Count() }).ToQueryString(),
+            FinancialEntitlementQueries.SelectForMonth(queries.Query(uow.FinancialEntitlements).Include(e => e.Rank), YemenTime.Today)
+                .GroupBy(e => e.Rank != null ? e.Rank.RankName : "بدون رتبة")
+                .Select(g => new { RankName = g.Key, Count = g.Count() }).ToQueryString(),
             files.Where(f => f.Retiree.Governorate != null && f.Retiree.Governorate != "")
                 .GroupBy(f => f.Retiree.Governorate!)
                 .Select(g => new { g.Key, Count = g.Count() }).ToQueryString(),
@@ -103,12 +107,16 @@ public class ReportingBranchScopeTests
             .UseSqlServer("Server=(localdb)\\MSSQLLocalDB;Database=PensionMSStructureTests;Integrated Security=True").Options);
         using var uow = new UnitOfWork(db);
         var queries = TestPensionAccess.Query(uow, Scope(2));
-        var rows = queries.Query(uow.RetirementFiles, 2).AsNoTracking()
+        var currentEntitlements = FinancialEntitlementQueries.SelectForMonth(
+            queries.Query(uow.FinancialEntitlements, 2).AsNoTracking(), YemenTime.Today);
+        var rows = (from f in queries.Query(uow.RetirementFiles, 2).AsNoTracking()
             .Where(f => !f.IsDeleted)
-            .Select(f => new
+            join entitlement in currentEntitlements on f.RetireeID equals entitlement.RetireeID into entitlementJoin
+            from entitlement in entitlementJoin.DefaultIfEmpty()
+            select new
             {
                 StatusName = f.Status != null ? f.Status.StatusName : null,
-                RankName = f.Rank != null ? f.Rank.RankName : null,
+                RankName = entitlement != null && entitlement.Rank != null ? entitlement.Rank.RankName : null,
                 BranchName = f.PensionBranch != null ? f.PensionBranch.BranchName : null,
                 GovernorateName = f.Retiree.Governorate,
                 SocialStatusName = f.Retiree.SocialStatus != null ? f.Retiree.SocialStatus.StatusName : null,

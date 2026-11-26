@@ -36,6 +36,7 @@ interface PrintableRetirementFileReportProps {
     agents: AgentForPrint[];
     guardians: GuardianForPrint[];
     financial: Pick<FinancialEntitlement, 'amount' | 'effectiveDate'> | null | undefined;
+    financialEntitlementState?: "Active" | "Ended" | "Future" | "None";
     recipients: SalaryRecipientForPrint[];
     paymentBooks?: { bookNumber?: string; status?: string; bookType?: string; recipientName?: string | null; issueDate?: string; expiryDate?: string }[];
 }
@@ -47,6 +48,7 @@ export function PrintableRetirementFileReport({
     agents,
     guardians,
     financial,
+    financialEntitlementState = "None",
     recipients,
     paymentBooks = []
 }: PrintableRetirementFileReportProps) {
@@ -282,16 +284,16 @@ export function PrintableRetirementFileReport({
                                     </td>
                                 </tr>
                             ))}
-                            {financial && (
+                            {(financial || financialEntitlementState !== "Active") && (
                                 <tr className={TB}>
                                     <td className={`${LBL} ${TB}`}>إجمالي المعاش التقاعدي</td>
 
                                     <td className={`${VAL} text-[16px] font-black text-primary ${TB}`}>
-                                        {financial.amount.toLocaleString("ar-YE")} ر.ي
+                                        {financial ? `${financial.amount.toLocaleString("ar-YE")} ر.ي` : financialEntitlementState === "Ended" ? "الاستحقاق منتهٍ" : financialEntitlementState === "Future" ? "استحقاق مستقبلي" : "لا يوجد استحقاق"}
                                     </td>
                                     <td className={`${LBL} ${TB}`}>تاريخ السريان</td>
                                     <td className={`${VAL}`}>
-                                        {formatDateOnly(financial.effectiveDate)}
+                                        {financial ? formatDateOnly(financial.effectiveDate) : "—"}
                                     </td>
                                 </tr>
                             )}

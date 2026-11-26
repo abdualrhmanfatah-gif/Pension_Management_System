@@ -40,7 +40,7 @@ public class RankService : IRankService
             RankName = dto.RankName,
             RankLevel = dto.RankLevel,
             BaseSalary = dto.BaseSalary,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.Ranks.AddAsync(rank);
@@ -62,7 +62,7 @@ public class RankService : IRankService
         if (dto.RankLevel.HasValue) rank.RankLevel = dto.RankLevel.Value;
         if (dto.BaseSalary.HasValue) rank.BaseSalary = dto.BaseSalary.Value;
 
-        rank.UpdatedAt = DateTime.UtcNow;
+        rank.UpdatedAt = SystemTime.UtcNow;
         _unitOfWork.Ranks.Update(rank);
         await _unitOfWork.SaveChangesAsync();
 
@@ -74,7 +74,6 @@ public class RankService : IRankService
     public async Task<ApiResponse<bool>> DeleteAsync(int id, int userId)
     {
         var rank = await _unitOfWork.Ranks.Query()
-            .Include(r => r.RetirementFiles)
             .FirstOrDefaultAsync(r => r.RankID == id);
 
         if (rank == null) return ApiResponse<bool>.Fail("الرتبة غير موجودة");
@@ -84,7 +83,10 @@ public class RankService : IRankService
         var hasMinistryApprovalItems = await _unitOfWork.MinistryApprovalItems.Query()
             .AnyAsync(a => a.RankID == id && !a.IsDeleted);
 
-        if (rank.RetirementFiles.Any() || hasMinistryApprovalItems)
+        var hasFinancialEntitlements = await _unitOfWork.FinancialEntitlements.Query()
+            .AnyAsync(e => e.RankID == id && !e.IsDeleted);
+
+        if (hasFinancialEntitlements || hasMinistryApprovalItems)
         {
             return ApiResponse<bool>.Fail("لا يمكن حذف الرتبة لوجود ملفات أو بيانات مرتبطة بها");
         }

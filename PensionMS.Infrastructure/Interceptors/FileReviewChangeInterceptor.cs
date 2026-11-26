@@ -61,7 +61,7 @@ internal sealed class FileReviewChangeInterceptor(ICurrentUserContext? currentUs
             if (file == null || file.IsDeleted) continue;
             if (FileReviewService.RequiresPreviousSnapshot(persisted))
                 file.LastReviewedFileState = ApprovedPensionSnapshot.Capture(db, fileId, persisted.RetireeID).Serialize();
-            if (FileReviewService.BeginReview(file, persisted, DateTime.UtcNow, automatic: true)) _files.Add(file);
+            if (FileReviewService.BeginReview(file, persisted, SystemTime.UtcNow, automatic: true)) _files.Add(file);
         }
         PrepareSoftDeletes();
         _prepared = true;
@@ -87,7 +87,7 @@ internal sealed class FileReviewChangeInterceptor(ICurrentUserContext? currentUs
             if (file == null || file.IsDeleted) continue;
             if (FileReviewService.RequiresPreviousSnapshot(persisted))
                 file.LastReviewedFileState = (await ApprovedPensionSnapshot.CaptureAsync(db, fileId, persisted.RetireeID, cancellationToken)).Serialize();
-            if (FileReviewService.BeginReview(file, persisted, DateTime.UtcNow, automatic: true)) _files.Add(file);
+            if (FileReviewService.BeginReview(file, persisted, SystemTime.UtcNow, automatic: true)) _files.Add(file);
         }
         PrepareSoftDeletes();
         _prepared = true;
@@ -99,7 +99,7 @@ internal sealed class FileReviewChangeInterceptor(ICurrentUserContext? currentUs
         _recorded = true;
         foreach (var file in _files)
         {
-            var now = DateTime.UtcNow;
+            var now = SystemTime.UtcNow;
             foreach (var change in _affected[file.FileID])
                 db.FileReviewItems.Add(FileReviewService.RecordDataChange(db.FileReviewItems, file, Describe(change), now));
             FileReviewService.EnsureReviewHold(db.PensionSuspensions, hold => db.PensionSuspensions.Add(hold),
@@ -115,7 +115,7 @@ internal sealed class FileReviewChangeInterceptor(ICurrentUserContext? currentUs
         _recorded = true;
         foreach (var file in _files)
         {
-            var now = DateTime.UtcNow;
+            var now = SystemTime.UtcNow;
             foreach (var change in _affected[file.FileID])
                 db.FileReviewItems.Add(await FileReviewService.RecordDataChangeAsync(db.FileReviewItems,
                     file, Describe(change), now, cancellationToken));
@@ -155,7 +155,7 @@ internal sealed class FileReviewChangeInterceptor(ICurrentUserContext? currentUs
             change.Entry.State = EntityState.Modified;
             change.Entry.Property("IsDeleted").CurrentValue = true;
             if (change.Entry.Metadata.FindProperty("DeletedAt") != null)
-                change.Entry.Property("DeletedAt").CurrentValue = DateTime.UtcNow;
+                change.Entry.Property("DeletedAt").CurrentValue = SystemTime.UtcNow;
         }
     }
 

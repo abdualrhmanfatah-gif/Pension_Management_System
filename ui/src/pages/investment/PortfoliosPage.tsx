@@ -13,6 +13,7 @@ import {
     useConfirm} from "@/components/ui";
 import { useApiMutation,useCrudState } from "@/hooks";
 import { useHasPermission } from "@/stores/authStore";
+import { formatYemenDate } from "@/lib/date";
 
 /**
  * صفحة المحافظ الاستثمارية
@@ -81,7 +82,7 @@ export function PortfoliosPage() {
         {
             key: "createdAt",
             header: "تاريخ الإنشاء",
-            render: (row) => <span className="text-sm">{new Date(row.createdAt).toLocaleDateString("ar-YE")}</span>
+            render: (row) => <span className="text-sm">{formatYemenDate(row.createdAt)}</span>
         },
         {
             key: "actions",

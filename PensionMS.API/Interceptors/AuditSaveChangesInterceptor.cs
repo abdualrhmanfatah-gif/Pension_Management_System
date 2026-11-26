@@ -112,7 +112,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
                 IPAddress = ipAddress,
                 UserAgent = userAgent,
                 CorrelationId = correlationId,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = SystemTime.UtcNow,
                 EntityDisplayName = null 
             };
 
@@ -265,12 +265,12 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 
     private static IDictionary<string, int> GetTableDictionary(PensionDbContext dbContext)
     {
-        if (_tableCache != null && DateTime.UtcNow - _tableCacheTime < TableCacheDuration)
+        if (_tableCache != null && SystemTime.UtcNow - _tableCacheTime < TableCacheDuration)
             return _tableCache;
 
         lock (TableCacheLock)
         {
-            if (_tableCache != null && DateTime.UtcNow - _tableCacheTime < TableCacheDuration)
+            if (_tableCache != null && SystemTime.UtcNow - _tableCacheTime < TableCacheDuration)
                 return _tableCache;
 
             var systemTables = dbContext.SystemTables.AsNoTracking().ToList();
@@ -278,7 +278,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
                 systemTables.ToDictionary(t => t.TableNameEn, t => t.TableID, StringComparer.OrdinalIgnoreCase),
                 StringComparer.OrdinalIgnoreCase
             );
-            _tableCacheTime = DateTime.UtcNow;
+            _tableCacheTime = SystemTime.UtcNow;
         }
 
         return _tableCache;

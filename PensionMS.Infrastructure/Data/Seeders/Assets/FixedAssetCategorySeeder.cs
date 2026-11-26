@@ -51,7 +51,7 @@ public static class FixedAssetCategorySeeder
         int GetTypeId(string code) =>
             types.TryGetValue(code, out var id) ? id : types.Values.First();
 
-        var now = System.DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
 
         // ═══ إنشاء التصنيفات إذا لم تكن موجودة ═══
         var existing = await context.FixedAssetCategories.ToListAsync();

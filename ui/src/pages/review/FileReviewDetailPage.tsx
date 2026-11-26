@@ -61,12 +61,20 @@ function formatFieldValue(val: FieldValue): string {
 
 interface ReviewDiffSection {
     sectionName: string;
+    sectionType?: string;
+    entityType?: number | null;
+    entityID?: number | null;
+    entityKey?: number | null;
     entityDisplayName?: string | null;
     fieldChanges: FieldChange[];
 }
 
 interface ReviewDiff {
     sections: ReviewDiffSection[];
+}
+
+function reviewSectionKey(section: ReviewDiffSection): string {
+    return `${section.sectionType ?? section.sectionName}:${section.entityType ?? ""}:${section.entityID ?? ""}:${section.entityKey ?? ""}`;
 }
 
 function useReviewStats(diff: ReviewDiff | undefined) {
@@ -172,6 +180,8 @@ function RejectItemDialog({ isOpen, onClose, onConfirm, fieldName, isLoading }: 
 
 function ReviewChangeCard({
     change,
+    entityDisplayName,
+    entityID,
     onApprove,
     onReject,
     canApprove,
@@ -180,6 +190,8 @@ function ReviewChangeCard({
     mutationTargetId,
 }: {
     change: FieldChange;
+    entityDisplayName?: string | null;
+    entityID?: number | null;
     onApprove: () => void;
     onReject: () => void;
     canApprove: boolean;
@@ -204,6 +216,11 @@ function ReviewChangeCard({
                         </div>
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap justify-end">
+                                {(entityDisplayName || entityID) && (
+                                    <span className="text-xs font-bold text-muted-foreground">
+                                        {entityDisplayName ?? `#${entityID}`}
+                                    </span>
+                                )}
                                 <h4 className="font-black text-sm truncate">{translateFieldName(change.fieldName)}</h4>
                                 <Badge variant="ghost" className="h-4 p-0 text-[10px] font-bold opacity-100">
                                     {isNew ? "إضافة" : "تعديل"}
@@ -515,9 +532,9 @@ export function FileReviewDetailPage() {
 
                         {diff?.sections.map((section: ReviewDiffSection) => (
                             <div
-                                key={section.sectionName}
-                                id={`section-${section.sectionName}`}
-                                ref={(el) => { sectionRefs.current[section.sectionName] = el; }}
+                                key={reviewSectionKey(section)}
+                                id={`section-${reviewSectionKey(section)}`}
+                                ref={(el) => { sectionRefs.current[reviewSectionKey(section)] = el; }}
                             >
                                 <div className="flex items-center gap-2 mb-4">
                                     <div className="h-6 w-1 bg-primary rounded-full" />
@@ -535,6 +552,8 @@ export function FileReviewDetailPage() {
                                         <ReviewChangeCard
                                             key={`${section.sectionName}-${change.fieldName}-${change.itemId ?? index}`}
                                             change={change}
+                                            entityDisplayName={section.entityDisplayName}
+                                            entityID={section.entityID}
                                             onApprove={() => handleApproveItem(change.itemId)}
                                             onReject={() => handleOpenRejectDialog(change.itemId, change.fieldName)}
                                             canApprove={canReviewApprove}

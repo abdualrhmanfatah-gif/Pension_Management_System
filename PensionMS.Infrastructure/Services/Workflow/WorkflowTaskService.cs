@@ -31,7 +31,7 @@ public class WorkflowTaskService : IWorkflowTaskService
         foreach (var task in pendingTasks)
         {
             task.Status = LookupConstants.Completed;
-            task.CompletedAt = DateTime.UtcNow;
+            task.CompletedAt = SystemTime.UtcNow;
             task.CompletedByUserId = currentUserId;
         }
 
@@ -64,8 +64,8 @@ public class WorkflowTaskService : IWorkflowTaskService
                 AssignedToRoleId = assignToRoleId,
                 AssignedToUserId = assignToUserId,
                 Status = LookupConstants.Pending,
-                DueDate = DateTime.UtcNow.AddHours(defaultDurationHours),
-                CreatedAt = DateTime.UtcNow
+                DueDate = SystemTime.UtcNow.AddHours(defaultDurationHours),
+                CreatedAt = SystemTime.UtcNow
             };
 
             _db.PendingTasks.Add(newTask);
@@ -84,8 +84,8 @@ public class WorkflowTaskService : IWorkflowTaskService
             AssignedToRoleId = RoleConstants.FinalApprover,
             AssignedToUserId = null,
             Status = LookupConstants.Pending,
-            DueDate = DateTime.UtcNow.AddHours(72),
-            CreatedAt = DateTime.UtcNow
+            DueDate = SystemTime.UtcNow.AddHours(72),
+            CreatedAt = SystemTime.UtcNow
         };
         _db.PendingTasks.Add(newTask);
         await _db.SaveChangesAsync();
@@ -99,7 +99,7 @@ public class WorkflowTaskService : IWorkflowTaskService
         foreach (var task in tasks)
         {
             task.Status = LookupConstants.Completed;
-            task.CompletedAt = DateTime.UtcNow;
+            task.CompletedAt = SystemTime.UtcNow;
             task.CompletedByUserId = completedByUserId;
         }
         await _db.SaveChangesAsync();

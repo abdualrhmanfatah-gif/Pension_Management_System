@@ -220,9 +220,6 @@ public class UnitOfWork : IUnitOfWork
     private IRepository<SystemSetting>? _systemSettings;
     public IRepository<SystemSetting> SystemSettings => _systemSettings ??= new Repository<SystemSetting>(_context);
 
-    private IRepository<FileSnapshot>? _fileSnapshots;
-    public IRepository<FileSnapshot> FileSnapshots => _fileSnapshots ??= new Repository<FileSnapshot>(_context);
-
     private IRepository<FileReviewItem>? _fileReviewItems;
     public IRepository<FileReviewItem> FileReviewItems => _fileReviewItems ??= new Repository<FileReviewItem>(_context);
 

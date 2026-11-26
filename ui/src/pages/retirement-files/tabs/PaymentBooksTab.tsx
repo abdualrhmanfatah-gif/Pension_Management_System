@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { todayYemen } from "@/lib/date";
 import { AlertTriangle, Ban, BookOpen, Check, Edit2, FileText, Plus, Printer } from "lucide-react";
 import { useEffect, useMemo,useState } from "react";
 import { toast } from "sonner";
@@ -109,7 +110,7 @@ export function PaymentBooksTab({ fileId }: PaymentBooksTabProps) {
             } else {
                 const formData = new FormData();
                 formData.append("FileID", fileId.toString());
-                formData.append("IssueDate", values.issueDate ? values.issueDate : new Date().toISOString().split('T')[0]);
+                formData.append("IssueDate", values.issueDate ? values.issueDate : todayYemen());
                 formData.append("BookType", values.bookType);
                 if (values.bookType === "يدوي") {
                     if (values.bookNumber) formData.append("BookNumber", values.bookNumber);

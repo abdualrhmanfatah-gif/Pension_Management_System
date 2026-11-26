@@ -9,7 +9,7 @@ public class SocialStatus
 
     public string StatusName { get; set; } = string.Empty;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public virtual ICollection<Retiree> Retirees { get; set; } = new List<Retiree>();

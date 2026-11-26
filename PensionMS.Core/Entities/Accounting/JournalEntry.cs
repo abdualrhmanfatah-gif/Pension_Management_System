@@ -55,7 +55,7 @@ public class JournalEntry : ISoftDeletable
     /// <summary>معرف المستخدم الذي أنشأ القيد</summary>
     public int? CreatedByUserID { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     // ISoftDeletable

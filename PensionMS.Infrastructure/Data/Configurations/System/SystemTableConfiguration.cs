@@ -58,7 +58,9 @@ public class SystemTableConfiguration : IEntityTypeConfiguration<SystemTable>
             new SystemTable { TableID = 41, TableNameEn = "SavedReports",            TableNameAr = "التقارير المحفوظة",     CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
             new SystemTable { TableID = 42, TableNameEn = "RetirementTypes",         TableNameAr = "أنواع التقاعد",         CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
             new SystemTable { TableID = 43, TableNameEn = "StatusTransitionLogs",    TableNameAr = "سجل تغيير الحالات",     CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-            new SystemTable { TableID = 46, TableNameEn = "BudgetAllocations",    TableNameAr = "تخصيصات الميزانية",     CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) }
+            new SystemTable { TableID = 46, TableNameEn = "BudgetAllocations",    TableNameAr = "تخصيصات الميزانية",     CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+            new SystemTable { TableID = 47, TableNameEn = "PaymentBooks",         TableNameAr = "دفاتر الصرف",           CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+            new SystemTable { TableID = 48, TableNameEn = "GuardianEntitledPersons", TableNameAr = "روابط الأوصياء بالمستحقين", CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) }
         );
     }
 }

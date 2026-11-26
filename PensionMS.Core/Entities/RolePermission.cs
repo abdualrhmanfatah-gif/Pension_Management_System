@@ -13,5 +13,5 @@ public class RolePermission
     public int PermissionId { get; set; }
     public virtual Permission Permission { get; set; } = null!;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 }

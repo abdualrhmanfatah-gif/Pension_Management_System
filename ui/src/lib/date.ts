@@ -21,7 +21,7 @@ export function formatYemenDate(value: string | Date | number | null | undefined
     if (value == null || value === "") return "";
     const date = parseDisplayDate(value);
     return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("ar-YE", {
-        year: "numeric", month: "2-digit", day: "2-digit", ...options,
+        ...(Object.keys(options).length ? options : { year: "numeric", month: "2-digit", day: "2-digit" }),
         calendar: "gregory", timeZone: YEMEN_TIME_ZONE,
     }).format(date);
 }
@@ -103,6 +103,11 @@ export function toDateOnlyYemen(instant: Date | number): string {
 /** تاريخ اليوم التقويمي بتوقيت اليمن بصيغة YYYY-MM-DD. */
 export function todayYemen(): string {
     return toDateOnlyYemen(new Date());
+}
+
+/** Returns current Yemen calendar year. */
+export function currentYemenYear(): number {
+    return Number(todayYemen().slice(0, 4));
 }
 
 /**

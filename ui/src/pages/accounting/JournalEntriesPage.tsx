@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { formatYemenDate, todayYemen } from "@/lib/date";
 import { Eye, FileText, PlusCircle, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
@@ -50,8 +51,8 @@ export function JournalEntriesPage() {
   const fiscalYears: { fiscalYearID: number; yearName: string; startDate: string; endDate: string }[] = Array.isArray(rawYears) ? rawYears : [];
 
   const [filters, setFilters] = useState<JournalEntryFilterDto>({
-    fromDate: new Date(new Date().getFullYear(), 0, 1).toISOString().split("T")[0],
-    toDate: new Date().toISOString().split("T")[0],
+    fromDate: `${todayYemen().slice(0, 4)}-01-01`,
+    toDate: todayYemen(),
     status: "",
     sourceModule: "",
     page: 1,
@@ -98,7 +99,7 @@ export function JournalEntriesPage() {
     {
       key: "entryDate",
       header: "التاريخ",
-      render: (row) => <span className="text-xs">{new Date(row.entryDate).toLocaleDateString("ar-SA")}</span>,
+      render: (row) => <span className="text-xs">{formatYemenDate(row.entryDate)}</span>,
     },
     {
       key: "description",

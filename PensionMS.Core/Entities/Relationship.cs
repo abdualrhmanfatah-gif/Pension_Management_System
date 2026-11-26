@@ -9,7 +9,7 @@ public class Relationship
 
     public string RelationshipName { get; set; } = string.Empty;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public virtual ICollection<EntitledPerson> EntitledPersons { get; set; } = new List<EntitledPerson>();

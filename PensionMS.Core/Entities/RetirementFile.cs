@@ -20,9 +20,6 @@ public class RetirementFile : ISoftDeletable
 
     public int? PreviousStatusID { get; set; }
 
-    public int? RankID { get; set; }
-    public virtual Rank? Rank { get; set; }
-
     public int? AssignedEmployeeID { get; set; }
     public virtual User? AssignedEmployee { get; set; }
 
@@ -45,7 +42,7 @@ public class RetirementFile : ISoftDeletable
     public string? ReviewNotes { get; set; }
     public string? LastReviewedFileState { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public int? CreatedByUserID { get; set; }

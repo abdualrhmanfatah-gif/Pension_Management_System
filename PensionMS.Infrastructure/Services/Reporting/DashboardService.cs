@@ -10,6 +10,7 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs;
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.Interfaces;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Services.Reporting;
 
@@ -36,7 +37,7 @@ public partial class DashboardService : IDashboardService
         if (_cache.TryGetValue<DashboardStatsDto>(cacheKey, out var cached))
             return ApiResponse<DashboardStatsDto>.Success(cached);
 
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         var monthStart = new DateTime(now.Year, now.Month, 1);
         var yearStart = new DateTime(now.Year, 1, 1);
 
@@ -79,7 +80,7 @@ public partial class DashboardService : IDashboardService
         var totalOpExpensesThisYear = await queries.Query(_unitOfWork.OperationalExpenses)
             .AsNoTracking().Where(e => !e.IsDeleted && e.ExpenseDate >= yearStart).SumAsync(e => (decimal?)e.Amount);
 
-        var activeEntitlements = await PensionEntitlementRules.SelectOn(queries.Query(_unitOfWork.FinancialEntitlements), YemenTime.Today)
+        var activeEntitlements = await FinancialEntitlementQueries.SelectForMonth(queries.Query(_unitOfWork.FinancialEntitlements), YemenTime.Today)
             .AsNoTracking().CountAsync();
 
         var pendingSettlementsCount = await queries.Query(_unitOfWork.SettlementsBatches)
@@ -153,13 +154,18 @@ public partial class DashboardService : IDashboardService
         var activeGuardians = await queries.Query(_unitOfWork.Guardians)
             .AsNoTracking().CountAsync(g => !g.IsDeleted && g.IsActive);
 
-        var totalMonthlyAmount = await PensionEntitlementRules.SelectOn(queries.Query(_unitOfWork.FinancialEntitlements), YemenTime.Today)
+        var totalMonthlyAmount = await FinancialEntitlementQueries.SelectForMonth(queries.Query(_unitOfWork.FinancialEntitlements), YemenTime.Today)
             .AsNoTracking()
             .SumAsync(e => (decimal?)e.Amount) ?? 0m;
 
-        var rankDist = (await files
-            .GroupBy(f => f.Rank!.RankName ?? "بدون رتبة")
-            .Select(g => new { RankName = g.Key, Count = g.Count() })
+        var currentEntitlements = FinancialEntitlementQueries.SelectForMonth(
+            queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking().Include(e => e.Rank), YemenTime.Today);
+        var rankDist = (await (from file in files
+            join entitlement in currentEntitlements on file.RetireeID equals entitlement.RetireeID into entitlementJoin
+            from entitlement in entitlementJoin.DefaultIfEmpty()
+            group (entitlement != null && entitlement.Rank != null ? entitlement.Rank.RankName : "بدون رتبة") by
+                (entitlement != null && entitlement.Rank != null ? entitlement.Rank.RankName : "بدون رتبة") into g
+            select new { RankName = g.Key, Count = g.Count() })
             .ToListAsync())
             .Select(x => new RankDistributionDto { RankName = x.RankName, Count = x.Count, Percentage = pct(x.Count) })
             .OrderByDescending(x => x.Count).ToList();

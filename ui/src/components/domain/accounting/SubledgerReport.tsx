@@ -9,6 +9,7 @@ import { Button, Card, Select, SelectContent, SelectItem, SelectTrigger, SelectV
 import { chartColors } from "@/lib/chartColors";
 import { formatCurrency } from "@/lib/utils";
 import type { ChartOfAccountDto,SubledgerReportLineDto } from "@/types/accounting";
+import { formatYemenDate } from "@/lib/date";
 
 interface SubledgerReportProps {
   fiscalYearId?: number;
@@ -66,7 +67,7 @@ export function SubledgerReport({ fromDate: propFromDate, toDate: propToDate, ex
   const chartContent = data ? (
     <ReportLineChart
       data={data.entries.map((e: SubledgerReportLineDto) => ({
-        name: new Date(e.entryDate).toLocaleDateString('ar-SA', { month: 'short', day: 'numeric' }),
+        name: formatYemenDate(e.entryDate, { month: 'short', day: 'numeric' }),
         balance: e.runningBalance,
       }))}
       xKey="name"
@@ -158,7 +159,7 @@ export function SubledgerReport({ fromDate: propFromDate, toDate: propToDate, ex
               ) : (
                 data.entries.map((entry: SubledgerReportLineDto, i) => (
                   <tr key={i} className="border-t border-border hover:bg-muted/20">
-                    <td className="p-2 text-xs">{new Date(entry.entryDate).toLocaleDateString("ar-SA")}</td>
+                    <td className="p-2 text-xs">{formatYemenDate(entry.entryDate)}</td>
                     <td className="p-2 font-mono text-xs ltr" dir="ltr">{entry.entryNumber}</td>
                     <td className="p-2 text-xs">{entry.accountCode} - {entry.accountName}</td>
                     <td className="p-2 text-xs">{entry.description}</td>

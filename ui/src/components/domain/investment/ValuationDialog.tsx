@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { Calculator, User } from "lucide-react";
 import { useCallback, useMemo } from "react";
@@ -66,7 +67,7 @@ export function ValuationDialog({
     const form = useForm<ValuationFormValues>({
         resolver: zodResolver(schema),
         defaultValues: useMemo(() => ({
-            valuationDate: new Date().toISOString().split("T")[0],
+            valuationDate: todayYemen(),
             marketValue: 0,
             valuedBy: "",
             notes: "",

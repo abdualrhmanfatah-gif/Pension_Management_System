@@ -162,7 +162,7 @@ public partial class ReportService
             ProjectName = "Entity " + a.EntityID,
             RequestedBy = a.RequestedBy?.FullName ?? "",
             Amount = null,
-            DaysPending = (int)(DateTime.UtcNow - a.CreatedAt).TotalDays,
+            DaysPending = (int)(SystemTime.UtcNow - a.CreatedAt).TotalDays,
             CreatedAt = a.CreatedAt
         }).ToList();
 

@@ -10,6 +10,7 @@ import { MaintenanceCostsTab } from "@/components/domain/investment/MaintenanceC
 import { WorkOrderDialog } from "@/components/domain/investment/WorkOrderDialog";
 import { Badge, Breadcrumb, Button, Card, Heading, LoadingIndicator, StatCard, Tabs, TabsContent, TabsList, TabsTrigger, Text } from "@/components/ui";
 import { useHasPermission } from "@/stores/authStore";
+import { formatYemenDate } from "@/lib/date";
 
 /**
  * صفحة تفاصيل بلاغ صيانة
@@ -116,7 +117,7 @@ export function MaintenanceDetailsPage() {
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
                 <StatCard
                     title="تاريخ البلاغ"
-                    value={new Date(request.reportedDate).toLocaleDateString("ar-YE")}
+                    value={formatYemenDate(request.reportedDate)}
                     icon={<Clock className="w-4 h-4 text-primary" />}
                 />
                 <StatCard

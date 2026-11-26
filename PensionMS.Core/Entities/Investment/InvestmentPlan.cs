@@ -24,7 +24,7 @@ public class InvestmentPlan : ISoftDeletable
     public decimal PlannedAmount { get; set; }
     public decimal ActualSpent { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

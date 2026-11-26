@@ -49,7 +49,7 @@ public class BankTransaction : ISoftDeletable
     [MaxLength(100)]
     public string? BankStatementRef { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 
     // ISoftDeletable
     public bool IsDeleted { get; set; }

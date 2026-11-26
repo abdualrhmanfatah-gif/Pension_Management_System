@@ -89,7 +89,7 @@ public class InventoryItemService : IInventoryItemService
             Status = ItemStatus.Active,
             SerialNumber = dto.SerialNumber,
             Notes = dto.Notes,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = SystemTime.UtcNow,
             CreatedByUserID = userId
         };
 
@@ -120,7 +120,7 @@ public class InventoryItemService : IInventoryItemService
         if (dto.Status.HasValue) item.Status = (ItemStatus)dto.Status.Value;
         if (dto.SerialNumber != null) item.SerialNumber = dto.SerialNumber;
         if (dto.Notes != null) item.Notes = dto.Notes;
-        item.UpdatedAt = DateTime.UtcNow;
+        item.UpdatedAt = SystemTime.UtcNow;
         item.UpdatedByUserID = userId;
 
         _unitOfWork.InventoryItems.Update(item);
@@ -137,9 +137,9 @@ public class InventoryItemService : IInventoryItemService
                 PreviousQuantity = oldQuantity,
                 NewQuantity = dto.Quantity.Value,
                 Reason = "تعديل الكمية يدوياً",
-                TransactionDate = DateTime.UtcNow,
+                TransactionDate = SystemTime.UtcNow,
                 PerformedByUserID = userId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.InventoryTransactions.AddAsync(adjustment);
             await _unitOfWork.SaveChangesAsync();
@@ -156,7 +156,7 @@ public class InventoryItemService : IInventoryItemService
         if (item == null) return ApiResponse<bool>.Fail("الصنف غير موجود");
 
         item.IsDeleted = true;
-        item.DeletedAt = DateTime.UtcNow;
+        item.DeletedAt = SystemTime.UtcNow;
         item.DeletedByUserID = userId;
         await _auditService.LogAsync(userId, "", "Delete", "InventoryItem", id, null, null);
         await _unitOfWork.SaveChangesAsync();

@@ -1,4 +1,5 @@
-﻿import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { todayYemen } from "@/lib/date";
 import { useCallback, useMemo,useState } from "react";
 
 import { reportsApi } from "@/api/accounting";
@@ -19,7 +20,7 @@ interface ProvisionsReportProps {
 
 export function ProvisionsReport({ fiscalYearId, asOfDate: propAsOfDate, externalFilters, hideInternalControls }: ProvisionsReportProps) {
   const [internalFilters, setInternalFilters] = useState<Record<string, any>>({
-    toDate: propAsOfDate || new Date().toISOString().split("T")[0],
+    toDate: propAsOfDate || todayYemen(),
   });
 
   const filters = {

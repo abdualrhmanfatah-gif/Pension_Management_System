@@ -16,6 +16,7 @@ import { queryKeys } from "@/constants/queryKeys";
 import { useApiMutation,useCrudState } from "@/hooks";
 import { normalizeApiError } from "@/lib/errorUtils";
 import { kpiToneClass } from "@/lib/utils";
+import { formatYemenDate } from "@/lib/date";
 
 // ─── Types ─────────────────────────────────────────────
 
@@ -221,7 +222,7 @@ export function UsersDirectoryPage() {
             render: (row: UserDto) => (
                 <span className="text-xs text-muted-foreground">
                     {row.lastLogin
-                        ? new Date(row.lastLogin).toLocaleDateString("ar-SA")
+                        ? formatYemenDate(row.lastLogin)
                         : "لم يسجل"}
                 </span>
             ),

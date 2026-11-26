@@ -98,13 +98,13 @@ public class ClosingService : IClosingService
             }
 
             fiscalYear.IsClosed = true;
-            fiscalYear.ClosedAt = DateTime.UtcNow;
+            fiscalYear.ClosedAt = SystemTime.UtcNow;
             fiscalYear.ClosedByUserID = userId;
             _unitOfWork.FiscalYears.Update(fiscalYear);
 
             await LogAuditAsync("CloseFiscalYear", "FiscalYear", fiscalYearId,
                 new { IsClosed = false },
-                new { IsClosed = true, ClosedAt = DateTime.UtcNow, ClosedByUserID = userId,
+                new { IsClosed = true, ClosedAt = SystemTime.UtcNow, ClosedByUserID = userId,
                     NetIncome = netIncome, TotalRevenue = incomeResult.TotalRevenue,
                     TotalExpenses = incomeResult.TotalExpenses },
                 userId,
@@ -281,7 +281,7 @@ public class ClosingService : IClosingService
             foreach (var old in oldBalances)
             {
                 old.IsDeleted = true;
-                old.DeletedAt = DateTime.UtcNow;
+                old.DeletedAt = SystemTime.UtcNow;
                 _unitOfWork.AccountBalances.Update(old);
             }
 
@@ -292,7 +292,7 @@ public class ClosingService : IClosingService
             foreach (var oldEntry in oldEntries)
             {
                 oldEntry.IsDeleted = true;
-                oldEntry.DeletedAt = DateTime.UtcNow;
+                oldEntry.DeletedAt = SystemTime.UtcNow;
                 _unitOfWork.JournalEntries.Update(oldEntry);
             }
             await _unitOfWork.SaveChangesAsync();
@@ -845,7 +845,7 @@ public class ClosingService : IClosingService
             OldValues = oldValues != null ? System.Text.Json.JsonSerializer.Serialize(oldValues) : null,
             NewValues = newValues != null ? System.Text.Json.JsonSerializer.Serialize(newValues) : null,
             UserID = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _dbContext.AuditLogs.AddAsync(log);

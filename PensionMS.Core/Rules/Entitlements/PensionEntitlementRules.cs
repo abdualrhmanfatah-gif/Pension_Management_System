@@ -1,21 +1,39 @@
-using System.Linq.Expressions;
+using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.Entities;
 
 namespace PensionMS.Core.Rules.Entitlements;
 
-/// <summary>تواريخ الاستحقاق تقويمية؛ يوم البداية والنهاية مشمولان في السريان.</summary>
+/// <summary>قواعد إنشاء الاستحقاقات المالية وتصنيفها والتحقق من ترتيب الرتب.</summary>
 public static class PensionEntitlementRules
 {
     public sealed record CreationDecision(bool IsAllowed, string? Message, int? PreviousId, DateTime? PreviousEnd);
     public readonly record struct RankDecision(bool IsAllowed, string? Message);
     public readonly record struct ReadState(bool IsActive, string Status);
 
+    /// <summary>يحدد حالة الاستحقاق للشهر المرجعي: وجود سجل فعّال خلال الشهر يعني ساري؛ وإلا تُحدَّد الحالة
+    /// من وجود سجل مستقبلي أو أي سجل غير محذوف، أو تكون بلا استحقاق عند عدم وجود سجلات.</summary>
+    public static FinancialEntitlementSelectionState EvaluateSelectionState(
+        FinancialEntitlement? newestDuringMonth, bool hasUpcoming, bool hasAnyNonDeleted)
+    {
+        if (newestDuringMonth != null)
+            return FinancialEntitlementSelectionState.Active;
+        if (hasUpcoming)
+            return FinancialEntitlementSelectionState.Future;
+        return hasAnyNonDeleted
+            ? FinancialEntitlementSelectionState.Ended
+            : FinancialEntitlementSelectionState.None;
+    }
+
+    /// <summary>يصنف سجل الاستحقاق بالنسبة إلى شهر العرض: المختار ساري، وغير المختار مستقبلي إذا بدأ بعد الشهر،
+    /// ومنتهٍ إذا انتهى قبله، ومستبدل في الحالات الأخرى.</summary>
     public static ReadState EvaluateReadState(DateTime effectiveDate, DateTime? endDate,
         bool isSelected, DateOnly onDate)
     {
-        var day = onDate.ToDateTime(TimeOnly.MinValue);
-        return new(isSelected, isSelected ? "ساري" : effectiveDate.Date > day ? "مستقبلي" :
-            endDate.HasValue && endDate.Value.Date < day ? "منتهٍ" : "مستبدل");
+        var monthStart = new DateOnly(onDate.Year, onDate.Month, 1).ToDateTime(TimeOnly.MinValue);
+        var monthEnd = new DateOnly(onDate.Year, onDate.Month, DateTime.DaysInMonth(onDate.Year, onDate.Month))
+            .ToDateTime(TimeOnly.MinValue);
+        return new(isSelected, isSelected ? "ساري" : effectiveDate.Date > monthEnd ? "مستقبلي" :
+            endDate.HasValue && endDate.Value.Date < monthStart ? "منتهٍ" : "مستبدل");
     }
 
     public static RankDecision EvaluateSettlementRank(int? referenceLevel, int? targetLevel)
@@ -44,48 +62,4 @@ public static class PensionEntitlementRules
             previous == null ? null : previous.EffectiveDate.Date == day ? day : day.AddDays(-1));
     }
 
-    // Choose the latest start first, then examine its end. Filtering out ended rows
-    // before choosing could revive a pension superseded by an ended successor.
-    public static FinancialEntitlement? LatestStarted(IEnumerable<FinancialEntitlement> rows, DateOnly onDate) =>
-        rows.Where(e => !e.IsDeleted && e.EffectiveDate.Date <= onDate.ToDateTime(TimeOnly.MinValue))
-            .OrderByDescending(e => e.EffectiveDate.Date).ThenByDescending(e => e.EntitlementID).FirstOrDefault();
-
-    public static FinancialEntitlement? SelectOn(IEnumerable<FinancialEntitlement> rows, DateOnly onDate)
-    {
-        var row = LatestStarted(rows, onDate);
-        return row?.EndDate is { } end && end.Date < onDate.ToDateTime(TimeOnly.MinValue) ? null : row;
-    }
-
-    public static IQueryable<FinancialEntitlement> SelectOn(IQueryable<FinancialEntitlement> rows, DateOnly onDate)
-    {
-        var day = onDate.ToDateTime(TimeOnly.MinValue);
-        var started = rows.Where(e => !e.IsDeleted && e.EffectiveDate.Date <= day);
-        return started.Where(e => !started.Any(next => next.RetireeID == e.RetireeID &&
-            (next.EffectiveDate.Date > e.EffectiveDate.Date || next.EffectiveDate.Date == e.EffectiveDate.Date && next.EntitlementID > e.EntitlementID)))
-            .Where(e => e.EndDate == null || e.EndDate.Value.Date >= day);
-    }
-
-    public static Expression<Func<FinancialEntitlement, bool>> EffectiveOn(DateOnly onDate) =>
-        EffectiveDuring(onDate, onDate);
-
-    public static Expression<Func<FinancialEntitlement, bool>> EffectiveDuring(DateOnly fromDate, DateOnly throughDate)
-    {
-        var from = fromDate.ToDateTime(TimeOnly.MinValue);
-        var through = throughDate.ToDateTime(TimeOnly.MinValue);
-        return e => !e.IsDeleted && e.EffectiveDate.Date <= through &&
-            (!e.EndDate.HasValue || e.EndDate.Value.Date >= from);
-    }
-
-    public static Expression<Func<FinancialEntitlement, bool>> NotEndedOn(DateOnly onDate)
-    {
-        var day = onDate.ToDateTime(TimeOnly.MinValue);
-        return e => !e.IsDeleted && (!e.EndDate.HasValue || e.EndDate.Value.Date >= day);
-    }
-
-    public static bool AllEnded(IEnumerable<FinancialEntitlement> entitlements, DateOnly onDate)
-    {
-        var current = entitlements.Where(e => !e.IsDeleted).ToList();
-        var latest = current.OrderByDescending(e => e.EffectiveDate.Date).ThenByDescending(e => e.EntitlementID).FirstOrDefault();
-        return latest?.EndDate is { } end && end.Date < onDate.ToDateTime(TimeOnly.MinValue);
-    }
 }

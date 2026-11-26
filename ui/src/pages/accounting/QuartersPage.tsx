@@ -1,3 +1,4 @@
+import { currentYemenYear, formatYemenDate } from "@/lib/date";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Calendar, CheckCircle, ChevronDown, ChevronRight, Clock, Eye,RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -47,7 +48,7 @@ export function QuartersPage() {
   // Auto-select current year
   useEffect(() => {
     if (fiscalYears && fiscalYearID === null) {
-      const currentYear = new Date().getFullYear().toString();
+      const currentYear = currentYemenYear().toString();
       const match = fiscalYears.find((y) => y.yearName === currentYear);
       if (match) {
         setFiscalYearID(match.fiscalYearID);
@@ -149,7 +150,7 @@ export function QuartersPage() {
                   <div className="flex justify-between">
                     <span>المدة</span>
                     <span className="text-xs">
-                      {new Date(q.startDate).toLocaleDateString("ar-SA")} — {new Date(q.endDate).toLocaleDateString("ar-SA")}
+                      {formatYemenDate(q.startDate)} — {formatYemenDate(q.endDate)}
                     </span>
                   </div>
                   <Badge variant={q.isClosed ? "destructive" : "success"} className="w-full justify-center">
@@ -215,10 +216,10 @@ export function QuartersPage() {
                             <td className="p-3 font-medium">{period.periodName}</td>
                             <td className="p-3">{period.periodNumber}</td>
                             <td className="p-3 text-xs">
-                              {new Date(period.startDate).toLocaleDateString("ar-SA")}
+                              {formatYemenDate(period.startDate)}
                             </td>
                             <td className="p-3 text-xs">
-                              {new Date(period.endDate).toLocaleDateString("ar-SA")}
+                              {formatYemenDate(period.endDate)}
                             </td>
                             <td className="p-3">
                               <Badge variant={period.isClosed ? "destructive" : "success"}>

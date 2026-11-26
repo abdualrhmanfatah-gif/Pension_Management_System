@@ -7,6 +7,7 @@ using PensionMS.Core.Time;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Infrastructure.Helpers;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Services.Payroll;
 
@@ -32,7 +33,6 @@ public class PayrollGenerationService : IPayrollGenerationService
         var onDate = batch.BatchMonth == default
             ? YemenTime.LocalDate(new DateTimeOffset(DateTime.SpecifyKind(runAt, DateTimeKind.Utc)))
             : DateOnly.FromDateTime(batch.BatchMonth);
-        var periodEnd = new DateOnly(onDate.Year, onDate.Month, DateTime.DaysInMonth(onDate.Year, onDate.Month));
 
         var activeFiles = await _unitOfWork.RetirementFiles.Query()
             .AsNoTracking()
@@ -51,7 +51,7 @@ public class PayrollGenerationService : IPayrollGenerationService
             .Select(i => i.FileID).Distinct().ToListAsync();
 
         var retireeIds = activeFiles.Select(f => f.RetireeID).Distinct().ToList();
-        var monthlyEntitlements = await PensionEntitlementRules.SelectOn(_unitOfWork.FinancialEntitlements.Query(), periodEnd)
+        var monthlyEntitlements = await FinancialEntitlementQueries.SelectForMonth(_unitOfWork.FinancialEntitlements.Query(), onDate)
             .AsNoTracking().Where(e => retireeIds.Contains(e.RetireeID)).ToDictionaryAsync(e => e.RetireeID);
         foreach (var file in activeFiles)
         {

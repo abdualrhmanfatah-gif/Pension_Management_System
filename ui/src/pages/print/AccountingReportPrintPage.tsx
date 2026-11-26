@@ -36,6 +36,7 @@ import type {
   TrialBalanceItemDto,
   YearOverYearReportDto,
 } from "@/types/accounting";
+import { formatYemenDate } from "@/lib/date";
 
 /* ═══════════════════════════════════════════════════════════
    Helpers
@@ -122,7 +123,7 @@ const REPORT_REGISTRY: Record<string, ReportConfig<any>> = {
     pageSize: "A4",
     orientation: "landscape",
     buildRows: (data: JournalRegisterDto) => data.entries.map((entry: JournalRegisterItemDto) => [
-      { value: new Date(entry.entryDate).toLocaleDateString("ar-YE") },
+      { value: formatYemenDate(entry.entryDate) },
       { value: entry.entryNumber, className: "font-mono" },
       { value: entry.description, align: "start" },
       { value: entry.sourceModule === "Manual" ? "يدوي" : entry.sourceModule },
@@ -150,7 +151,7 @@ const REPORT_REGISTRY: Record<string, ReportConfig<any>> = {
     pageSize: "A4",
     orientation: "portrait",
     buildRows: (data: AccountStatementResultDto) => (data.items || []).map((item) => [
-      { value: new Date(item.entryDate).toLocaleDateString("ar-YE") },
+      { value: formatYemenDate(item.entryDate) },
       { value: item.entryNumber, className: "font-mono" },
       { value: item.description, align: "start" as const },
       { value: item.debit > 0 ? fc(item.debit) : "—" },
@@ -169,7 +170,7 @@ const REPORT_REGISTRY: Record<string, ReportConfig<any>> = {
     pageSize: "A4",
     orientation: "landscape",
     buildRows: (data: GeneralLedgerDto) => data.entries.map((entry) => [
-      { value: new Date(entry.entryDate).toLocaleDateString("ar-YE") },
+      { value: formatYemenDate(entry.entryDate) },
       { value: entry.entryNumber, className: "font-mono" },
       { value: entry.description, align: "start" as const },
       { value: entry.costCenterName || "—" },
@@ -200,7 +201,7 @@ const REPORT_REGISTRY: Record<string, ReportConfig<any>> = {
       { value: item.assetNumber, className: "font-mono" },
       { value: item.assetName, align: "start" as const },
       { value: item.categoryName || "—" },
-      { value: item.inServiceDate ? new Date(item.inServiceDate).toLocaleDateString("ar-YE") : "—" },
+      { value: item.inServiceDate ? formatYemenDate(item.inServiceDate) : "—" },
       { value: fc(item.acquiredCost) },
       { value: `${item.depreciationRate}%` },
       { value: fc(item.accumulatedDepreciation), color: chartColors.danger },
@@ -364,7 +365,7 @@ const REPORT_REGISTRY: Record<string, ReportConfig<any>> = {
     buildRows: (data: LiabilitiesReportDto) => (data.items || []).map((item) => [
       { value: item.accountCode, className: "font-mono" },
       { value: item.accountName, align: "start" as const },
-      { value: item.dueDate ? new Date(item.dueDate).toLocaleDateString("ar-YE") : "—" },
+      { value: item.dueDate ? formatYemenDate(item.dueDate) : "—" },
       { value: fc(item.amount), bold: true, color: chartColors.danger },
       { value: item.status || "—" },
     ]),
@@ -488,7 +489,7 @@ const REPORT_REGISTRY: Record<string, ReportConfig<any>> = {
     pageSize: "A4",
     orientation: "portrait",
     buildRows: (data: SubledgerReportResultDto) => (data.entries || []).map((item) => [
-      { value: new Date(item.entryDate).toLocaleDateString("ar-YE") },
+      { value: formatYemenDate(item.entryDate) },
       { value: item.entryNumber || "—" },
       { value: item.description || "", align: "start" as const },
       { value: item.debit > 0 ? fc(item.debit) : "—" },

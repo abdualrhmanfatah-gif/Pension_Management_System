@@ -11,6 +11,7 @@ import { Badge, CrudPageLayout, type CustomColumnDef, ErrorState } from "@/compo
 import { PROJECT_STATUS } from "@/constants";
 import { useCrudState } from "@/hooks";
 import { useHasPermission } from "@/stores/authStore";
+import { formatYemenDate } from "@/lib/date";
 
 interface PortfolioProjectsTabProps {
     portfolioId: number;
@@ -70,7 +71,7 @@ export function PortfolioProjectsTab({ portfolioId }: PortfolioProjectsTabProps)
         {
             key: "startDate",
             header: "تاريخ البدء",
-            render: (row) => <span className="text-sm font-mono">{new Date(row.startDate).toLocaleDateString("ar-YE")}</span>
+            render: (row) => <span className="text-sm font-mono">{formatYemenDate(row.startDate)}</span>
         },
         {
             key: "actions",

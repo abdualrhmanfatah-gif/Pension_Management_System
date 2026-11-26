@@ -44,7 +44,7 @@ public class ComplianceService : IComplianceService
         if (risk == null) return ApiResponse<bool>.Fail("حدث المخاطر غير موجود");
 
         risk.Status = RiskStatus.Resolved;
-        risk.ResolvedAt = DateTime.UtcNow;
+        risk.ResolvedAt = SystemTime.UtcNow;
         risk.ResolvedByUserId = resolvedByUserId;
         risk.ResolutionNotes = notes;
 

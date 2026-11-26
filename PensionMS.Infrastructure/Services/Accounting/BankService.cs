@@ -77,7 +77,7 @@ public class BankService : IBankService
             BankCode = dto.BankCode,
             AccountID = dto.AccountID,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.Banks.AddAsync(bank);
@@ -110,7 +110,7 @@ public class BankService : IBankService
         if (dto.BankCode != null) bank.BankCode = dto.BankCode;
         if (dto.AccountID.HasValue) bank.AccountID = dto.AccountID;
         if (dto.IsActive.HasValue) bank.IsActive = dto.IsActive.Value;
-        bank.UpdatedAt = DateTime.UtcNow;
+        bank.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.Banks.Update(bank);
         await _unitOfWork.SaveChangesAsync();
@@ -135,7 +135,7 @@ public class BankService : IBankService
         if (hasBatches)
         {
             bank.IsActive = false;
-            bank.UpdatedAt = DateTime.UtcNow;
+            bank.UpdatedAt = SystemTime.UtcNow;
             _unitOfWork.Banks.Update(bank);
             await _auditService.LogAsync(userId, "", "Deactivate", "Bank", id, oldValues, "Has dependencies - deactivated");
             await _unitOfWork.SaveChangesAsync();
@@ -157,7 +157,7 @@ public class BankService : IBankService
 
         var oldValues = bank.IsActive.ToString();
         bank.IsActive = !bank.IsActive;
-        bank.UpdatedAt = DateTime.UtcNow;
+        bank.UpdatedAt = SystemTime.UtcNow;
         _unitOfWork.Banks.Update(bank);
         await _unitOfWork.SaveChangesAsync();
 

@@ -35,6 +35,10 @@ test("display preserves dates and recognizes UTC and legacy Yemen wall times", (
     assert.equal(formatYemenDate("2026-09-21T21:30:00Z"), formatYemenDate("2026-09-22"));
     assert.equal(formatYemenDateTime("2026-09-21T21:30:00Z"), formatYemenDateTime("2026-09-22T00:30:00"));
     assert.equal(formatYemenDate("bad input"), "");
+    assert.equal(
+        formatYemenDate("2026-09-22", { year: "numeric" }),
+        new Intl.DateTimeFormat("ar-YE", { year: "numeric", calendar: "gregory", timeZone: "Asia/Aden" }).format(new Date("2026-09-22T00:00:00+03:00")),
+    );
 });
 
 test("display is identical across browser host timezones", () => {

@@ -18,5 +18,5 @@ public class DepreciationSchedule
     public DateTime? PostedDate { get; set; }
     public int? JournalEntryID { get; set; }
     public virtual JournalEntry? JournalEntry { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 }

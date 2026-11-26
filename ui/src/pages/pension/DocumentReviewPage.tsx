@@ -28,6 +28,7 @@ import {
 } from "@/components/ui";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import type { MissingDocumentInfo } from "@/types/retirement";
+import { formatYemenDate } from "@/lib/date";
 
 const pledgeSchema = z.object({
     deadline: z.string().min(1, "الموعد النهاي مطلوب"),
@@ -230,9 +231,7 @@ export function DocumentReviewPage() {
             render: (row: RetirementFileReportRow) => (
                 <span className="text-sm">
                     {row.retirementDate
-                        ? new Date(row.retirementDate).toLocaleDateString(
-                            "ar-SA"
-                        )
+                        ? formatYemenDate(row.retirementDate)
                         : "—"}
                 </span>
             ),

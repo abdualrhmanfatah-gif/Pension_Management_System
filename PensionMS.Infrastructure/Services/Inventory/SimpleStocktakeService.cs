@@ -40,7 +40,7 @@ public class SimpleStocktakeService : ISimpleStocktakeService
 
     public async Task<ApiResponse<SimpleStocktakeDto>> CreateStocktakeAsync(int userId)
     {
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         var fiscalYear = await _unitOfWork.FiscalYears.Query()
             .FirstOrDefaultAsync(y => !y.IsDeleted && y.StartDate <= now && y.EndDate >= now);
 
@@ -75,7 +75,7 @@ public class SimpleStocktakeService : ISimpleStocktakeService
         var stocktake = new SimpleStocktake
         {
             FiscalYearID = fiscalYearId,
-            StocktakeDate = DateTime.UtcNow,
+            StocktakeDate = SystemTime.UtcNow,
             Status = "InProgress",
             CreatedByUserID = userId,
             TotalItems = items.Count,
@@ -157,7 +157,7 @@ public class SimpleStocktakeService : ISimpleStocktakeService
         {
             stocktake.Status = "Adjusted";
             stocktake.CompletedByUserID = userId;
-            stocktake.CompletedAt = DateTime.UtcNow;
+            stocktake.CompletedAt = SystemTime.UtcNow;
             await _unitOfWork.SaveChangesAsync();
             return ApiResponse<JournalEntryDto>.Success(null, "لا توجد فروق للتسوية");
         }
@@ -222,7 +222,7 @@ public class SimpleStocktakeService : ISimpleStocktakeService
             });
         }
 
-        var periodId = await _journalEntry.GetPeriodIdForDateAsync(DateTime.UtcNow);
+        var periodId = await _journalEntry.GetPeriodIdForDateAsync(SystemTime.UtcNow);
         if (periodId <= 0)
             return ApiResponse<JournalEntryDto>.Fail("لا توجد فترة محاسبية مفتوحة لهذا التاريخ");
 
@@ -231,7 +231,7 @@ public class SimpleStocktakeService : ISimpleStocktakeService
         var journalEntryResult = await _journalEntry.CreateJournalEntryAsync(
             new CreateJournalEntryDto
             {
-                EntryDate = DateTime.UtcNow,
+                EntryDate = SystemTime.UtcNow,
                 PeriodID = periodId,
                 JournalEntryTypeID = stocktakeTypeId,
                 Description = $"تسوية جرد المخزون - فائض: {totalSurplus:N2} / عجز: {Math.Abs(totalDeficit):N2}",
@@ -255,14 +255,14 @@ public class SimpleStocktakeService : ISimpleStocktakeService
             if (items.TryGetValue(line.InventoryItemID, out var item))
             {
                 item.Quantity = line.PhysicalQuantity;
-                item.UpdatedAt = DateTime.UtcNow;
+                item.UpdatedAt = SystemTime.UtcNow;
             }
         }
 
         stocktake.Status = "Adjusted";
         stocktake.JournalEntryID = journalEntryResult.Data.JournalEntryID;
         stocktake.CompletedByUserID = userId;
-        stocktake.CompletedAt = DateTime.UtcNow;
+        stocktake.CompletedAt = SystemTime.UtcNow;
         stocktake.ItemsWithVariance = linesWithVariance.Count;
         stocktake.TotalVarianceValue = totalSurplus + totalDeficit; 
 
@@ -277,7 +277,7 @@ public class SimpleStocktakeService : ISimpleStocktakeService
 
     public async Task<SimpleStocktakeDto?> GetLatestStocktakeAsync()
     {
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         var fiscalYear = await _unitOfWork.FiscalYears. Query()
             .FirstOrDefaultAsync(y => !y.IsDeleted && y.StartDate <= now && y.EndDate >= now);
 

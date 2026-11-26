@@ -144,7 +144,7 @@
 | Record | Purpose |
 |--------|---------|
 | `FileStatus` | Status change log |
-| `FileSnapshot` | Immutable state snapshot (hash chain) |
+| `RetirementFiles.LastReviewedFileState` | Latest approved file state; not a versioned audit history |
 | `AuditLog` | General audit entry |
 
 ### AuditLog Fields

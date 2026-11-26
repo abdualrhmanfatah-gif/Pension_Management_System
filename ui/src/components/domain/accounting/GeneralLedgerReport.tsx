@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { chartColors } from "@/lib/chartColors";
 import { formatCurrency } from "@/lib/utils";
 import type { ChartOfAccountDto,GeneralLedgerDto, GeneralLedgerLineDto } from "@/types/accounting";
+import { formatYemenDate } from "@/lib/date";
 
 interface GeneralLedgerReportProps {
   fiscalYearId?: number;
@@ -68,7 +69,7 @@ export function GeneralLedgerReport({ fromDate: propFromDate, toDate: propToDate
   const chartContent = data ? (
     <ReportLineChart
       data={data.entries.map((e: GeneralLedgerLineDto) => ({
-        name: new Date(e.entryDate).toLocaleDateString('ar-SA', { month: 'short', day: 'numeric' }),
+        name: formatYemenDate(e.entryDate, { month: 'short', day: 'numeric' }),
         balance: e.runningBalance,
         debit: e.debit,
         credit: e.credit,
@@ -165,7 +166,7 @@ function GeneralLedgerTable({ data }: { data: GeneralLedgerDto }) {
         <tbody>
           {data.entries.map((entry, i) => (
             <tr key={i} className="border-t border-border hover:bg-muted/20">
-              <td className="p-2 text-xs">{new Date(entry.entryDate).toLocaleDateString("ar-SA")}</td>
+              <td className="p-2 text-xs">{formatYemenDate(entry.entryDate)}</td>
               <td className="p-2 font-mono text-xs ltr" dir="ltr">{entry.entryNumber}</td>
               {isParentAccount && (
                 <td className="p-2 text-xs">

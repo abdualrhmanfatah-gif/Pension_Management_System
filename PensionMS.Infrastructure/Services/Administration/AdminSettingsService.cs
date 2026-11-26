@@ -68,7 +68,7 @@ public class AdminSettingsService : IAdminSettingsService
 
         setting.SettingValue = dto.Value;
         setting.UpdatedByUserID = userId;
-        setting.UpdatedAt = DateTime.UtcNow;
+        setting.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.SystemSettings.Update(setting);
         await _unitOfWork.SaveChangesAsync();
@@ -88,7 +88,7 @@ public class AdminSettingsService : IAdminSettingsService
             Description = dto.Description,
             Category = dto.Category,
             UpdatedByUserID = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.SystemSettings.AddAsync(setting);

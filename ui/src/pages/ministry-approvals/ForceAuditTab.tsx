@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { type ForceAuditLogDto, ministryApi } from "@/api/ministry";
 import { Badge, Card, type CustomColumnDef, DataTable, ErrorState, Loader } from "@/components/ui";
+import { formatYemenDateTime } from "@/lib/date";
 
 interface ForceAuditTabProps {
     batchId: number;
@@ -69,7 +70,7 @@ export function ForceAuditTab({ batchId }: ForceAuditTabProps) {
             render: (row) => (
                 <div className="flex items-center gap-2 text-xs">
                     <Clock className="w-3 h-3 text-muted-foreground shrink-0" />
-                    <span>{new Date(row.actionDate).toLocaleString("ar-YE")}</span>
+                    <span>{formatYemenDateTime(row.actionDate)}</span>
                 </div>
             )
         },

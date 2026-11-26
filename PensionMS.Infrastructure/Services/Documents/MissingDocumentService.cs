@@ -42,7 +42,7 @@ public class MissingDocumentService : IMissingDocumentService
         var file = await queries.Files().FirstOrDefaultAsync(f => f.FileID == fileId && !f.IsDeleted);
         if (file == null) return;
         file.MissingDocumentsCount = summary.MissingCount;
-        file.UpdatedAt = DateTime.UtcNow;
+        file.UpdatedAt = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
     }
 
@@ -178,7 +178,7 @@ public class MissingDocumentService : IMissingDocumentService
             DocumentTypeID = dto.DocumentTypeID,
             Status         = MissingDocumentStatusConstants.Pending,
             Notes          = dto.Notes,
-            CreatedAt      = DateTime.UtcNow,
+            CreatedAt      = SystemTime.UtcNow,
             AgentID        = dto.AgentID,
             GuardianID     = dto.GuardianID,
             EntitledID     = dto.EntitledID
@@ -233,7 +233,7 @@ public class MissingDocumentService : IMissingDocumentService
             return ApiResponse<bool>.Fail("لا يمكن تسجيل التسليم دون وثيقة سارية وغير مرفوضة تخص المالك والملف نفسيهما");
 
         doc.Status      = MissingDocumentStatusConstants.Fulfilled;
-        doc.SubmittedAt = DateTime.UtcNow;
+        doc.SubmittedAt = SystemTime.UtcNow;
 
         _unitOfWork.MissingDocuments.Update(doc);
         await _unitOfWork.SaveChangesAsync();
@@ -262,7 +262,7 @@ public class MissingDocumentService : IMissingDocumentService
             return ApiResponse<bool>.Fail("لا يمكن حذف وثيقة ناقصة معفاة. يجب إلغاء الإعفاء أولاً.");
 
         doc.IsDeleted = true;
-        doc.DeletedAt = DateTime.UtcNow;
+        doc.DeletedAt = SystemTime.UtcNow;
         doc.DeletedByUserID = userId;
         await _unitOfWork.SaveChangesAsync();
         await RefreshComplianceCacheAsync(doc.FileID);

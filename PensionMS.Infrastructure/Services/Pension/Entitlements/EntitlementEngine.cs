@@ -79,13 +79,13 @@ public class EntitlementEngine : IEntitlementEngine
             switch (change.StopDateChange)
             {
                 case EntitledPersonRules.AutomaticStopDateChange.SetUtcNow:
-                    ep.StopDate = DateTime.UtcNow;
+                    ep.StopDate = SystemTime.UtcNow;
                     break;
                 case EntitledPersonRules.AutomaticStopDateChange.Clear:
                     ep.StopDate = null;
                     break;
             }
-            if (change.RefreshUpdatedAt) ep.UpdatedAt = DateTime.UtcNow;
+            if (change.RefreshUpdatedAt) ep.UpdatedAt = SystemTime.UtcNow;
             if (!change.IsActive) await DeactivateLinkedAgentsAndRecipientsAsync(entitledId);
             await _unitOfWork.SaveChangesAsync();
         }
@@ -100,7 +100,7 @@ public class EntitlementEngine : IEntitlementEngine
         foreach (var a in agents)
         {
             a.IsActive = false;
-            a.UpdatedAt = DateTime.UtcNow;
+            a.UpdatedAt = SystemTime.UtcNow;
         }
 
         await PensionMS.Infrastructure.Helpers.RecipientScope.EndForEntitledAsync(_unitOfWork, entitledId);
@@ -110,7 +110,7 @@ public class EntitlementEngine : IEntitlementEngine
     {
         var rows = await _unitOfWork.MissingDocuments.Query().AsNoTracking()
             .Where(m => m.FileID == person.FileID && m.EntitledID == person.EntitledID && !m.IsDeleted).ToListAsync();
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         var pledges = (await _unitOfWork.DocumentPledges.Query().AsNoTracking()
             .Where(p => p.FileID == person.FileID && !p.IsDeleted && p.Deadline > now &&
                 p.Status != PledgeStatusConstants.Expired && p.Status != PledgeStatusConstants.Fulfilled)

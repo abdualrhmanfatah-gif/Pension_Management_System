@@ -43,6 +43,7 @@ import { useApiMutation } from "@/hooks";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { cn } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
+import { formatYemenDate } from "@/lib/date";
 
 type ViewMode = "batches" | "all-items";
 
@@ -257,7 +258,7 @@ export function MinistryReferralsPage() {
             render: (row: MinistryApprovalBatchDto) => (
                 <span className="text-sm">
                     {row.batchDate
-                        ? new Date(row.batchDate).toLocaleDateString("ar-SA")
+                        ? formatYemenDate(row.batchDate)
                         : "—"}
                 </span>
             ),
@@ -268,7 +269,7 @@ export function MinistryReferralsPage() {
             render: (row: MinistryApprovalBatchDto) => (
                 <span className="text-sm">
                     {row.receivedDate
-                        ? new Date(row.receivedDate).toLocaleDateString("ar-SA")
+                        ? formatYemenDate(row.receivedDate)
                         : "—"}
                 </span>
             ),
@@ -348,7 +349,7 @@ export function MinistryReferralsPage() {
             <div className="text-xs text-muted-foreground space-y-1">
                 <div className="flex justify-between">
                     <span>التاريخ:</span>
-                    <span>{row.batchDate ? new Date(row.batchDate).toLocaleDateString("ar-SA") : "—"}</span>
+                    <span>{row.batchDate ? formatYemenDate(row.batchDate) : "—"}</span>
                 </div>
                 <div className="flex justify-between">
                     <span>العدد:</span>
@@ -436,9 +437,7 @@ export function MinistryReferralsPage() {
             render: (row: MinistryApprovalItemDto) => (
                 <span className="text-sm">
                     {row.enrollmentDate
-                        ? new Date(row.enrollmentDate).toLocaleDateString(
-                            "ar-SA"
-                        )
+                        ? formatYemenDate(row.enrollmentDate)
                         : "—"}
                 </span>
             ),
@@ -449,9 +448,7 @@ export function MinistryReferralsPage() {
             render: (row: MinistryApprovalItemDto) => (
                 <span className="text-sm">
                     {row.retirementDate
-                        ? new Date(row.retirementDate).toLocaleDateString(
-                            "ar-SA"
-                        )
+                        ? formatYemenDate(row.retirementDate)
                         : "—"}
                 </span>
             ),
@@ -794,7 +791,7 @@ export function MinistryReferralsPage() {
         return (
             <CrudPageLayout
                 title={`بنود الكشف: ${selectedBatch.batchNumber}`}
-                description={`تاريخ الكشف: ${new Date(selectedBatch.batchDate).toLocaleDateString("ar-SA")} — العدد: ${selectedBatch.totalCount}`}
+                description={`تاريخ الكشف: ${formatYemenDate(selectedBatch.batchDate)} — العدد: ${selectedBatch.totalCount}`}
                 icon={<ClipboardList className="w-6 h-6" />}
                 columns={itemColumns}
                 data={filteredItems}

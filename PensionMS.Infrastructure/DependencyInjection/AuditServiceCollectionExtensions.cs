@@ -11,7 +11,6 @@ public static class AuditServiceCollectionExtensions
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<ILoginHistoryService, LoginHistoryService>();
         services.AddScoped<IImmutableAuditService, ImmutableAuditService>();
-        services.AddScoped<ISnapshotService, SnapshotService>();
         return services;
     }
 }

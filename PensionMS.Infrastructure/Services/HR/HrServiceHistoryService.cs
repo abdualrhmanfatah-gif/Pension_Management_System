@@ -102,7 +102,7 @@ public class HrServiceHistoryService : IHrServiceHistoryService
             Summary = dto.Summary,
             SourceEntityType = dto.SourceEntityType,
             SourceEntityId = dto.SourceEntityId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.ServiceHistoryEvents.AddAsync(ev);

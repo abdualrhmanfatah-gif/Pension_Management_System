@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import api from "@/api/axios";
 import { Badge, Card, type CustomColumnDef, DataTable, ErrorState, Heading, LoadingIndicator } from "@/components/ui";
+import { formatYemenDateTime } from "@/lib/date";
 
 // ─── Types ─────────────────────────────────────────────
 
@@ -61,7 +62,7 @@ export function PropertyActivityLogTab({ propertyId }: PropertyActivityLogTabPro
             render: (row) => (
                 <div className="flex items-center gap-2 text-xs font-mono">
                     <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                    <span>{new Date(row.createdAt).toLocaleString("ar-YE")}</span>
+                    <span>{formatYemenDateTime(row.createdAt)}</span>
                 </div>
             )
         },

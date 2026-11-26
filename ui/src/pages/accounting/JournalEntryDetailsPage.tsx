@@ -8,6 +8,7 @@ import { JournalEntryPostDialog, JournalEntryReverseDialog } from "@/components/
 import { Button, Card, type CustomColumnDef, DataTable, ErrorState, Heading, PageLayout, Skeleton, StatusBadge,StickyHeader } from "@/components/ui";
 import { JOURNAL_STATUS } from "@/constants";
 import { JOURNAL_ENTRY_STATUS } from "@/constants/statusConfigs";
+import { formatYemenDate, formatYemenDateTime} from "@/lib/date";
 import { formatCurrency } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
 
@@ -88,7 +89,7 @@ export function JournalEntryDetailsPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div>
             <span className="text-xs text-muted-foreground">التاريخ</span>
-            <p className="font-medium">{new Date(entry.entryDate).toLocaleDateString("ar-SA")}</p>
+            <p className="font-medium">{formatYemenDate(entry.entryDate)}</p>
           </div>
           <div>
             <span className="text-xs text-muted-foreground">الفترة</span>
@@ -110,7 +111,7 @@ export function JournalEntryDetailsPage() {
               </div>
               <div>
                 <span className="text-xs text-muted-foreground">تاريخ الترحيل</span>
-                <p className="font-medium">{entry.postedAt ? new Date(entry.postedAt).toLocaleString("ar-SA") : "—"}</p>
+                <p className="font-medium">{entry.postedAt ? formatYemenDateTime(entry.postedAt) : "—"}</p>
               </div>
             </>
           )}

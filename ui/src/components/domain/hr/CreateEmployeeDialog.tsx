@@ -5,6 +5,7 @@ import { Briefcase, Camera,FileText, MapPin, Shield, User } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { Controller, type Resolver,type SubmitHandler, useForm, useWatch } from "react-hook-form";
 import * as z from "zod";
+import { todayYemen } from "@/lib/date";
 
 import { type CreateEmployeeDto, type EmployeeDetailsDto,hrApi } from "@/api/hr";
 import { 
@@ -94,7 +95,7 @@ export function CreateEmployeeDialog({ open, onOpenChange, onSaved, employeeId }
       jobTitleID: "",
       employmentStatusID: "",
       gender: "1",
-      hireDate: new Date().toISOString().split("T")[0],
+      hireDate: todayYemen(),
       phone: "",
       address: "",
       birthPlace: "",

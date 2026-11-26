@@ -63,7 +63,7 @@ public class ImmutableAuditService : IImmutableAuditService
                 IpAddress = ipAddress,
                 PreviousHash = previousHash,
                 CorrelationId = correlationId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
 
             // حساب التجزئة: SHA256(PreviousHash + ActorId + Action + EntityType + EntityId + Timestamp)

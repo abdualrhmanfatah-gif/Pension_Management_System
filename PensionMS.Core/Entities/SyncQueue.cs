@@ -27,5 +27,5 @@ public class SyncQueue
     public string? ErrorMessage { get; set; }
     public int RetryCount { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 }

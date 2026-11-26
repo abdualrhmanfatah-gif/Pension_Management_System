@@ -143,7 +143,7 @@ export function SalaryRecipientFormDialog({
             initialValues={{
                 recipientType: "متقاعد",
                 retireeID: retireeId,
-                startDate: new Date().toISOString().split("T")[0],
+                startDate: todayYemen(),
             }}
         >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-2 text-start">

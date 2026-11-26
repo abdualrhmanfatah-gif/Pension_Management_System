@@ -19,6 +19,7 @@ import {
   Textarea, 
 } from "@/components/ui";
 import { useApiMutation } from "@/hooks";
+import { todayYemen } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
 // ─── Validation Schema ─────────────────────────────────
@@ -96,7 +97,7 @@ export function MissingDocActionDialog({
                     fileID: fileId,
                     missingDocumentIDs: [missingId],
                     directiveSource: values.exemptionSource,
-                    exemptionDate: new Date().toISOString(),
+                    exemptionDate: todayYemen(),
                 });
                 if (values.file && eRes.data.data) {
                     const formData = new FormData();

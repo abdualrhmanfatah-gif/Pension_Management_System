@@ -112,7 +112,7 @@ public class FinancialEntitlementCreationSqlTests(SqlTestDatabase database) : IC
             Assert.Equal(90000m, effect.Amount);
             Assert.Equal(new DateTime(2020, 1, 1), effect.EffectiveDate);
             Assert.Equal(originalRank, effect.RankID);
-            Assert.Equal(originalRank, (await verify.RetirementFiles.SingleAsync(f => f.RetireeID == id)).RankID);
+            Assert.Equal(originalRank, (await verify.FinancialEntitlements.SingleAsync(e => e.RetireeID == id)).RankID);
         }
     }
 

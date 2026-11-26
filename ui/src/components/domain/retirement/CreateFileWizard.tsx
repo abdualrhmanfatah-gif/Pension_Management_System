@@ -16,7 +16,6 @@ import { useNavigate } from "react-router-dom";
 
 import api from "@/api/axios";
 
-import { ranksApi } from "@/api/ranks";
 
 import { lookupApi } from "@/api/pension";
 
@@ -304,18 +303,6 @@ export function CreateFileWizard({ onSuccess, onCancel, onCreated, initialRetire
 
     });
 
-    const { data: ranks = [] } = useQuery({
-
-        queryKey: ["lookups", "ranks"],
-
-        queryFn: () => ranksApi.getAll(),
-
-        enabled: mode === "edit",
-
-        staleTime: 5 * 60 * 1000,
-
-    });
-
     const { data: branches = [] } = useQuery({
 
         queryKey: ["lookups", "branches"],
@@ -356,7 +343,7 @@ export function CreateFileWizard({ onSuccess, onCancel, onCreated, initialRetire
 
         queryFn: async ({ signal }) => {
 
-            const res = await api.get<{ data: { notes?: string | null; rankID?: number | null; branchID?: number | null } }>(`/retirement-files/${fileId}`, { signal });
+            const res = await api.get<{ data: { notes?: string | null; branchID?: number | null } }>(`/retirement-files/${fileId}`, { signal });
 
             return res.data.data;
 
@@ -388,7 +375,6 @@ export function CreateFileWizard({ onSuccess, onCancel, onCreated, initialRetire
 
                 ...mapRetireeToForm(prefillData, editFileData.notes ?? f.notes, initialRetireeName),
 
-                rankID: editFileData.rankID != null ? String(editFileData.rankID) : f.rankID,
 
                 branchID: editFileData.branchID != null ? String(editFileData.branchID) : f.branchID,
 
@@ -1532,22 +1518,6 @@ export function CreateFileWizard({ onSuccess, onCancel, onCreated, initialRetire
                             <FormSection title="بيانات الرتبة والفرع" icon={Briefcase} className="mt-5">
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-
-                                    <FormField label="الرتبة">
-
-                                        <NativeSelect
-
-                                            options={ranks.map((r) => ({ value: r.rankID.toString(), label: r.rankName }))}
-
-                                            value={form.rankID}
-
-                                            onChange={(val) => patchForm((f) => ({ ...f, rankID: val }))}
-
-                                            placeholder="اختر الرتبة..."
-
-                                        />
-
-                                    </FormField>
 
                                     <FormField label="الفرع">
 

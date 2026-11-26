@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { formatYemenDate, todayYemen } from "@/lib/date";
 import {
     AlertTriangle,
     Ban,
@@ -97,14 +98,14 @@ export function AnnualBookReviewPage() {
             item.recipientName || "",
             item.militaryNumber || "",
             item.status || "",
-            item.expiryDate ? new Date(item.expiryDate).toLocaleDateString("ar-SA") : "",
+            item.expiryDate ? formatYemenDate(item.expiryDate) : "",
         ]);
         const csvContent = [headers, ...rows].map((row) => row.join(",")).join("\n");
         const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `payment-books-${new Date().toISOString().split("T")[0]}.csv`;
+        link.download = `payment-books-${todayYemen()}.csv`;
         link.click();
         URL.revokeObjectURL(url);
     };
@@ -158,7 +159,7 @@ export function AnnualBookReviewPage() {
             header: "تاريخ الإصدار",
             render: (row: PaymentBookReview) => (
                 <span className="text-sm">
-                    {row.issueDate ? new Date(row.issueDate).toLocaleDateString("ar-SA") : "—"}
+                    {row.issueDate ? formatYemenDate(row.issueDate) : "—"}
                 </span>
             ),
         },
@@ -170,7 +171,7 @@ export function AnnualBookReviewPage() {
                 return (
                     <div className="flex items-center gap-1">
                         <span className="text-sm">
-                            {row.expiryDate ? new Date(row.expiryDate).toLocaleDateString("ar-SA") : "—"}
+                            {row.expiryDate ? formatYemenDate(row.expiryDate) : "—"}
                         </span>
                         {isExpiring && (
                             <span title={`باقي ${row.daysUntilExpiry} يوم`}><AlertTriangle className="w-3 h-3 text-amber-500" /></span>
@@ -354,13 +355,13 @@ export function AnnualBookReviewPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <InfoPair
                                     label="تاريخ الإصدار"
-                                    value={selected.issueDate ? new Date(selected.issueDate).toLocaleDateString("ar-SA") : null}
+                                    value={selected.issueDate ? formatYemenDate(selected.issueDate) : null}
                                     icon={<CalendarDays className="w-4 h-4 text-primary" />}
                                 />
                                 <div className="space-y-2">
                                     <InfoPair
                                         label="تاريخ الانتهاء"
-                                        value={selected.expiryDate ? new Date(selected.expiryDate).toLocaleDateString("ar-SA") : null}
+                                        value={selected.expiryDate ? formatYemenDate(selected.expiryDate) : null}
                                         icon={<CalendarDays className="w-4 h-4 text-primary" />}
                                     />
                                     {selected.isExpiringSoon && selected.daysUntilExpiry !== null && (

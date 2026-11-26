@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { AlertTriangle, FileText, ListFilter, ShieldAlert } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -57,7 +58,7 @@ export function RiskAssessmentDialog({
             riskDescription: "",
             mitigationPlan: "",
             responsiblePerson: "",
-            assessedDate: new Date().toISOString().split("T")[0],
+            assessedDate: todayYemen(),
         }), []),
     });
 

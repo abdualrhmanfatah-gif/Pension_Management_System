@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { Calendar, Coins, FileText, Hash, Network, Package,Plus, StickyNote, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 import { type Resolver, useFieldArray, useForm } from "react-hook-form";
@@ -86,7 +87,7 @@ export function InventoryBulkTransactionFormDialog({ open, onOpenChange, onSaved
             transactionType: presetType ?? 0, currency: "SAR",
             withdrawalOrderNumber: "", invoiceNumber: "",
             referenceNumber: "", reason: "",
-            transactionDate: new Date().toISOString().split('T')[0],
+            transactionDate: todayYemen(),
             items: [{ inventoryItemID: 0, quantity: 1, unitCost: null }],
         },
     });
@@ -101,7 +102,7 @@ export function InventoryBulkTransactionFormDialog({ open, onOpenChange, onSaved
         transactionType: presetType ?? 0, currency: "SAR",
         withdrawalOrderNumber: "", invoiceNumber: "",
         referenceNumber: "", reason: "",
-        transactionDate: new Date().toISOString().split('T')[0],
+        transactionDate: todayYemen(),
         items: [{ inventoryItemID: 0, quantity: 1, unitCost: null }],
     }), [presetType]);
 

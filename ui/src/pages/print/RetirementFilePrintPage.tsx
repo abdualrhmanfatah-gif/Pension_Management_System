@@ -1,3 +1,4 @@
+import { currentYemenYear } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Printer } from "lucide-react";
 import { useNavigate,useParams } from "react-router-dom";
@@ -101,7 +102,7 @@ export function RetirementFilePrintPage() {
 
             <div className="w-full flex justify-center">
                 <PrintLayout
-                    reportNumber={`FILE-${fileId}-${new Date().getFullYear()}`}
+                    reportNumber={`FILE-${fileId}-${currentYemenYear()}`}
                     attachments={`ملف التقاعد رقم ${fileId}`}
                     config={{ sectionTitle: "إدارة المعاشات" }}
                 >
@@ -116,7 +117,8 @@ export function RetirementFilePrintPage() {
                         entitled={entitled.map((e: any) => ({ ...e, nationalID: e.nationalID ?? undefined }))}
                         agents={agents.map((a: any) => ({ ...a, nationalID: a.nationalID ?? undefined }))}
                         guardians={guardians.map((g: any) => ({ ...g, nationalID: g.nationalID ?? undefined }))}
-                        financial={financial}
+                        financial={financial?.state === "Active" ? financial.entitlement : null}
+                        financialEntitlementState={financial?.state ?? "None"}
                         recipients={recipients}
                         paymentBooks={paymentBooks}
                     />

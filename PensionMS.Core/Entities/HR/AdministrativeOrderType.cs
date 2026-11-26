@@ -11,7 +11,7 @@ public class AdministrativeOrderType : ISoftDeletable
     public bool IsActive { get; set; } = true;
     public bool GeneratesServiceHistory { get; set; } = true;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

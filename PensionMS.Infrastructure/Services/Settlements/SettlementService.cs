@@ -101,13 +101,13 @@ public class SettlementService : ISettlementService
         var batch = new SettlementsBatch
         {
             BatchNumber = dto.BatchNumber,
-            ReceivedDate = dto.ReceivedDate ?? DateTime.UtcNow,
+            ReceivedDate = dto.ReceivedDate ?? SystemTime.UtcNow,
             Description = dto.Description,
             CreatedByUserID = userId,
             Status = BatchStatusConstants.New,
             TotalCount = 0,
             TotalAmount = 0,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.SettlementsBatches.AddAsync(batch);
@@ -201,11 +201,11 @@ public class SettlementService : ISettlementService
             decision = new SettlementDecision
             {
                 DecisionNumber = dto.DecisionNumber,
-                DecisionDate = dto.DecisionDate ?? DateTime.UtcNow,
+                DecisionDate = dto.DecisionDate ?? SystemTime.UtcNow,
                 DecisionType = dto.DecisionType,
                 Notes = dto.Notes,
                 CreatedByUserID = userId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.SettlementDecisions.AddAsync(decision);
             await _unitOfWork.SaveChangesAsync();
@@ -414,7 +414,7 @@ public class SettlementService : ISettlementService
                     ProcessedRankID = processedRank.RankID,
                     DecisionID = decision.DecisionID,
                     Notes = null,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = SystemTime.UtcNow,
                     CreatedByUserID = userId
                 };
 
@@ -582,7 +582,7 @@ public class SettlementService : ISettlementService
             return ApiResponse<bool>.Fail("لا يمكن اعتماد كشف يحتوي على أخطاء استيراد لم تُعالج");
 
         batch.Status = BatchStatusConstants.Approved;
-        batch.UpdatedAt = DateTime.UtcNow;
+        batch.UpdatedAt = SystemTime.UtcNow;
         _unitOfWork.SettlementsBatches.Update(batch);
 
         // Accounting: end-of-service compensation entry
@@ -662,13 +662,13 @@ public class SettlementService : ISettlementService
         var batch = new SettlementsBatch
         {
             BatchNumber = batchNumber,
-            ReceivedDate = dto.DecisionDate ?? DateTime.UtcNow,
+            ReceivedDate = dto.DecisionDate ?? SystemTime.UtcNow,
             Description = $"كشف القرار {dto.DecisionNumber}",
             CreatedByUserID = userId,
             Status = BatchStatusConstants.New,
             TotalCount = 0,
             TotalAmount = 0,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
         await _unitOfWork.SettlementsBatches.AddAsync(batch);
 
@@ -739,11 +739,11 @@ public class SettlementService : ISettlementService
         var decision = new SettlementDecision
         {
             DecisionNumber = dto.DecisionNumber,
-            DecisionDate = dto.DecisionDate ?? DateTime.UtcNow,
+            DecisionDate = dto.DecisionDate ?? SystemTime.UtcNow,
             DecisionType = dto.DecisionType,
             Notes = dto.Notes,
             CreatedByUserID = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.SettlementDecisions.AddAsync(decision);
@@ -752,7 +752,7 @@ public class SettlementService : ISettlementService
         foreach (var item in items)
         {
             item.DecisionID = decision.DecisionID;
-            item.UpdatedAt = DateTime.UtcNow;
+            item.UpdatedAt = SystemTime.UtcNow;
             item.UpdatedByUserID = userId;
             _unitOfWork.SettlementItems.Update(item);
         }
@@ -823,7 +823,7 @@ public class SettlementService : ISettlementService
             return ApiResponse<bool>.Fail("لا يمكن تنفيذ التسوية: الرقم العسكري لا يطابق المتقاعد");
         if (item.RetireeID.HasValue && item.RetireeID != retireeId)
             return ApiResponse<bool>.Fail("التسوية مرتبطة بمتقاعد آخر");
-        var appliedAt = DateTime.UtcNow;
+        var appliedAt = SystemTime.UtcNow;
         var financial = await _financialEntitlementService.ApplySettlementAsync(itemId, retireeId, userId, appliedAt);
         if (!financial.IsSuccess) return ApiResponse<bool>.Fail(financial.Message!);
         if (financial.Data!.IsReplay) return ApiResponse<bool>.Success(true, "التسوية منفذة وأثرها المالي مثبت؛ لم يتغير السجل");

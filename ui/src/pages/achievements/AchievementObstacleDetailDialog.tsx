@@ -28,6 +28,7 @@ import type {
     TrackingCommentDto,
     TrackingStatus,
 } from "@/types/achievementObstacle";
+import { formatYemenDate } from "@/lib/date";
 
 // -----------------------------------------------------------------------------
 // Constants
@@ -268,18 +269,14 @@ export function AchievementObstacleDetailDialog({
 
                                     <SummaryItem
                                         label="تاريخ الإنشاء"
-                                        value={new Date(
-                                            record.createdAt
-                                        ).toLocaleDateString("ar-YE")}
+                                        value={formatYemenDate(record.createdAt)}
                                         
                                     />
 
                                     {record.updatedAt && (
                                         <SummaryItem
                                             label="آخر تعديل"
-                                            value={new Date(
-                                                record.updatedAt
-                                            ).toLocaleDateString("ar-YE")}
+                                            value={formatYemenDate(record.updatedAt)}
                                             
                                         />
                                     )}
@@ -345,11 +342,7 @@ export function AchievementObstacleDetailDialog({
                                                             comment.createdByUsername
                                                         }{" "}
                                                         —{" "}
-                                                        {new Date(
-                                                            comment.createdAt
-                                                        ).toLocaleDateString(
-                                                            "ar-YE"
-                                                        )}
+                                                        {formatYemenDate(comment.createdAt)}
                                                     </Text>
                                                 </div>
                                             )

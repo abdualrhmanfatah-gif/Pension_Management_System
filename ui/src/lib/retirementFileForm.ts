@@ -23,7 +23,6 @@ export interface FormState {
     address: string;
     phone: string;
     /** حقول الملف (PUT فقط) — لا تُرسل فارغة. */
-    rankID: string;
     branchID: string;
     personalPhoto: File | null;
     idDocument: File | null;
@@ -51,7 +50,6 @@ export const initialFormState: FormState = {
     city: "",
     address: "",
     phone: "",
-    rankID: "",
     branchID: "",
     personalPhoto: null,
     idDocument: null,
@@ -103,7 +101,6 @@ export function toDraft(form: FormState): DraftFields {
         city: form.city,
         address: form.address,
         phone: form.phone,
-        rankID: form.rankID,
         branchID: form.branchID,
         notes: form.notes,
     };
@@ -316,7 +313,6 @@ export function buildFormData(form: FormState, includeLifeStatus = true): FormDa
     data.append("city", form.city);
     data.append("address", form.address);
     data.append("phone", form.phone);
-    if (form.rankID) data.append("rankID", form.rankID);
     if (form.branchID) data.append("branchID", form.branchID);
     if (form.personalPhoto) data.append("personalPhoto", form.personalPhoto);
     if (form.idDocument) data.append("idDocument", form.idDocument);

@@ -1,11 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using PensionMS.Core.Constants;
 using PensionMS.Core.Rules.Entitlements;
+using PensionMS.Core.Rules.RetirementFiles;
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.DTOs.RetirementFiles;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.DTOs.Financial;
+using PensionMS.Core.Time;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 
@@ -46,13 +50,23 @@ public class FileStatusService : IFileStatusService
             var file = await queries.Query(_unitOfWork.RetirementFiles).FirstOrDefaultAsync(e => e.FileID == id);
             if (file == null || file.IsDeleted) return ApiResponse<bool>.Fail("الملف غير موجود");
             await _unitOfWork.RetirementFiles.ReloadAsync(file);
-            if (file.StatusID != FileStatusConstants.Active || file.ReviewStatus != FileReviewStatus.Approved)
+            if (!RetirementFileStatusRules.CanTransition(file.StatusID ?? 0,
+                    FileStatusConstants.EntitlementEnded, file.ReviewStatus))
                 return ApiResponse<bool>.Fail("يجب اعتماد المراجعة قبل إنهاء استحقاق الملف");
-            var now = DateTime.UtcNow;
-            var periods = await queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking()
-                .Where(e => e.RetireeID == file.RetireeID && !e.IsDeleted).ToListAsync();
-            if (!PensionEntitlementRules.AllEnded(periods, Core.Time.YemenTime.Today))
-                return ApiResponse<bool>.Fail("لا يمكن إنهاء الملف ما دامت هناك استحقاقات مالية لم تنتهِ");
+            var now = SystemTime.UtcNow;
+            var evaluationDate = YemenTime.LocalDate(new DateTimeOffset(now));
+            var periods = queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking()
+                .Where(e => e.RetireeID == file.RetireeID);
+            var state = await EvaluateEntitlementStateAsync(periods, evaluationDate);
+            if (!RetirementFileStatusRules.CanTransition(file.StatusID ?? 0,
+                    FileStatusConstants.EntitlementEnded, file.ReviewStatus, state))
+                return ApiResponse<bool>.Fail(state switch
+                {
+                    FinancialEntitlementSelectionState.Active => "لا يمكن إنهاء الملف ما دام الاستحقاق المالي ساريًا",
+                    FinancialEntitlementSelectionState.Future => "لا يمكن إنهاء الملف لوجود استحقاق مالي مستقبلي",
+                    FinancialEntitlementSelectionState.None => "لا يمكن إنهاء الملف لعدم وجود استحقاق مالي",
+                    _ => throw new ArgumentOutOfRangeException()
+                });
             file.StatusID = FileStatusConstants.EntitlementEnded;
             file.ClosedDate = now;
             file.StatusReason = reason;
@@ -78,9 +92,17 @@ public class FileStatusService : IFileStatusService
             return ApiResponse<List<FileStatusDto>>.Fail("الملف غير موجود");
 
         var currentStatusId = file.StatusID ?? 0;
-        var allowedTransitions = GetAllowedTransitions(currentStatusId);
-        if (file.ReviewStatus == FileReviewStatus.PendingReview)
-            allowedTransitions.Clear();
+        FinancialEntitlementSelectionState? financialState = null;
+        if (currentStatusId == FileStatusConstants.Active && file.ReviewStatus == FileReviewStatus.Approved)
+        {
+            var now = SystemTime.UtcNow;
+            var evaluationDate = YemenTime.LocalDate(new DateTimeOffset(now));
+            var periods = queries.Query(_unitOfWork.FinancialEntitlements).AsNoTracking()
+                .Where(e => e.RetireeID == file.RetireeID);
+            financialState = await EvaluateEntitlementStateAsync(periods, evaluationDate);
+        }
+        var allowedTransitions = RetirementFileStatusRules.GetAllowedTransitions(currentStatusId,
+            file.ReviewStatus, financialState);
 
         if (allowedTransitions.Count == 0)
             return ApiResponse<List<FileStatusDto>>.Success(new List<FileStatusDto>());
@@ -128,14 +150,14 @@ public class FileStatusService : IFileStatusService
     // PRIVATE HELPERS
     // ═══════════════════════════════════════
 
-    /// <summary>
-    /// مصفوفة التحولات المسموحة لحالات الملف
-    /// </summary>
-    internal static HashSet<int> GetAllowedTransitions(int currentStatus) => currentStatus switch
+    private static async Task<FinancialEntitlementSelectionState> EvaluateEntitlementStateAsync(
+        IQueryable<FinancialEntitlement> periods, DateOnly evaluationDate)
     {
-        FileStatusConstants.New => new() { FileStatusConstants.Pending },
-        FileStatusConstants.Active => new() { FileStatusConstants.EntitlementEnded },
-        _ => new()
-    };
+        var selected = await FinancialEntitlementQueries.SelectForMonth(periods, evaluationDate).FirstOrDefaultAsync();
+        var dates = await periods.Where(e => !e.IsDeleted).Select(e => e.EffectiveDate).ToListAsync();
+        var monthEnd = FinancialEntitlementQueries.MonthOf(evaluationDate).Through.ToDateTime(TimeOnly.MinValue);
+        return PensionEntitlementRules.EvaluateSelectionState(selected,
+            dates.Any(e => e.Date > monthEnd), dates.Count > 0);
+    }
 
 }

@@ -40,7 +40,7 @@ public class InvestmentProject : ISoftDeletable
     public DateTime StartDate { get; set; }
     public DateTime? EndDate { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

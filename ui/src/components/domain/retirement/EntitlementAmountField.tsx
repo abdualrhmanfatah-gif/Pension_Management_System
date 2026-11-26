@@ -25,7 +25,7 @@ export function EntitlementAmountField({ retireeId, value, onChange, onBlur, inp
         queryFn: () => financialEntitlementsApi.getActive(retireeId!).then(response => response.data),
         enabled: !!retireeId,
     });
-    const pensionAmount = data?.amount;
+    const pensionAmount = data?.state === "Active" ? data.entitlement?.amount : undefined;
     const hasPension = pensionAmount != null && pensionAmount > 0;
     const savedAmount = hasPension && savedSharePercent != null
         ? (pensionAmount * savedSharePercent / 100).toFixed(2) : "";
@@ -53,8 +53,9 @@ export function EntitlementAmountField({ retireeId, value, onChange, onBlur, inp
             <p className="text-xs text-muted-foreground">
                 {isLoading ? "جارٍ تحميل إجمالي المعاش…" : isError ? "تعذر تحميل إجمالي المعاش." : hasPension
                     ? `من إجمالي معاش ${numberFormat.format(pensionAmount)} ريال. تُحسب النسبة تلقائياً عند الحفظ.`
-                    : "يجب وجود استحقاق مالي سارٍ للمتقاعد لحساب حصة المستحق."}
+                    : data?.state === "Ended" ? "الاستحقاق المالي منتهٍ؛ لا يمكن احتساب الحصة عليه." : data?.state === "Future" ? "الاستحقاق المالي مستقبلي ولم يبدأ سريانه." : "لا يوجد استحقاق مالي للمتقاعد."}
             </p>
+            {data?.state && data.state !== "Active" && <p className="text-xs font-medium text-destructive">حالة الاستحقاق: {data.state === "Ended" ? "منتهٍ" : data.state === "Future" ? "مستقبلي" : "لا يوجد استحقاق"}</p>}
             {savedSharePercent != null && <p className="text-xs text-muted-foreground">الحصة المحفوظة: {numberFormat.format(savedSharePercent)}٪. ترك المبلغ فارغاً يحافظ عليها.</p>}
             {isError && <button type="button" onClick={() => void refetch()} className="min-h-11 text-sm text-primary underline">إعادة المحاولة</button>}
         </div>

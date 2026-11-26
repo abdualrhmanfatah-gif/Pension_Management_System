@@ -148,6 +148,7 @@ public class ActiveRetireeRow
     public string RankName { get; set; } = "";
     public string Category { get; set; } = "";
     public decimal MonthlyPension { get; set; }
+      public string FinancialEntitlementStatus { get; set; } = "";
     public string Status { get; set; } = "";
     public string Governorate { get; set; } = "";
 }

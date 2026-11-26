@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { todayYemen } from "@/lib/date";
 import {
     BarChart3,
     ChevronDown,
@@ -85,7 +86,7 @@ export function RetirementFileReportsPage() {
                 const url = window.URL.createObjectURL(blob);
                 const link = document.createElement("a");
                 link.href = url;
-                link.download = `retirement_files_report_${new Date().toISOString().split("T")[0]}.${format === "excel" ? "xlsx" : "pdf"}`;
+                link.download = `retirement_files_report_${todayYemen()}.${format === "excel" ? "xlsx" : "pdf"}`;
                 document.body.appendChild(link);
                 link.click();
                 link.remove();

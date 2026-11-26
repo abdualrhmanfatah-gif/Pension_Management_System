@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { todayYemen } from "@/lib/date";
 import { AlertCircle, CheckCircle2, Plus, Trash2, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -32,7 +33,7 @@ interface InitialOpeningBalanceDialogProps {
 export function InitialOpeningBalanceDialog({ open, onOpenChange }: InitialOpeningBalanceDialogProps) {
   const queryClient = useQueryClient();
   const [fiscalYearID, setFiscalYearID] = useState<number | null>(null);
-  const [asOfDate, setAsOfDate] = useState(new Date().toISOString().split("T")[0]);
+  const [asOfDate, setAsOfDate] = useState(todayYemen());
   const [lines, setLines] = useState<InitialOpeningBalanceLineDto[]>([]);
   const [result, setResult] = useState<{ accountsCarriedForward: number } | null>(null);
   const [showAssetForm, setShowAssetForm] = useState(false);
@@ -134,7 +135,7 @@ export function InitialOpeningBalanceDialog({ open, onOpenChange }: InitialOpeni
 
   const reset = () => {
     setFiscalYearID(null);
-    setAsOfDate(new Date().toISOString().split("T")[0]);
+    setAsOfDate(todayYemen());
     setLines([]);
     setResult(null);
     onOpenChange(false);

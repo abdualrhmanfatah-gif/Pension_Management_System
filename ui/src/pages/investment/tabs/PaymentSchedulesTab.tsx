@@ -9,6 +9,7 @@ import { InvestmentDocsViewerDialog } from "@/components/domain/investment/Inves
 import { PaymentScheduleDialog } from "@/components/domain/investment/PaymentScheduleDialog";
 import { Badge, Button, CrudPageLayout, type CustomColumnDef, ErrorState } from "@/components/ui";
 import { useCrudState } from "@/hooks";
+import { formatYemenDate } from "@/lib/date";
 
 interface PaymentSchedulesTabProps {
     contractId?: number;
@@ -58,7 +59,7 @@ export function PaymentSchedulesTab({ contractId }: PaymentSchedulesTabProps) {
         {
             key: "dueDate",
             header: "تاريخ الاستحقاق",
-            render: (row) => <span className="font-mono">{new Date(row.dueDate).toLocaleDateString("ar-YE")}</span>
+            render: (row) => <span className="font-mono">{formatYemenDate(row.dueDate)}</span>
         },
         {
             key: "expectedAmount",

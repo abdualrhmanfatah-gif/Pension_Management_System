@@ -210,7 +210,7 @@ public class HrEmployeeService : IHrEmployeeService
             Gender = dto.Gender,
             HireDate = dto.HireDate,
             BirthDate = dto.BirthDate,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.Employees.AddAsync(employee);
@@ -219,10 +219,10 @@ public class HrEmployeeService : IHrEmployeeService
         employee.ServiceHistoryEvents.Add(new ServiceHistoryEvent
         {
             EventType = HrEventTypeConstants.AddEmployee,
-            EventDate = DateTime.UtcNow,
+            EventDate = SystemTime.UtcNow,
             Summary = $"تمت إضافة الموظف {fullName} برقم وظيفي {employeeNumber}",
             SourceEntityType = nameof(Employee),
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         });
 
         await _unitOfWork.SaveChangesAsync();
@@ -283,17 +283,17 @@ public class HrEmployeeService : IHrEmployeeService
         if (dto.HireDate.HasValue) employee.HireDate = dto.HireDate.Value;
         if (dto.BirthDate.HasValue) employee.BirthDate = dto.BirthDate.Value;
 
-        employee.UpdatedAt = DateTime.UtcNow;
+        employee.UpdatedAt = SystemTime.UtcNow;
 
         // Log significant changes to Service History
         employee.ServiceHistoryEvents.Add(new ServiceHistoryEvent
         {
             EventType = HrEventTypeConstants.EditData,
-            EventDate = DateTime.UtcNow,
+            EventDate = SystemTime.UtcNow,
             Summary = "تم تحديث البيانات الأساسية للموظف",
             SourceEntityType = nameof(Employee),
             SourceEntityId = employee.EmployeeID,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         });
 
         await _unitOfWork.SaveChangesAsync();
@@ -313,18 +313,18 @@ public class HrEmployeeService : IHrEmployeeService
         var oldValues = System.Text.Json.JsonSerializer.Serialize(employee);
 
         employee.IsDeleted = true;
-        employee.DeletedAt = DateTime.UtcNow;
+        employee.DeletedAt = SystemTime.UtcNow;
         employee.DeletedByUserID = userId;
-        employee.UpdatedAt = DateTime.UtcNow;
+        employee.UpdatedAt = SystemTime.UtcNow;
 
         employee.ServiceHistoryEvents.Add(new ServiceHistoryEvent
         {
             EventType = HrEventTypeConstants.DeleteEmployee,
-            EventDate = DateTime.UtcNow,
+            EventDate = SystemTime.UtcNow,
             Summary = "تم وضع علامة الحذف على الموظف (حذف منطقي)",
             SourceEntityType = nameof(Employee),
             SourceEntityId = employee.EmployeeID,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         });
 
         await _unitOfWork.SaveChangesAsync();
@@ -339,7 +339,7 @@ public class HrEmployeeService : IHrEmployeeService
         var totalEmployees = await _unitOfWork.Employees.Query().Where(e => !e.IsDeleted).CountAsync();
         var pendingLeaves = await _unitOfWork.LeaveRequests.Query().Where(l => !l.IsDeleted && l.Status == LeaveStatusConstants.Pending).CountAsync();
 
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         var onLeave = await _unitOfWork.LeaveRequests.Query()
             .Where(l => !l.IsDeleted && l.Status == LeaveStatusConstants.Approved && l.StartDate <= now && l.EndDate >= now)            .CountAsync();
 
@@ -423,7 +423,7 @@ public class HrEmployeeService : IHrEmployeeService
         var filePath = await _fileStorageService.SaveFileAsync(fileStream, fileName, folderName);
 
         employee.ProfilePhotoPath = filePath;
-        employee.UpdatedAt = DateTime.UtcNow;
+        employee.UpdatedAt = SystemTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync();
 

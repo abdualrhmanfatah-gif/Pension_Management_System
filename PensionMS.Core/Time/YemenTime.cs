@@ -3,7 +3,7 @@ namespace PensionMS.Core.Time;
 public static class YemenTime
 {
     public static TimeZoneInfo Zone { get; } = TimeZoneInfo.FindSystemTimeZoneById("Asia/Aden");
-    public static DateTime Now => LocalTime(TimeProvider.System.GetUtcNow());
+    public static DateTime Now => LocalTime(SystemTime.UtcNowOffset);
     public static DateOnly Today => DateOnly.FromDateTime(Now);
     public static DateTime TodayDateTime => Today.ToDateTime(TimeOnly.MinValue);
     public static DateTime TodayStartUtc => StartUtc(Today);

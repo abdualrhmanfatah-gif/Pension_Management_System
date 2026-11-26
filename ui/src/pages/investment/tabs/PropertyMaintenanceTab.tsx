@@ -12,6 +12,7 @@ import { WorkOrderDialog } from "@/components/domain/investment/WorkOrderDialog"
 import { Badge, Button, CrudPageLayout, type CustomColumnDef, ErrorState } from "@/components/ui";
 import { useCrudState } from "@/hooks";
 import { useHasPermission } from "@/stores/authStore";
+import { formatYemenDate } from "@/lib/date";
 
 interface PropertyMaintenanceTabProps {
     propertyId: number;
@@ -93,7 +94,7 @@ export function PropertyMaintenanceTab({ propertyId }: PropertyMaintenanceTabPro
             key: "reportedDate",
             header: "تاريخ الطلب",
             render: (row) => (
-                <span className="text-sm font-mono">{new Date(row.reportedDate).toLocaleDateString("ar-YE")}</span>
+                <span className="text-sm font-mono">{formatYemenDate(row.reportedDate)}</span>
             )
         },
         {

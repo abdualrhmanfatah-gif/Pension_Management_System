@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { todayYemen } from "@/lib/date";
 import {
   CalendarDays,
   Clock,
@@ -28,7 +29,7 @@ import { formatDate } from "@/lib/utils";
  */
 export function HrAttendancePage() {
   const [page, setPage] = useState(1);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(todayYemen());
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const focusedIndexRef = useRef(-1);

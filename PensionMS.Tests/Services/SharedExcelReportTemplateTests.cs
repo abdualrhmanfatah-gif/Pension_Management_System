@@ -47,15 +47,17 @@ public class SharedExcelReportTemplateTests
         var sheet = Assert.Single(package.Workbook.Worksheets);
         var count = empty ? 0 : 1;
         AssertBranding(sheet, "تقرير المتقاعدين", count);
-        Assert.Equal(9, sheet.Dimension.End.Column);
+        Assert.Equal(10, sheet.Dimension.End.Column);
         Assert.Equal($"إجمالي المتقاعدين: {count}", sheet.Cells[count + 9, 1].Text);
         if (!empty)
         {
             Assert.Equal("أحمد علي", sheet.Cells[9, 2].Text);
             Assert.Equal("001", sheet.Cells[9, 3].Text);
             Assert.Equal(125000m, Convert.ToDecimal(sheet.Cells[9, 7].Value));
-            Assert.Equal("حالة الحياة", sheet.Cells[8, 8].Text);
-            Assert.Equal("حي", sheet.Cells[9, 8].Text);
+            Assert.Equal("حالة الاستحقاق المالي", sheet.Cells[8, 8].Text);
+            Assert.Equal("ساري", sheet.Cells[9, 8].Text);
+            Assert.Equal("حالة الحياة", sheet.Cells[8, 9].Text);
+            Assert.Equal("حي", sheet.Cells[9, 9].Text);
         }
         unit.Verify(u => u.SaveChangesAsync(), Times.Never);
     }

@@ -96,7 +96,7 @@ public class HrAdministrativeOrderService : IHrAdministrativeOrderService
             Subject = dto.Subject,
             Notes = dto.Notes,
             Status = "Draft",
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.AdministrativeOrders.AddAsync(order);
@@ -116,8 +116,8 @@ public class HrAdministrativeOrderService : IHrAdministrativeOrderService
 
         order.Status = "Issued";
         order.ApprovedByUserID = dto.IssuedByUserID;
-        order.ApprovedAt = DateTime.UtcNow;
-        order.UpdatedAt = DateTime.UtcNow;
+        order.ApprovedAt = SystemTime.UtcNow;
+        order.UpdatedAt = SystemTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync();
 

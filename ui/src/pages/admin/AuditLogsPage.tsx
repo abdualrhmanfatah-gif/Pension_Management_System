@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/Select";
+import { formatYemenDateTime } from "@/lib/date";
 import { translateFieldName } from "@/lib/fieldTranslations";
 import { cn } from "@/lib/utils";
 
@@ -265,7 +266,7 @@ export function AuditLogsPage() {
                                             <td className="px-4 py-3 whitespace-nowrap">
                                                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                                     <Clock className="w-3.5 h-3.5" />
-                                                    {new Date(log.createdAt).toLocaleString("ar-YE")}
+                                                    {formatYemenDateTime(log.createdAt)}
                                                 </div>
                                             </td>
                                             <td className="px-4 py-3 font-medium">{log.userName || "—"}</td>
@@ -290,7 +291,7 @@ export function AuditLogsPage() {
                                                         <p className="text-xs font-semibold text-muted-foreground border-b pb-2">جميع تفاصيل السجل #{log.logID}</p>
                                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3 text-sm">
                                                             <InfoPair label="معرّف السجل" value={log.logID} mono />
-                                                            <InfoPair label="التاريخ والوقت" value={new Date(log.createdAt).toLocaleString("ar-YE", { dateStyle: "medium", timeStyle: "medium" })} />
+                                                            <InfoPair label="التاريخ والوقت" value={formatYemenDateTime(log.createdAt, { dateStyle: "medium", timeStyle: "medium" })} />
                                                             <InfoPair
                                                                 label="المستخدم"
                                                                 value={log.userName ? `${log.userName}${log.userID != null ? ` (معرّف: ${log.userID})` : ""}` : "—"}

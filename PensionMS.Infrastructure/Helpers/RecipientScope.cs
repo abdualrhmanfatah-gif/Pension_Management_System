@@ -19,7 +19,7 @@ internal static class RecipientScope
     {
         recipient.IsActive = false;
         recipient.EndDate = at;
-        recipient.UpdatedAt = DateTime.UtcNow;
+        recipient.UpdatedAt = SystemTime.UtcNow;
         recipient.UpdatedByUserID = userId;
     }
 
@@ -32,7 +32,7 @@ internal static class RecipientScope
             .Where(r => r.IsActive && (r.EntitledID == entitledId ||
                 (r.AgentID.HasValue && agentIds.Contains(r.AgentID.Value))))
             .ToListAsync();
-        foreach (var recipient in recipients) End(recipient, DateTime.UtcNow, userId);
+        foreach (var recipient in recipients) End(recipient, SystemTime.UtcNow, userId);
     }
 
     public static bool Reviewed(PendingReviewStatus status) =>

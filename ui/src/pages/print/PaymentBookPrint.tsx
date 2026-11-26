@@ -178,8 +178,8 @@ export function PaymentBookPrint() {
       retirementDate: fileDetail?.retirementDate ? formatDate(fileDetail.retirementDate) : "ـــ",
       unitName: retiree?.unitName || "ـــ",
       categoryName: retiree?.categoryName || "ـــ",
-      pensionAmount: activeEntitlement?.amount
-        ? `${activeEntitlement.amount.toLocaleString("ar-YE")} ر.ي`
+      pensionAmount: activeEntitlement?.state === "Active" && activeEntitlement.entitlement?.amount
+        ? `${activeEntitlement.entitlement.amount.toLocaleString("ar-YE")} ر.ي`
         : "ـــ",
       isRetireeAlive: retiree?.isAlive ?? true,
     };
@@ -338,7 +338,7 @@ export function PaymentBookPrint() {
             <FieldBox label="تاريخ الإحالة" value={retirementDate} />
 
             <FieldBox label="الفرع" value={branchName} />
-            <FieldBox label="مبلغ المعاش" value={pensionAmount} mono />
+            <FieldBox label={`مبلغ المعاش - ${activeEntitlement?.state === "Active" ? "ساري" : activeEntitlement?.state === "Ended" ? "منتهٍ" : activeEntitlement?.state === "Future" ? "مستقبلي" : "لا يوجد استحقاق"}`} value={pensionAmount} mono />
 
             <FieldBox label="الوحدة" value={unitName} fullWidth />
 

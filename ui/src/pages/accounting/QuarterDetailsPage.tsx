@@ -1,3 +1,4 @@
+import { currentYemenYear, formatYemenDate } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import {
   Download,
@@ -86,7 +87,7 @@ export function QuarterDetailsPage() {
 
   useEffect(() => {
     if (fiscalYears && fiscalYearID === "") {
-      const currentYear = new Date().getFullYear().toString();
+      const currentYear = currentYemenYear().toString();
       const match = fiscalYears.find((y) => y.yearName === currentYear);
       if (match) setFiscalYearID(match.fiscalYearID);
       else if (fiscalYears.length > 0) setFiscalYearID(fiscalYears[0].fiscalYearID);
@@ -240,7 +241,7 @@ export function QuarterDetailsPage() {
                             {quarterVouchers.map((v) => (
                               <tr key={v.voucherID} className="border-t border-border hover:bg-muted/20">
                                 <td className="p-4 font-mono font-bold text-sm md:text-base lg:text-lg">{v.voucherNumber}</td>
-                                <td className="p-4">{new Date(v.voucherDate).toLocaleDateString("ar-SA")}</td>
+                                <td className="p-4">{formatYemenDate(v.voucherDate)}</td>
                                 <td className="p-4 font-mono font-bold text-sm md:text-base lg:text-lg text-destructive">{formatCurrency(v.amount)}</td>
                                 <td className="p-4">{v.payeeName || "—"}</td>
                                 <td className="p-4 max-w-[200px] truncate">{v.description || "—"}</td>
@@ -355,7 +356,7 @@ export function QuarterDetailsPage() {
                         {quarterVouchers.map((v) => (
                           <tr key={v.voucherID}>
                             <td className="mono fb">{v.voucherNumber}</td>
-                            <td>{new Date(v.voucherDate).toLocaleDateString("ar-YE")}</td>
+                            <td>{formatYemenDate(v.voucherDate)}</td>
                             <td className="mono fb text-danger">{formatCurrency(v.amount)}</td>
                             <td className="font-bold">{v.payeeName || "—"}</td>
                             <td>{v.description || "—"}</td>

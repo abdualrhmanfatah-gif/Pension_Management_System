@@ -16,6 +16,7 @@ import { useCrudState } from "@/hooks";
 import { formatDate } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
 import type { SalaryBatch } from "@/types/salaries";
+import { formatYemenDate } from "@/lib/date";
 
 /**
  * صفحة كشوفات صرف المعاشات
@@ -71,7 +72,7 @@ export function SalaryBatchesPage() {
         {
             key: "batchMonth",
             header: "شهر الصرف",
-            render: (row) => new Date(row.batchMonth).toLocaleDateString("ar-YE", {
+            render: (row) => formatYemenDate(row.batchMonth, {
                 year: "numeric",
                 month: "long"
             })

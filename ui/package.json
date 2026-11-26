@@ -7,7 +7,6 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "lint:dates": "eslint src --config eslint.dates.config.js",
     "test": "tsc --noEmit -p tsconfig.test.json && node --test \"src/**/*.test.ts\" \"tests/**/*.test.ts\"",
     "preview": "vite preview",
     "build:analyze": "VISUALIZER=true vite build",

@@ -1,4 +1,5 @@
-﻿import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { formatYemenDate, todayYemen } from "@/lib/date";
 import { useCallback,useEffect, useState } from "react";
 
 import { reportsApi } from "@/api/accounting";
@@ -25,11 +26,10 @@ const statusBadge: Record<string, { label: string; variant: "warning" | "success
 };
 
 export function JournalRegisterReport({ fiscalYearId, fromDate: propFromDate, toDate: propToDate, hideInternalControls }: JournalRegisterReportProps) {
-  const today = new Date();
-  const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+  const today = todayYemen();
   const [filters, setFilters] = useState<Record<string, any>>({
-    fromDate: propFromDate || firstDay.toISOString().split("T")[0],
-    toDate: propToDate || today.toISOString().split("T")[0],
+    fromDate: propFromDate || `${today.slice(0, 7)}-01`,
+    toDate: propToDate || today,
   });
 
   useEffect(() => {
@@ -94,7 +94,8 @@ export function JournalRegisterReport({ fiscalYearId, fromDate: propFromDate, to
       customKPIs={customKPIs}
       filterBar={filterBar}
       chartContent={chartContent}
-      onPrint={hideInternalControls ? undefined : (data ? handlePrint : undefined)}    >
+      onPrint={hideInternalControls ? undefined : (data ? handlePrint : undefined)}
+    >
       {error ? (
         <div className="text-destructive text-sm">فشل في تحميل سجل اليومية</div>
       ) : !data ? (
@@ -117,7 +118,7 @@ export function JournalRegisterReport({ fiscalYearId, fromDate: propFromDate, to
             <tbody>
               {data.entries.map((entry: JournalRegisterItemDto) => (
                 <tr key={entry.journalEntryID} className="border-t border-border hover:bg-muted/20">
-                  <td className="p-2 text-xs">{new Date(entry.entryDate).toLocaleDateString("ar-SA")}</td>
+                  <td className="p-2 text-xs">{formatYemenDate(entry.entryDate)}</td>
                   <td className="p-2 font-mono text-xs ltr" dir="ltr">{entry.entryNumber}</td>
                   <td className="p-2 text-xs max-w-[200px] truncate">{entry.description}</td>
                   <td className="p-2 text-xs">{entry.sourceModule === "Manual" ? "يدوي" : entry.sourceModule}</td>

@@ -24,6 +24,7 @@ import {
   Text,
 } from "@/components/ui";
 import { formatCurrency } from "@/lib/utils";
+import { currentYemenYear, todayYemen } from "@/lib/date";
 import type { AccountStatementResultDto,AccountTreeNode, FiscalYearSummaryDto } from "@/types/accounting";
 
 export function TreasuryPage() {
@@ -37,7 +38,7 @@ export function TreasuryPage() {
 
   useEffect(() => {
     if (fiscalYears && fiscalYearId === null) {
-      const currentYear = new Date().getFullYear().toString();
+      const currentYear = currentYemenYear().toString();
       const match = fiscalYears.find((y) => y.yearName === currentYear);
       if (match) setFiscalYearId(match.fiscalYearID);
       else if (fiscalYears.length > 0) setFiscalYearId(fiscalYears[0].fiscalYearID);
@@ -70,8 +71,8 @@ export function TreasuryPage() {
       reportsApi.accountStatement({
         accountId: selectedAccountId!,
         fiscalYearId: fiscalYearId!,
-        fromDate: `${new Date().getFullYear()}-01-01`,
-        toDate: new Date().toISOString().slice(0, 10),
+        fromDate: `${currentYemenYear()}-01-01`,
+        toDate: todayYemen(),
       }),
     enabled: selectedAccountId != null && fiscalYearId != null,
   });

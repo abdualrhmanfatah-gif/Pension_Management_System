@@ -7,9 +7,9 @@ using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.Documents;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Rules.RetirementFiles;
 using PensionMS.Infrastructure.Helpers;
 using PensionMS.Infrastructure.Data;
-using PensionMS.Infrastructure.Services.Pension.RetirementFile;
 
 namespace PensionMS.Infrastructure.Services.Pension.Beneficiaries;
 
@@ -46,7 +46,7 @@ public class AgentService : IAgentService
             await _unitOfWork.LockFileReviewAsync(fileId);
             var file = await (await _access.ForPermissionAsync(permission)).Files().FirstOrDefaultAsync(f => f.FileID == fileId);
             if (file == null) return ApiResponse<T>.Fail("الملف غير موجود أو خارج نطاق الفرع");
-            if (!RetirementFileActivationValidator.IsEditable(file)) return ApiResponse<T>.Fail("حالة الملف لا تسمح بتعديل الوكالة");
+            if (!RetirementFileActivationRules.IsEditable(file)) return ApiResponse<T>.Fail("حالة الملف لا تسمح بتعديل الوكالة");
             return await operation();
         });
 
@@ -173,12 +173,12 @@ public class AgentService : IAgentService
             AgencyEndDate = dto.AgencyEndDate,
             Notes = dto.Notes,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = SystemTime.UtcNow,
             CreatedByUserID = userId
         };
 
         await _unitOfWork.Agents.AddAsync(agent);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         // م27: أخطاء المرفقات تُجمع وتظهر في الاستجابة بدلاً من إخفائها
@@ -374,14 +374,14 @@ public class AgentService : IAgentService
         agent.AgencyDate = dto.AgencyDate;
         agent.AgencyEndDate = dto.AgencyEndDate;
         agent.Notes = dto.Notes;
-        agent.UpdatedAt = DateTime.UtcNow;
+        agent.UpdatedAt = SystemTime.UtcNow;
         agent.UpdatedByUserID = userId;
 
         agent.EntitledID = targetEntitledId;
         agent.AgencyScope = targetScope;
 
         _unitOfWork.Agents.Update(agent);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         // Save national ID document (front/back) if provided (new document)
@@ -456,11 +456,11 @@ public class AgentService : IAgentService
 
         agent.IsActive = false;
         await EndRecipientsAsync(id, userId);
-        agent.UpdatedAt = DateTime.UtcNow;
+        agent.UpdatedAt = SystemTime.UtcNow;
         agent.UpdatedByUserID = userId;
 
         _unitOfWork.Agents.Update(agent);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         await _missingDocumentService.RefreshComplianceCacheAsync(agent.FileID);
@@ -481,11 +481,11 @@ public class AgentService : IAgentService
         await EndRecipientsAsync(id, userId);
         agent.IsActive = false;
         agent.IsDeleted = true;
-        agent.DeletedAt = DateTime.UtcNow;
+        agent.DeletedAt = SystemTime.UtcNow;
         agent.DeletedByUserID = userId;
 
         _unitOfWork.Agents.Update(agent);
-        var now = DateTime.UtcNow;
+        var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
         await _missingDocumentService.RefreshComplianceCacheAsync(agent.FileID);
@@ -586,7 +586,7 @@ public class AgentService : IAgentService
     private async Task EndRecipientsAsync(int agentId, int userId)
     {
         var recipients = await _unitOfWork.SalaryRecipients.Query().Where(r => r.AgentID == agentId && r.IsActive).ToListAsync();
-        foreach (var recipient in recipients) RecipientScope.End(recipient, DateTime.UtcNow, userId);
+        foreach (var recipient in recipients) RecipientScope.End(recipient, SystemTime.UtcNow, userId);
     }
 
     public Task<ApiResponse<string>> UpdatePhotoAsync(int id, IRemoteFile photo, int userId) =>
@@ -597,7 +597,7 @@ public class AgentService : IAgentService
             using var stream = photo.OpenReadStream();
             var path = await _fileStorage.SaveFileAsync(stream, photo.FileName, "photos");
             agent.PersonalPhotoPath = path;
-            agent.UpdatedAt = DateTime.UtcNow;
+            agent.UpdatedAt = SystemTime.UtcNow;
             agent.UpdatedByUserID = userId;
             await _unitOfWork.SaveChangesAsync();
             var review = await _reviewService.RequestReviewAsync(agent.FileID, userId, agent.UpdatedAt);

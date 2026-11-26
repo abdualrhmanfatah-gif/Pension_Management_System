@@ -91,7 +91,7 @@ public class NotificationService : INotificationService
             ActorID = dto.ActorID,
             RelatedTableID = dto.RelatedTableID,
             RelatedRecordID = dto.RelatedRecordID,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = SystemTime.UtcNow,
             IsRead = false
         };
 
@@ -101,7 +101,7 @@ public class NotificationService : INotificationService
             Notification = notification,
             Channel = OutboxChannel.SignalR,
             Status = OutboxStatus.Pending,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
         await _unitOfWork.NotificationOutbox.AddAsync(outbox);
         return notification;
@@ -162,7 +162,7 @@ public class NotificationService : INotificationService
                 Priority = priority,
                 ActionUrl = actionUrl,
                 ActorID = actorId,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = SystemTime.UtcNow,
                 IsRead = false
             };
 
@@ -185,7 +185,7 @@ public class NotificationService : INotificationService
                             FilePath = filePath,
                             MimeType = file.ContentType,
                             FileSize = file.Length,
-                            UploadedAt = DateTime.UtcNow
+                            UploadedAt = SystemTime.UtcNow
                         };
                         notification.Attachments.Add(attachment);
                         await _unitOfWork.NotificationAttachments.AddAsync(attachment);
@@ -205,7 +205,7 @@ public class NotificationService : INotificationService
                 NotificationId = notification.NotificationID,
                 Channel = OutboxChannel.SignalR,
                 Status = OutboxStatus.Pending,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.NotificationOutbox.AddAsync(outbox);
             await _unitOfWork.SaveChangesAsync();
@@ -221,7 +221,7 @@ public class NotificationService : INotificationService
     {
         var existing = await _unitOfWork.Notifications.Query()
             .Where(n => n.UserID == userId && n.Category == category && n.Title == title
-                        && !n.IsRead && n.CreatedAt > DateTime.UtcNow.AddMinutes(-5))
+                        && !n.IsRead && n.CreatedAt > SystemTime.UtcNow.AddMinutes(-5))
             .FirstOrDefaultAsync();
 
         if (existing != null)
@@ -340,7 +340,7 @@ public class NotificationService : INotificationService
         if (notification == null) return ApiResponse<bool>.Fail("الإشعار غير موجود");
 
         notification.IsRead = true;
-        notification.ReadAt = DateTime.UtcNow;
+        notification.ReadAt = SystemTime.UtcNow;
         _unitOfWork.Notifications.Update(notification);
         await _unitOfWork.SaveChangesAsync();
 
@@ -359,7 +359,7 @@ public class NotificationService : INotificationService
         foreach (var n in unread)
         {
             n.IsRead = true;
-            n.ReadAt = DateTime.UtcNow;
+            n.ReadAt = SystemTime.UtcNow;
             _unitOfWork.Notifications.Update(n);
         }
 

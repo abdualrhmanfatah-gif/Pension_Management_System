@@ -56,7 +56,7 @@ namespace PensionMS.Infrastructure.Data.Seeders
                         HasExpiry = false,
                         SortOrder = 1,
                         IsActive = true,
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = SystemTime.UtcNow
                     });
                 }
             }
@@ -86,7 +86,7 @@ namespace PensionMS.Infrastructure.Data.Seeders
                         HasExpiry = false,
                         SortOrder = 1,
                         IsActive = true,
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = SystemTime.UtcNow
                     });
                 }
             }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using PensionMS.Core.Constants;
+using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.Rules.Entitlements;
 using PensionMS.Core.DTOs.MissingDocuments;
 using PensionMS.Core.Entities;
@@ -9,6 +10,7 @@ using PensionMS.Core.Time;
 using PensionMS.Core.Rules.Documents;
 using PensionMS.Infrastructure.Data;
 using PensionMS.Infrastructure.Services.Pension.RetirementFile;
+using PensionMS.Infrastructure.Services.Pension.Entitlements;
 using PensionMS.Infrastructure.Services.Payroll;
 using PensionMS.Testing;
 
@@ -139,6 +141,7 @@ public class RetirementFileEligibilityConsistencyTests
     {
         var f = new RetirementLifecycleFixture();
         var item = f.AddItem();
+        var monthStartDay = new DateOnly(YemenTime.Today.Year, YemenTime.Today.Month, 1).ToDateTime(TimeOnly.MinValue);
         f.Entitlements[0].EndDate = YemenTime.TodayDateTime;
         var approved = perItem ? await f.Service.ApproveItemAsync(item.ItemID, 7) : await f.Service.ApproveReviewAsync(1, 7);
         Assert.True(approved.IsSuccess, approved.Message);
@@ -146,7 +149,8 @@ public class RetirementFileEligibilityConsistencyTests
         var status = new FileStatusService(f.Unit.Object, Mock.Of<IImmutableAuditService>(),
             Mock.Of<INotificationService>(), f.Service, TestPensionAccess.All(f.Unit.Object));
         Assert.False((await status.ChangeStatusAsync(1, FileStatusConstants.EntitlementEnded, "سبب", 7)).IsSuccess);
-        f.Entitlements[0].EndDate = YemenTime.TodayDateTime.AddDays(-1);
+        // الإنهاء مسموح فقط بعد أن يصبح الشهر بلا سريان: النهاية قبل بداية الشهر.
+        f.Entitlements[0].EndDate = monthStartDay.AddDays(-1);
         Assert.True((await status.ChangeStatusAsync(1, FileStatusConstants.EntitlementEnded, "سبب", 7)).IsSuccess);
         Assert.Equal(FileStatusConstants.EntitlementEnded, f.File.StatusID);
     }
@@ -154,37 +158,61 @@ public class RetirementFileEligibilityConsistencyTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task EndDateYesterday_ApprovalDeterminesEndedStatus(bool perItem)
+    public async Task EndDateYesterday_FinalApprovalIsRejected(bool perItem)
     {
         var f = new RetirementLifecycleFixture();
         var item = f.AddItem();
-        f.Entitlements[0].EndDate = YemenTime.TodayDateTime.AddDays(-1);
+        f.Entitlements[0].EndDate = new DateOnly(YemenTime.Today.Year, YemenTime.Today.Month, 1)
+            .ToDateTime(TimeOnly.MinValue).AddDays(-1);
         var approved = perItem ? await f.Service.ApproveItemAsync(item.ItemID, 7) : await f.Service.ApproveReviewAsync(1, 7);
-        Assert.True(approved.IsSuccess, approved.Message);
-        Assert.Equal(FileStatusConstants.EntitlementEnded, f.File.StatusID);
+        Assert.False(approved.IsSuccess);
+        Assert.Contains("منتهٍ", approved.Message!);
+        Assert.Equal(FileStatusConstants.Pending, f.File.StatusID);
+        Assert.Equal(FileReviewStatus.PendingReview, f.File.ReviewStatus);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task FutureEntitlement_AllowsApprovalWithoutCurrentMonthPayrollOrFileEnding(bool perItem)
+    public async Task FutureEntitlement_CannotCompleteFinalApprovalOrEndFile(bool perItem)
     {
         var f = new RetirementLifecycleFixture();
         var item = f.AddItem();
         f.Entitlements[0].EffectiveDate = YemenTime.TodayDateTime.AddMonths(1);
         var approved = perItem ? await f.Service.ApproveItemAsync(item.ItemID, 7)
             : await f.Service.ApproveReviewAsync(1, 7);
-        Assert.True(approved.IsSuccess, approved.Message);
-        Assert.Equal(FileStatusConstants.Active, f.File.StatusID);
-        Assert.Equal(FileReviewStatus.Approved, f.File.ReviewStatus);
-        Assert.False(PensionEntitlementRules.EffectiveOn(YemenTime.Today).Compile()(f.Entitlements[0]));
+        Assert.False(approved.IsSuccess);
+        Assert.Contains("لم يبدأ", approved.Message!);
+        Assert.Equal(FileStatusConstants.Pending, f.File.StatusID);
+        Assert.Equal(FileReviewStatus.PendingReview, f.File.ReviewStatus);
+        Assert.False(FinancialEntitlementQueries.EffectiveDuring(YemenTime.Today, YemenTime.Today)
+            .Compile()(f.Entitlements[0]));
         var generated = await new PayrollGenerationService(f.Unit.Object).GenerateForBatchAsync(
             new SalaryPaymentBatch { BatchID = 1, BatchMonth = YemenTime.TodayDateTime }, DateTime.UtcNow, 7);
         Assert.Empty(generated.GeneratedItems);
-        Assert.Equal("لا يوجد استحقاق مالي", Assert.Single(generated.SkippedItems).Reason);
+        Assert.Contains("نسخة محفوظة", Assert.Single(generated.SkippedItems).Reason);
         var status = new FileStatusService(f.Unit.Object, Mock.Of<IImmutableAuditService>(),
             Mock.Of<INotificationService>(), f.Service, TestPensionAccess.All(f.Unit.Object));
         Assert.False((await status.ChangeStatusAsync(1, FileStatusConstants.EntitlementEnded, "سبب", 7)).IsSuccess);
+        Assert.Equal(FileStatusConstants.Pending, f.File.StatusID);
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("future")]
+    public async Task FileEndingRejectsMissingOrFutureEntitlement(string state)
+    {
+        var f = new RetirementLifecycleFixture();
+        f.File.StatusID = FileStatusConstants.Active;
+        f.File.ReviewStatus = FileReviewStatus.Approved;
+        if (state == "none") f.Entitlements.Clear();
+        else f.Entitlements[0].EffectiveDate = YemenTime.TodayDateTime.AddDays(1);
+        var status = new FileStatusService(f.Unit.Object, Mock.Of<IImmutableAuditService>(),
+            Mock.Of<INotificationService>(), f.Service, TestPensionAccess.All(f.Unit.Object));
+
+        var result = await status.ChangeStatusAsync(1, FileStatusConstants.EntitlementEnded, "reason", 7);
+
+        Assert.False(result.IsSuccess);
         Assert.Equal(FileStatusConstants.Active, f.File.StatusID);
     }
 
@@ -219,6 +247,8 @@ public class RetirementFileEligibilityConsistencyTests
     public void CalendarDates_IgnoreKindAndIncludeBothBoundaryDays()
     {
         var day = new DateOnly(2026, 10, 22);
+        var monthStart = new DateOnly(day.Year, day.Month, 1);
+        var monthEnd = monthStart.AddMonths(1).AddDays(-1);
         foreach (var kind in new[] { DateTimeKind.Unspecified, DateTimeKind.Utc })
         {
             var entitlement = new FinancialEntitlement
@@ -226,36 +256,36 @@ public class RetirementFileEligibilityConsistencyTests
                 EffectiveDate = DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MaxValue), kind),
                 EndDate = DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue), kind)
             };
-            Assert.True(PensionEntitlementRules.EffectiveOn(day).Compile()(entitlement));
-            Assert.True(PensionEntitlementRules.NotEndedOn(day).Compile()(entitlement));
-            Assert.False(PensionEntitlementRules.AllEnded([entitlement], day));
-            Assert.True(PensionEntitlementRules.AllEnded([entitlement], day.AddDays(1)));
-            Assert.False(PensionEntitlementRules.EffectiveOn(day.AddDays(-1)).Compile()(entitlement));
+            // يوم البداية ونهاية الشهر مشمولان؛ السجل الفعّال داخل الشهر يدفع الشهر كاملاً.
+            Assert.Same(entitlement, FinancialEntitlementQueries.SelectForMonth(new[] { entitlement }, day));
+            Assert.Equal(FinancialEntitlementSelectionState.Active,
+                PensionEntitlementRules.EvaluateSelectionState(entitlement, false, true));
+            Assert.Null(FinancialEntitlementQueries.SelectForMonth(new[] { entitlement }, day.AddMonths(1)));
+            Assert.Equal(FinancialEntitlementSelectionState.Ended,
+                PensionEntitlementRules.EvaluateSelectionState(null, false, true));
         }
-        Assert.False(PensionEntitlementRules.AllEnded([], day));
-        Assert.False(PensionEntitlementRules.AllEnded([new FinancialEntitlement { IsDeleted = true,
-            EndDate = day.ToDateTime(TimeOnly.MinValue).AddDays(-1) }], day));
-        Assert.False(PensionEntitlementRules.EffectiveOn(day).Compile()(new FinancialEntitlement
-            { IsDeleted = true, EffectiveDate = day.ToDateTime(TimeOnly.MinValue) }));
-        var monthStart = new DateOnly(day.Year, day.Month, 1);
-        var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+        Assert.Equal(FinancialEntitlementSelectionState.None,
+            PensionEntitlementRules.EvaluateSelectionState(null, false, false));
+        Assert.Equal(FinancialEntitlementSelectionState.Future,
+            PensionEntitlementRules.EvaluateSelectionState(null, true, true));
+        Assert.False(FinancialEntitlementQueries.EffectiveDuring(monthStart, monthEnd).Compile()(
+            new FinancialEntitlement { IsDeleted = true, EffectiveDate = monthStart.ToDateTime(TimeOnly.MinValue) }));
         var midMonth = new FinancialEntitlement { EffectiveDate = monthStart.AddDays(14).ToDateTime(TimeOnly.MinValue) };
-        Assert.False(PensionEntitlementRules.EffectiveOn(monthStart).Compile()(midMonth));
-        Assert.True(PensionEntitlementRules.EffectiveDuring(monthStart, monthEnd).Compile()(midMonth));
+        Assert.True(FinancialEntitlementQueries.EffectiveDuring(monthStart, monthEnd).Compile()(midMonth));
+        var monthWinner = new FinancialEntitlement { EffectiveDate = monthEnd.ToDateTime(TimeOnly.MinValue) };
+        Assert.Same(monthWinner,
+            FinancialEntitlementQueries.SelectForMonth(new[] { midMonth, monthWinner }, day));
     }
 
     [Fact]
-    public void EntitlementPredicates_TranslateToSqlWithoutConnecting()
+    public void MonthSelection_TranslatesToSqlWithoutConnecting()
     {
         using var db = new PensionDbContext(new DbContextOptionsBuilder<PensionDbContext>()
             .UseSqlServer("Server=(localdb)\\MSSQLLocalDB;Database=PensionMS_ModelOnly;Integrated Security=True").Options);
         var day = new DateOnly(2026, 10, 22);
-        var effectiveSql = db.FinancialEntitlements.Where(PensionEntitlementRules.EffectiveOn(day)).ToQueryString();
-        var notEndedSql = db.FinancialEntitlements.Where(PensionEntitlementRules.NotEndedOn(day)).ToQueryString();
-        Assert.Contains("CONVERT(date,", effectiveSql);
-        Assert.Contains("EffectiveDate", effectiveSql);
-        Assert.Contains("EndDate", effectiveSql);
-        Assert.Contains("CONVERT(date,", notEndedSql);
-        Assert.Contains("EndDate", notEndedSql);
+        var monthSql = FinancialEntitlementQueries.SelectForMonth(db.FinancialEntitlements, day).ToQueryString();
+        Assert.Contains("CONVERT(date,", monthSql);
+        Assert.Contains("EffectiveDate", monthSql);
+        Assert.Contains("EndDate", monthSql);
     }
 }

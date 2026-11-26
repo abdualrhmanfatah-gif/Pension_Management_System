@@ -155,7 +155,7 @@ public class InventoryCustodyService : IInventoryCustodyService
             Status = CustodyStatus.Active,
             AssignedByUserID = userId,
             Notes = dto.Notes,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = SystemTime.UtcNow,
             CreatedByUserID = userId
         };
 
@@ -180,7 +180,7 @@ public class InventoryCustodyService : IInventoryCustodyService
         custody.ReturnedDate = dto.ReturnedDate;
         custody.ReturnedToUserID = dto.ReturnedToUserID ?? userId;
         custody.Notes = dto.Notes ?? custody.Notes;
-        custody.UpdatedAt = DateTime.UtcNow;
+        custody.UpdatedAt = SystemTime.UtcNow;
         custody.UpdatedByUserID = userId;
 
         _unitOfWork.InventoryCustodies.Update(custody);
@@ -197,7 +197,7 @@ public class InventoryCustodyService : IInventoryCustodyService
         if (custody == null) return ApiResponse<bool>.Fail("العهدة غير موجودة");
 
         custody.IsDeleted = true;
-        custody.DeletedAt = DateTime.UtcNow;
+        custody.DeletedAt = SystemTime.UtcNow;
         custody.DeletedByUserID = userId;
         await _auditService.LogAsync(userId, "", "Delete", "InventoryCustody", id, null, null);
         await _unitOfWork.SaveChangesAsync();

@@ -21,6 +21,7 @@ import {
     useConfirm} from "@/components/ui";
 import { useApiMutation, useCreateShortcut } from "@/hooks";
 import { useAgentsQuery, useEntitledPersonsQuery, useGuardiansQuery, useMissingDocumentsQuery } from "@/hooks/queries";
+import { toDateOnlyYemen } from "@/lib/date";
 import { cn, formatDate } from "@/lib/utils";
 import { useHasPermission } from "@/stores/authStore";
 import type {
@@ -225,7 +226,7 @@ export function PledgesAndExemptionsTab({ fileId, retireeName }: PledgesAndExemp
         const payload: CreatePledgeDto & { pledgeFile?: File } = {
             fileID: fileId,
             missingDocumentIDs: materializedIds,
-            deadline: deadlineDate.toISOString().split("T")[0],
+            deadline: toDateOnlyYemen(deadlineDate),
             pledgedByName: pledgedName,
             pledgedByType: pledgedType,
             reason: values.reason || undefined,

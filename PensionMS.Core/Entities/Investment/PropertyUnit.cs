@@ -36,7 +36,7 @@ public class PropertyUnit : ISoftDeletable
     [MaxLength(50)]
     public string Status { get; set; } = "Available";
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }

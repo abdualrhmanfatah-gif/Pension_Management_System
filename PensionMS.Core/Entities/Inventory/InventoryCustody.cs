@@ -21,7 +21,7 @@ public class InventoryCustody : ISoftDeletable
     public virtual User? ReturnedToUser { get; set; }
     public string? Notes { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
     public int? CreatedByUserID { get; set; }
     public virtual User? CreatedByUser { get; set; }

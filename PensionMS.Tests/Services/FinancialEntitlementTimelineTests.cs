@@ -3,6 +3,7 @@ using Moq;
 using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Services.Pension.Entitlements;
 using PensionMS.Testing;
 
@@ -186,11 +187,13 @@ public class FinancialEntitlementTimelineTests
     {
         var f = new Fixture();
         Assert.Empty((await f.Service.GetByRetireeIdAsync(2)).Data!);
-        Assert.Null((await f.Service.GetActiveByRetireeIdAsync(2)).Data);
-        f.Rows.Add(new FinancialEntitlement { EntitlementID = 1, RetireeID = 2, Amount = 10, EffectiveDate = new DateTime(2000, 1, 1) });
+        Assert.Equal(FinancialEntitlementSelectionState.None,
+            (await f.Service.GetActiveByRetireeIdAsync(2, YemenTime.Today)).Data!.State);
+        f.Rows.Add(new FinancialEntitlement { EntitlementID = 1, RetireeID = 2, Amount = 10, EffectiveDate = new DateTime(2000, 1, 1), EndDate = new DateTime(2002, 1, 1) });
         f.Rows.Add(new FinancialEntitlement { EntitlementID = 2, RetireeID = 2, Amount = 20,
             EffectiveDate = new DateTime(2001, 1, 1), EndDate = new DateTime(2002, 1, 1) });
-        Assert.Null((await f.Service.GetActiveByRetireeIdAsync(2)).Data);
+        Assert.Equal(FinancialEntitlementSelectionState.Ended,
+            (await f.Service.GetActiveByRetireeIdAsync(2, YemenTime.Today)).Data!.State);
         Assert.All((await f.Service.GetByRetireeIdAsync(2)).Data!, dto => Assert.False(dto.IsActive));
         f.Unit.Verify(u => u.SaveChangesAsync(), Times.Never);
     }
@@ -215,21 +218,22 @@ public class FinancialEntitlementTimelineTests
     public async Task ReadsAgreeOnSavedRankMoneyAndState_WithoutRevivingPrevious(bool ended)
     {
         var f = new Fixture();
-        var day = PensionMS.Core.Time.YemenTime.TodayDateTime;
+        var ms = new DateOnly(PensionMS.Core.Time.YemenTime.Today.Year, PensionMS.Core.Time.YemenTime.Today.Month, 1);
         f.Retiree.FullName = "متقاعد قراءة";
         f.Ranks[1].RankName = "رتبة الأثر";
         f.Ranks[1].BaseSalary = 999999;
         f.Rows.AddRange([
             new() { EntitlementID = 1, RetireeID = 2, Retiree = f.Retiree, Amount = 17,
-                EffectiveDate = day.AddDays(-20), EndDate = day.AddDays(-10) },
+                EffectiveDate = ms.AddMonths(-2).ToDateTime(TimeOnly.MinValue), EndDate = ms.AddDays(-1).ToDateTime(TimeOnly.MinValue) },
             new() { EntitlementID = 2, RetireeID = 2, Retiree = f.Retiree, RankID = 1, Rank = f.Ranks[0], Amount = 90,
-                EffectiveDate = day.AddDays(-2), EndDate = day.AddDays(3) },
+                EffectiveDate = ms.ToDateTime(TimeOnly.MinValue), EndDate = ms.AddMonths(1).AddDays(-1).ToDateTime(TimeOnly.MinValue) },
             new() { EntitlementID = 3, RetireeID = 2, Retiree = f.Retiree, RankID = 3, Rank = f.Ranks[1], Amount = 120,
-                EffectiveDate = day.AddDays(-2), EndDate = day.AddDays(ended ? -1 : 2) },
+                EffectiveDate = ms.ToDateTime(TimeOnly.MinValue),
+                EndDate = ended ? ms.AddDays(-1).ToDateTime(TimeOnly.MinValue) : ms.AddMonths(1).AddDays(-1).ToDateTime(TimeOnly.MinValue) },
             new() { EntitlementID = 4, RetireeID = 2, Retiree = f.Retiree, RankID = 3, Rank = f.Ranks[1], Amount = 140,
-                EffectiveDate = day.AddDays(1) },
+                EffectiveDate = ms.AddMonths(1).ToDateTime(TimeOnly.MinValue) },
             new() { EntitlementID = 5, RetireeID = 2, Retiree = f.Retiree, Amount = 999,
-                EffectiveDate = day, IsDeleted = true }
+                EffectiveDate = PensionMS.Core.Time.YemenTime.TodayDateTime, IsDeleted = true }
         ]);
         var agents = new Mock<IRepository<Agent>>();
         agents.Setup(r => r.Query()).Returns(new TestAsyncEnumerable<Agent>(Array.Empty<Agent>()));
@@ -251,11 +255,13 @@ public class FinancialEntitlementTimelineTests
         Assert.Equal("رتبة الأثر", history.Single(e => e.EntitlementID == 3).RankName);
         Assert.Null(history.Single(e => e.EntitlementID == 1).RankID);
         Assert.Null(history.Single(e => e.EntitlementID == 1).RankName);
-        var active = (await f.Service.GetActiveByRetireeIdAsync(2)).Data;
+        var active = (await f.Service.GetActiveByRetireeIdAsync(2, YemenTime.Today)).Data!.Entitlement;
         if (ended)
         {
-            Assert.Null(active);
-            Assert.DoesNotContain(history, e => e.IsActive);
+            // سجل r3 انتهى قبل الشهر؛ الشهر يدفع أجدد سجل فعّال فيه (r2) ولا تُعاد حياة r3.
+            Assert.Equal(2, active!.EntitlementID);
+            Assert.Equal("ساري", active.Status);
+            Assert.Single(history.Where(e => e.IsActive));
             Assert.Equal("منتهٍ", history.Single(e => e.EntitlementID == 3).Status);
         }
         else

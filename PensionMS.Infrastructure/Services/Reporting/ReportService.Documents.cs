@@ -108,7 +108,7 @@ public partial class ReportService
                         entityInfo = $"المتقاعد: {file.RetireeName}";
 
                     missingDocs.Add($"{m.DocumentType?.TypeName ?? "مستند"} ({entityInfo})");
-                    int days = (int)(DateTime.UtcNow - m.CreatedAt).TotalDays;
+                    int days = (int)(SystemTime.UtcNow - m.CreatedAt).TotalDays;
                     if (days > maxDays) maxDays = days;
                 }
             }
@@ -246,7 +246,7 @@ public partial class ReportService
                     PersonPhone = file.Retiree?.Phone,
                     MissingCount = retireeDocs.Count,
                     MissingDocsList = string.Join("، ", retireeDocs.Select(d => d.DocumentType?.TypeName ?? "مستند")),
-                    MaxDaysMissing = retireeDocs.Max(d => (int)(DateTime.UtcNow - d.CreatedAt).TotalDays)
+                    MaxDaysMissing = retireeDocs.Max(d => (int)(SystemTime.UtcNow - d.CreatedAt).TotalDays)
                 });
             }
 
@@ -268,7 +268,7 @@ public partial class ReportService
                         PersonPhone = ep.Phone,
                         MissingCount = epDocs.Count,
                         MissingDocsList = string.Join("، ", epDocs.Select(d => d.DocumentType?.TypeName ?? "مستند")),
-                        MaxDaysMissing = epDocs.Max(d => (int)(DateTime.UtcNow - d.CreatedAt).TotalDays)
+                        MaxDaysMissing = epDocs.Max(d => (int)(SystemTime.UtcNow - d.CreatedAt).TotalDays)
                     });
                 }
             }
@@ -291,7 +291,7 @@ public partial class ReportService
                         PersonPhone = g.Phone,
                         MissingCount = gDocs.Count,
                         MissingDocsList = string.Join("، ", gDocs.Select(d => d.DocumentType?.TypeName ?? "مستند")),
-                        MaxDaysMissing = gDocs.Max(d => (int)(DateTime.UtcNow - d.CreatedAt).TotalDays)
+                        MaxDaysMissing = gDocs.Max(d => (int)(SystemTime.UtcNow - d.CreatedAt).TotalDays)
                     });
                 }
             }
@@ -314,7 +314,7 @@ public partial class ReportService
                         PersonPhone = a.Phone,
                         MissingCount = aDocs.Count,
                         MissingDocsList = string.Join("، ", aDocs.Select(d => d.DocumentType?.TypeName ?? "مستند")),
-                        MaxDaysMissing = aDocs.Max(d => (int)(DateTime.UtcNow - d.CreatedAt).TotalDays)
+                        MaxDaysMissing = aDocs.Max(d => (int)(SystemTime.UtcNow - d.CreatedAt).TotalDays)
                     });
                 }
             }

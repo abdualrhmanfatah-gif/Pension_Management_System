@@ -34,7 +34,7 @@ public class Retiree : ISoftDeletable
 
     public PendingReviewStatus PendingReviewStatus { get; set; } = PendingReviewStatus.None;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsDeleted { get; set; }
@@ -71,7 +71,7 @@ public class Retiree : ISoftDeletable
             NationalID     = string.Empty, // Set separately by operator during file creation
             LinkNumber     = item.LinkNumber,
             IsAlive        = true,
-            CreatedAt      = DateTime.UtcNow
+            CreatedAt      = SystemTime.UtcNow
         };
     }
 }

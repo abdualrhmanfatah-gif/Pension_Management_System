@@ -10,6 +10,7 @@ import { StatCard } from "@/components/ui";
 import { Badge, Button, Card, Heading, PageLayout, Text } from "@/components/ui";
 import { queryKeys } from "@/constants/queryKeys";
 import { CorrespondenceDirection, type CorrespondenceListItemDto } from "@/types/correspondence";
+import { formatYemenDate } from "@/lib/date";
 
 export function DirectorOfficePage() {
   const navigate = useNavigate();
@@ -56,7 +57,7 @@ export function DirectorOfficePage() {
       </div>
       <div className="flex items-center gap-2 shrink-0 mr-3">
         <span className="text-[10px] text-muted-foreground">
-          {new Date(item.correspondenceDate).toLocaleDateString("ar-EG")}
+          {formatYemenDate(item.correspondenceDate)}
         </span>
         <Badge variant="outline" className="text-[10px]">
           {item.typeName}

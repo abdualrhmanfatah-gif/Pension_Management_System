@@ -131,7 +131,7 @@ public class AchievementObstacleService : IAchievementObstacleService
             DepartmentID = dto.DepartmentID,
             EmployeeID = dto.EmployeeID,
             CreatedByUserID = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.AchievementObstacles.AddAsync(record);
@@ -161,7 +161,7 @@ public class AchievementObstacleService : IAchievementObstacleService
         record.DepartmentID = dto.DepartmentID;
         record.EmployeeID = dto.EmployeeID;
         record.UpdatedByUserID = userId;
-        record.UpdatedAt = DateTime.UtcNow;
+        record.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.AchievementObstacles.Update(record);
         await _unitOfWork.SaveChangesAsync();
@@ -177,7 +177,7 @@ public class AchievementObstacleService : IAchievementObstacleService
             return ApiResponse<bool>.Fail("السجل غير موجود");
 
         record.IsDeleted = true;
-        record.DeletedAt = DateTime.UtcNow;
+        record.DeletedAt = SystemTime.UtcNow;
         record.DeletedByUserID = userId;
 
         _unitOfWork.AchievementObstacles.Update(record);
@@ -245,7 +245,7 @@ public class AchievementObstacleService : IAchievementObstacleService
             TrackingRecordId = recordId,
             Comment = comment,
             CreatedByUserID = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.TrackingComments.AddAsync(trackingComment);
@@ -261,7 +261,7 @@ public class AchievementObstacleService : IAchievementObstacleService
             return ApiResponse<bool>.Fail("التعليق غير موجود");
 
         comment.IsDeleted = true;
-        comment.DeletedAt = DateTime.UtcNow;
+        comment.DeletedAt = SystemTime.UtcNow;
         comment.DeletedByUserID = userId;
 
         _unitOfWork.TrackingComments.Update(comment);

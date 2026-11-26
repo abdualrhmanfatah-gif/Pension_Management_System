@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { todayYemen } from "@/lib/date";
 import { useEffect } from "react";
 import { Controller,useForm } from "react-hook-form";
 import * as z from "zod";
@@ -37,7 +38,7 @@ export function ServiceHistoryDialog({ open, onOpenChange, employeeId, event, on
         resolver: zodResolver(schema),
         defaultValues: {
             eventType: HrEventTypeConstants.JOB_HISTORY,
-            eventDate: new Date().toISOString().split('T')[0],
+            eventDate: todayYemen(),
             summary: "",
         }
     });
@@ -52,7 +53,7 @@ export function ServiceHistoryDialog({ open, onOpenChange, employeeId, event, on
         } else if (!isEdit && open) {
             form.reset({
                 eventType: HrEventTypeConstants.JOB_HISTORY,
-                eventDate: new Date().toISOString().split('T')[0],
+                eventDate: todayYemen(),
                 summary: "",
             });
         }

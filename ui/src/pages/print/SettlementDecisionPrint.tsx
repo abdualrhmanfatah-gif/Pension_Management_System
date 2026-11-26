@@ -8,6 +8,7 @@ import { PrintSignatureBlock } from "@/components/common/PrintSignatureBlock";
 import { PrintSummaryBox } from "@/components/common/PrintSummaryBox";
 import { Button } from "@/components/ui/Button";
 import { PrintLayout } from "@/components/ui/print/PrintLayout";
+import { getSettlementExecutionLabel } from "@/lib/settlementExecutionState";
 import { formatDate } from "@/lib/utils";
 
 // ─── Print Page ────────────────────────────────────────
@@ -140,7 +141,7 @@ export function SettlementDecisionPrint() {
                                                 <td className="p-1.5 font-bold">{item.processedRankName}</td>
                                                 <td className="p-1.5 font-mono font-bold">{(item.processedRankSalary ?? 0).toLocaleString("ar-YE")} ر.ي</td>
                                                 <td className="p-1.5 text-[9px]">
-                                                    {item.retireeID ? "✓ مطابق" : "✗ غير مطابق"}
+                                                    {getSettlementExecutionLabel(item)}
                                                 </td>
                                             </tr>
                                         ))}

@@ -60,6 +60,9 @@ public sealed class AuditActorContext(ICurrentUserContext currentUser, IHttpCont
         if (userId <= 0)
             throw new ArgumentOutOfRangeException(nameof(userId));
 
+        if (!Enum.IsDefined(typeof(SystemActorName), name))
+            throw new ArgumentOutOfRangeException(nameof(name));
+
         return Begin(userId, AuditActorType.System, name.ToString(), AuditScopeState.None);
     }
 

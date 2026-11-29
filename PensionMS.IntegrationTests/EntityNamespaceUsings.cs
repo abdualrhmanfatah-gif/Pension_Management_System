@@ -1,0 +1,10 @@
+global using PensionMS.Core.Entities.Audit;
+global using PensionMS.Core.Entities.Documents;
+global using PensionMS.Core.Entities.Lookups;
+global using PensionMS.Core.Entities.Notifications;
+global using PensionMS.Core.Entities.Payments;
+global using PensionMS.Core.Entities.Pension.Beneficiaries;
+global using PensionMS.Core.Entities.Pension.Entitlements;
+global using PensionMS.Core.Entities.Pension.Files;
+global using PensionMS.Core.Entities.Security;
+global using PensionMS.Core.Entities.Settlements;

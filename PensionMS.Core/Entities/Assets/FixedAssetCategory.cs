@@ -1,4 +1,5 @@
 using PensionMS.Core.Entities.Accounting;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Assets;
 

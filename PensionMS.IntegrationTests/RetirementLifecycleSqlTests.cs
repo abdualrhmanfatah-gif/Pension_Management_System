@@ -9,6 +9,7 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Accounting;
 using PensionMS.Core.DTOs.Salary;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Payments;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Interfaces.Accounting;
 using PensionMS.Core.Time;
@@ -17,6 +18,7 @@ using PensionMS.Infrastructure.Repositories;
 using PensionMS.Infrastructure.Services.Pension.RetirementFile;
 using PensionMS.Infrastructure.Services.Payroll;
 using PensionMS.Infrastructure.Services.Pension.Entitlements;
+using PensionMS.Infrastructure.Services.Security;
 
 namespace PensionMS.IntegrationTests;
 
@@ -32,7 +34,8 @@ public class RetirementLifecycleSqlTests(SqlTestDatabase database) : IClassFixtu
         {
             User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, seeded.UserID.ToString())], "test"))
         } };
-        await using (var db = database.OpenContext(new AuditSaveChangesInterceptor(http)))
+        await using (var db = database.OpenContext(
+            new AuditSaveChangesInterceptor(http, new AuditActorContext(new CurrentUserContext(http)))))
         {
             var retiree = await db.Retirees.FindAsync(seeded.RetireeID);
             retiree!.UpdatedByUserID = seeded.UserID;
@@ -77,7 +80,8 @@ public class RetirementLifecycleSqlTests(SqlTestDatabase database) : IClassFixtu
         {
             User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, seeded.UserID.ToString())], "test"))
         } };
-        await using (var db = database.OpenContext(new AuditSaveChangesInterceptor(http), new FailOnSave(2)))
+        await using (var db = database.OpenContext(
+            new AuditSaveChangesInterceptor(http, new AuditActorContext(new CurrentUserContext(http))), new FailOnSave(2)))
         {
             db.Documents.Add(new Document
             {

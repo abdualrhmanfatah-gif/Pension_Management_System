@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PensionMS.Core.DTOs.Users;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Infrastructure.Services.Security;
 

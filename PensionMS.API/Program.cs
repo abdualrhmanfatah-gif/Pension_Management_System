@@ -477,9 +477,20 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+var forwardedHeadersKnownProxies = builder.Configuration
+    .GetSection("ForwardedHeaders:KnownProxies")
+    .Get<string[]>() ?? Array.Empty<string>();
+
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var proxy in forwardedHeadersKnownProxies)
+    {
+        if (!System.Net.IPAddress.TryParse(proxy, out var proxyAddress))
+            throw new InvalidOperationException($"Invalid forwarded header proxy IP address: {proxy}");
+
+        options.KnownProxies.Add(proxyAddress);
+    }
 });
 
 var app = builder.Build();

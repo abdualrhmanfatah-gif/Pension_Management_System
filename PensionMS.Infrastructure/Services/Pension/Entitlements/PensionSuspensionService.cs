@@ -7,6 +7,7 @@ using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.DTOs.Suspensions;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Services.Pension.Entitlements;
 
@@ -105,9 +106,7 @@ public class PensionSuspensionService : IPensionSuspensionService
             SuspensionDate = SystemTime.UtcNow,
             SuspensionReason = dto.SuspensionReason,
             SuspensionSource = dto.SuspensionSource,
-            Status = SuspensionStatusConstants.Active,
-            CreatedByUserID = userId,
-            CreatedAt = SystemTime.UtcNow
+            Status = SuspensionStatusConstants.Active
         };
         await _unitOfWork.PensionSuspensions.AddAsync(suspension);
         await _unitOfWork.SaveChangesAsync();
@@ -168,9 +167,6 @@ public class PensionSuspensionService : IPensionSuspensionService
         suspension.EndDate = SystemTime.UtcNow;
         suspension.EndReason = dto.EndReason;
         suspension.EndedByUserID = userId;
-        suspension.UpdatedAt = SystemTime.UtcNow;
-        suspension.UpdatedByUserID = userId;
-        _unitOfWork.PensionSuspensions.Update(suspension);
 
         var file = suspension.RetirementFile;
         await _unitOfWork.SaveChangesAsync();

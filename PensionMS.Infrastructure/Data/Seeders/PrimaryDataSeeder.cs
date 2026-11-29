@@ -6,6 +6,8 @@ using PensionMS.Infrastructure.Data.Seeders.Assets;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using PensionMS.Core.Entities.Lookups;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Infrastructure.Data.Seeders
 {

@@ -13,6 +13,9 @@ using PensionMS.Core.DTOs.Salary;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Interfaces.Accounting;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Entitlements;
+using PensionMS.Core.Entities.Pension.Files;
 
 namespace PensionMS.Infrastructure.Services.Payroll;
 
@@ -205,8 +208,7 @@ public class SalaryPaymentBatchService : ISalaryPaymentBatchService
             Status = BatchStatusConstants.Draft,
             Notes = dto.Notes,
             TotalCount = 0,
-            TotalAmount = 0,
-            CreatedAt = SystemTime.UtcNow
+            TotalAmount = 0
         };
 
         await _unitOfWork.SalaryPaymentBatches.AddAsync(batch);
@@ -330,8 +332,6 @@ public class SalaryPaymentBatchService : ISalaryPaymentBatchService
             return ApiResponse<bool>.Fail("لا يمكن حذف كشف معتمد");
 
         batch.IsDeleted = true;
-        batch.DeletedAt = SystemTime.UtcNow;
-        batch.DeletedByUserID = userId;
         await _unitOfWork.SaveChangesAsync();
 
         return ApiResponse<bool>.Success(true, "تم حذف كشف الصرف");
@@ -367,8 +367,6 @@ public class SalaryPaymentBatchService : ISalaryPaymentBatchService
             foreach (var item in existingItems)
             {
                 item.IsDeleted = true;
-                item.DeletedAt = now;
-                item.DeletedByUserID = userId;
             }
             foreach (var item in genResult.GeneratedItems)
                 await _unitOfWork.SalaryPaymentItems.AddAsync(item);

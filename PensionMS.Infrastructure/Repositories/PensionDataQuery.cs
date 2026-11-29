@@ -5,6 +5,15 @@ using PensionMS.Core.Interfaces;
 using PensionMS.Core.Security;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using PensionMS.Core.Entities.Audit;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Pension.Files;
+using PensionMS.Core.Entities.Lookups;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Entitlements;
+using PensionMS.Core.Entities.Security;
+using PensionMS.Core.Entities.Settlements;
 
 namespace PensionMS.Infrastructure.Repositories;
 

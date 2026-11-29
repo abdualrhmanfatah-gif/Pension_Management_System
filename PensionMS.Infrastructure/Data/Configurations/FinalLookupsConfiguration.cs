@@ -1,6 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Lookups;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Files;
+using PensionMS.Core.Entities.Reporting;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Infrastructure.Data.Configurations;
 

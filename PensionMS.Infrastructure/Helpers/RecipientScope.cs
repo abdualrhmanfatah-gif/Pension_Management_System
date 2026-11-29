@@ -3,6 +3,8 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Time;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
 
 namespace PensionMS.Infrastructure.Helpers;
 

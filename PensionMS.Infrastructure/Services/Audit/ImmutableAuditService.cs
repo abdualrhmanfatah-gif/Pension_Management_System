@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Core.Entities.Audit;
 
 namespace PensionMS.Infrastructure.Services.Audit;
 

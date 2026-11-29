@@ -70,7 +70,7 @@ public partial class ReportService
     // ═══════════════════════════════════════
     // FIN-02: Settlements (item-level)
     // ═══════════════════════════════════════
-    internal IQueryable<PensionMS.Core.Entities.SettlementItem> BuildSettlementItemsQuery(PensionMS.Core.Interfaces.IPensionDataQuery queries, ReportFilter filter)
+    internal IQueryable<PensionMS.Core.Entities.Settlements.SettlementItem> BuildSettlementItemsQuery(PensionMS.Core.Interfaces.IPensionDataQuery queries, ReportFilter filter)
     {
         var query = queries.Query(_unitOfWork.SettlementItems, filter.BranchId)
             .Where(i => !i.IsDeleted && i.DecisionID != null && !i.Decision!.IsDeleted);
@@ -90,7 +90,7 @@ public partial class ReportService
         return query;
     }
 
-    internal static IQueryable<SettlementRow> ProjectSettlements(IQueryable<PensionMS.Core.Entities.SettlementItem> query)
+    internal static IQueryable<SettlementRow> ProjectSettlements(IQueryable<PensionMS.Core.Entities.Settlements.SettlementItem> query)
         => query.Select(i => new SettlementRow
         {
             SettlementID = i.SettlementItemID,

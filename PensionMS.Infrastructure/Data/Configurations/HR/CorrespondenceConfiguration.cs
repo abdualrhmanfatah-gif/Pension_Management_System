@@ -33,9 +33,15 @@ public class CorrespondenceConfiguration : IEntityTypeConfiguration<Corresponden
             .IsRequired(false)
             .OnDelete(DeleteBehavior.SetNull);
 
+        builder.Property(e => e.CreatedByUserID).IsRequired();
         builder.HasOne(e => e.CreatedByUser)
             .WithMany()
             .HasForeignKey(e => e.CreatedByUserID)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.UpdatedByUser)
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedByUserID)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(e => new { e.Direction, e.CorrespondenceTypeID, e.CorrespondenceDate });

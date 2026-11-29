@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Lookups;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Accounting;
 
@@ -20,7 +22,7 @@ public enum VoucherStatus
 /// <summary>
 /// سندات الصرف والقبض
 /// </summary>
-public class Voucher : ISoftDeletable
+public class Voucher : AuditableEntity
 {
     [Key]
     public int VoucherID { get; set; }
@@ -86,13 +88,10 @@ public class Voucher : ISoftDeletable
     public int CreatedByUserID { get; set; }
 
     [ForeignKey(nameof(CreatedByUserID))]
-    public virtual User CreatedByUser { get; set; } = null!;
+    public virtual User? CreatedByUser { get; set; }
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
     // ── ISoftDeletable ──
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

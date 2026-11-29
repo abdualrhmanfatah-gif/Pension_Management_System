@@ -4,6 +4,7 @@ using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.Compliance;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Infrastructure.Services.Security;
 

@@ -1,13 +1,15 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Accounting;
 
 /// <summary>
 /// الدليل المحاسبي — شجرة الحسابات وفق النظام المحاسبي الموحد (5 مستويات)
 /// </summary>
-public class ChartOfAccount : ISoftDeletable
+public class ChartOfAccount : AuditableEntity
 {
     [Key]
     public int AccountID { get; set; }
@@ -46,17 +48,16 @@ public class ChartOfAccount : ISoftDeletable
     [MaxLength(500)]
     public string? Description { get; set; }
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
     // ISoftDeletable
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     // Navigation properties
     [ForeignKey(nameof(ParentAccountID))]
     public virtual ChartOfAccount? ParentAccount { get; set; }
 
     public virtual ICollection<ChartOfAccount> Children { get; set; } = new List<ChartOfAccount>();
+
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

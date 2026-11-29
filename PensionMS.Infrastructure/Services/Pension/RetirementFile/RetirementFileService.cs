@@ -13,6 +13,7 @@ using PensionMS.Core.Interfaces;
 using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Services.Pension.Entitlements;
 using static PensionMS.Core.Rules.RetirementFiles.RetirementFileOpeningRules;
+using PensionMS.Core.Entities.Pension.Files;
 
 namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 
@@ -119,7 +120,7 @@ public class RetirementFileService : IRetirementFileService
 
             var fileNumber = await GenerateNextFileNumberAsync();
 
-            var file = new PensionMS.Core.Entities.RetirementFile
+            var file = new PensionMS.Core.Entities.Pension.Files.RetirementFile
             {
                 RetireeID = dto.RetireeID,
                 FileNumber = fileNumber,
@@ -131,9 +132,7 @@ public class RetirementFileService : IRetirementFileService
                 ServiceEndDate = approval.RetirementDate,
                 RetirementDate = approval.RetirementDate,
 
-                FileOpenDate = openedAt,
-                CreatedAt = SystemTime.UtcNow,
-                CreatedByUserID = userId
+                FileOpenDate = openedAt
             };
 
             await _unitOfWork.RetirementFiles.AddAsync(file);
@@ -217,7 +216,7 @@ public class RetirementFileService : IRetirementFileService
             if (!salaryStatus.IsSuccess) throw new InvalidOperationException(salaryStatus.Message);
             var identity = await _documentService.GetRetireeIdentityPathAsync(file.FileID);
             if (!identity.IsSuccess) throw new InvalidOperationException(identity.Message);
-            
+
             var newFile = await _unitOfWork.RetirementFiles.Query()
                 .Include(f => f.Retiree)
                 .Include(f => f.PensionBranch)
@@ -290,8 +289,6 @@ public class RetirementFileService : IRetirementFileService
             file.Retiree.IsAlive = false;
             file.Retiree.DeathDate = deathDate;
             file.Retiree.HealthStatusID = HealthStatusConstants.Deceased;
-            file.Retiree.UpdatedAt = SystemTime.UtcNow;
-            _unitOfWork.Retirees.Update(file.Retiree);
 
             // ينقل الملف إلى المراجعة بعد تحديث الوفاة، مع الاحتفاظ بحالته السابقة.
             var oldFileStatus = file.StatusID;
@@ -301,9 +298,6 @@ public class RetirementFileService : IRetirementFileService
                 file.StatusID = FileStatusConstants.Pending;
             }
             file.StatusReason = "وفاة المتقاعد — إيقاف مؤقت لاستكمال إجراءات الورثة";
-            file.UpdatedAt = SystemTime.UtcNow;
-            file.UpdatedByUserID = userId;
-            _unitOfWork.RetirementFiles.Update(file);
 
             await _unitOfWork.StatusTransitionLogs.AddAsync(new StatusTransitionLog
             {
@@ -349,7 +343,6 @@ public class RetirementFileService : IRetirementFileService
             foreach (var agent in activeAgents)
             {
                 agent.IsActive = false;
-                agent.UpdatedAt = SystemTime.UtcNow;
             }
 
             // تحفظ الوفاة داخل المعاملة قبل أن تقرأها خدمات إعادة التقييم أو كشف المتطلبات.
@@ -444,8 +437,6 @@ public class RetirementFileService : IRetirementFileService
             file.Retiree.IsAlive = true;
             file.Retiree.DeathDate = null;
             file.Retiree.HealthStatusID = dto.HealthStatusID;
-            file.Retiree.UpdatedAt = now;
-            _unitOfWork.Retirees.Update(file.Retiree);
 
             if (oldFileStatus != FileStatusConstants.Pending)
             {
@@ -453,9 +444,6 @@ public class RetirementFileService : IRetirementFileService
                 file.PreviousStatusID = oldFileStatus;
             }
             file.StatusReason = "تصحيح حالة حياة المتقاعد — الصرف موقوف حتى المراجعة والاعتماد: " + dto.Reason.Trim();
-            file.UpdatedAt = now;
-            file.UpdatedByUserID = userId;
-            _unitOfWork.RetirementFiles.Update(file);
 
             if (oldFileStatus != file.StatusID)
                 await _unitOfWork.StatusTransitionLogs.AddAsync(new StatusTransitionLog
@@ -480,7 +468,6 @@ public class RetirementFileService : IRetirementFileService
                     person.StopCode = EntitledStopCodes.RetireeAlive;
                     person.StopReason = "المتقاعد على قيد الحياة — الاستحقاق معلق";
                     person.StopDate = now;
-                    person.UpdatedAt = now;
                 }
             }
 
@@ -503,7 +490,6 @@ public class RetirementFileService : IRetirementFileService
             foreach (var agent in activeAgents)
             {
                 agent.IsActive = false;
-                agent.UpdatedAt = now;
             }
 
             var activeBooks = await _unitOfWork.PaymentBooks.Query()
@@ -656,9 +642,6 @@ public class RetirementFileService : IRetirementFileService
         if (dto.ServiceEndDate.HasValue) file.ServiceEndDate = dto.ServiceEndDate;
         if (dto.Notes != null) file.Notes = dto.Notes;
 
-        file.UpdatedAt = SystemTime.UtcNow;
-        file.UpdatedByUserID = userId;
-
         // مرفقات اختيارية؛ التحقق والرفع ومعالجة الوثائق عند مالكها.
         var uploads = new List<UploadDocumentDto>();
         var identityDocument = dto.IdDocument ?? dto.IdDocumentBack;
@@ -789,10 +772,6 @@ public class RetirementFileService : IRetirementFileService
         }
 
         file.IsDeleted = true;
-        file.DeletedAt = SystemTime.UtcNow;
-        file.DeletedByUserID = deletedByUserId;
-
-        _unitOfWork.RetirementFiles.Update(file);
         await _unitOfWork.SaveChangesAsync();
 
         return ApiResponse<bool>.Success(true, "تم حذف الملف");

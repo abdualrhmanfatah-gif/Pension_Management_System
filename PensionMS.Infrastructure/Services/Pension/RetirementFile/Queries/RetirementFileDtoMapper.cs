@@ -1,5 +1,6 @@
 using PensionMS.Core.DTOs.RetirementFiles;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
 
 namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 
@@ -7,7 +8,7 @@ namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 internal static class RetirementFileDtoMapper
 {
     internal static RetirementFileDto MapToDto(
-        PensionMS.Core.Entities.RetirementFile file, Retiree retiree, RetirementFileDto dto,
+        PensionMS.Core.Entities.Pension.Files.RetirementFile file, Retiree retiree, RetirementFileDto dto,
         string? rankName = null)
     {
         dto.FileID = file.FileID;

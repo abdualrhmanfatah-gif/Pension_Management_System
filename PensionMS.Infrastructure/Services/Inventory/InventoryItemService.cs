@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Inventory;
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.Entities.Inventory;
 using PensionMS.Core.Interfaces;
+using PensionMS.Infrastructure.Services.Security;
 
 namespace PensionMS.Infrastructure.Services.Inventory;
 
@@ -10,11 +12,13 @@ public class InventoryItemService : IInventoryItemService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IImmutableAuditService _auditService;
+    private readonly IScopedPermissionResolver _permissions;
 
-    public InventoryItemService(IUnitOfWork unitOfWork, IImmutableAuditService auditService)
+    public InventoryItemService(IUnitOfWork unitOfWork, IImmutableAuditService auditService, IScopedPermissionResolver permissions)
     {
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _permissions = permissions;
     }
 
     public async Task<ApiResponse<List<ItemDto>>> GetAllAsync()
@@ -88,9 +92,7 @@ public class InventoryItemService : IInventoryItemService
             Condition = dto.Condition.HasValue ? (ItemCondition)dto.Condition.Value : ItemCondition.New,
             Status = ItemStatus.Active,
             SerialNumber = dto.SerialNumber,
-            Notes = dto.Notes,
-            CreatedAt = SystemTime.UtcNow,
-            CreatedByUserID = userId
+            Notes = dto.Notes
         };
 
         await _unitOfWork.InventoryItems.AddAsync(item);
@@ -105,6 +107,7 @@ public class InventoryItemService : IInventoryItemService
     {
         var item = await _unitOfWork.InventoryItems.GetByIdAsync(id);
         if (item == null) return ApiResponse<ItemDto>.Fail("الصنف غير موجود");
+        if (item.IsDeleted) return ApiResponse<ItemDto>.Fail("الصنف محذوف؛ يجب استعادته قبل التعديل");
 
         var oldValues = System.Text.Json.JsonSerializer.Serialize(item);
         var oldQuantity = item.Quantity;
@@ -120,10 +123,7 @@ public class InventoryItemService : IInventoryItemService
         if (dto.Status.HasValue) item.Status = (ItemStatus)dto.Status.Value;
         if (dto.SerialNumber != null) item.SerialNumber = dto.SerialNumber;
         if (dto.Notes != null) item.Notes = dto.Notes;
-        item.UpdatedAt = SystemTime.UtcNow;
-        item.UpdatedByUserID = userId;
 
-        _unitOfWork.InventoryItems.Update(item);
         await _unitOfWork.SaveChangesAsync();
 
         // Log quantity change as adjustment transaction
@@ -139,7 +139,6 @@ public class InventoryItemService : IInventoryItemService
                 Reason = "تعديل الكمية يدوياً",
                 TransactionDate = SystemTime.UtcNow,
                 PerformedByUserID = userId,
-                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.InventoryTransactions.AddAsync(adjustment);
             await _unitOfWork.SaveChangesAsync();
@@ -154,12 +153,26 @@ public class InventoryItemService : IInventoryItemService
     {
         var item = await _unitOfWork.InventoryItems.GetByIdAsync(id);
         if (item == null) return ApiResponse<bool>.Fail("الصنف غير موجود");
+        if (item.IsDeleted) return ApiResponse<bool>.Fail("الصنف محذوف مسبقًا");
 
         item.IsDeleted = true;
-        item.DeletedAt = SystemTime.UtcNow;
-        item.DeletedByUserID = userId;
         await _auditService.LogAsync(userId, "", "Delete", "InventoryItem", id, null, null);
         await _unitOfWork.SaveChangesAsync();
         return ApiResponse<bool>.Success(true, "تم حذف الصنف بنجاح");
+    }
+
+    public async Task<ApiResponse<bool>> RestoreAsync(int id, int userId)
+    {
+        var item = await _unitOfWork.InventoryItems.GetByIdAsync(id);
+        if (item == null) return ApiResponse<bool>.Fail("الصنف غير موجود");
+        if (!item.IsDeleted) return ApiResponse<bool>.Fail("الصنف غير محذوف");
+
+        if (!await _permissions.HasPermissionAsync(userId, PermissionConstants.RestoreDeletedRecords))
+            return ApiResponse<bool>.Fail("لا تملك صلاحية استعادة السجلات المحذوفة");
+
+        item.IsDeleted = false;
+        await _auditService.LogAsync(userId, "", "Restore", "InventoryItem", id, null, null);
+        await _unitOfWork.SaveChangesAsync();
+        return ApiResponse<bool>.Success(true, "تم استعادة الصنف بنجاح");
     }
 }

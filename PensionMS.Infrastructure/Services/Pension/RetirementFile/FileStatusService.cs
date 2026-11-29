@@ -10,6 +10,8 @@ using PensionMS.Core.Interfaces;
 using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Services.Pension.Entitlements;
+using PensionMS.Core.Entities.Pension.Entitlements;
+using PensionMS.Core.Entities.Pension.Files;
 
 namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 
@@ -70,8 +72,7 @@ public class FileStatusService : IFileStatusService
             file.StatusID = FileStatusConstants.EntitlementEnded;
             file.ClosedDate = now;
             file.StatusReason = reason;
-            file.UpdatedAt = now;
-            file.UpdatedByUserID = userId;
+
             await _unitOfWork.StatusTransitionLogs.AddAsync(new StatusTransitionLog
             {
                 TableID = SystemTableConstants.RetirementFiles, RecordID = id,

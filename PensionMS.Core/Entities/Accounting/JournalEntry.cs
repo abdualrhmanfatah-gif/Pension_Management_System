@@ -1,13 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Accounting;
 
 /// <summary>
 /// القيد اليومي — السجل الرئيسي للحركات المحاسبية (مزدوجة القيد)
 /// </summary>
-public class JournalEntry : ISoftDeletable
+public class JournalEntry : AuditableEntity
 {
     [Key]
     public int JournalEntryID { get; set; }
@@ -53,15 +54,9 @@ public class JournalEntry : ISoftDeletable
     public int? ReversedEntryID { get; set; }
 
     /// <summary>معرف المستخدم الذي أنشأ القيد</summary>
-    public int? CreatedByUserID { get; set; }
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
     // ISoftDeletable
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     // Navigation properties
     [ForeignKey(nameof(JournalEntryTypeID))]
@@ -81,4 +76,6 @@ public class JournalEntry : ISoftDeletable
 
     public virtual ICollection<JournalEntryLine> Lines { get; set; } = new List<JournalEntryLine>();
     public virtual ICollection<JournalEntry> ReverseEntries { get; set; } = new List<JournalEntry>();
+
+    public virtual User? UpdatedByUser { get; set; }
 }

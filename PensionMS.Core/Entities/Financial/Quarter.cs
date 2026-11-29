@@ -1,14 +1,16 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using PensionMS.Core.Entities.Accounting;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Financial;
 
 /// <summary>
 /// الفصول المالية (الأرباع السنوية)
 /// </summary>
-public class Quarter : ISoftDeletable
+public class Quarter : AuditableEntity
 {
     [Key]
     public int QuarterID { get; set; }
@@ -27,14 +29,13 @@ public class Quarter : ISoftDeletable
 
     public bool IsClosed { get; set; } = false;
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
     // ISoftDeletable
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     // Navigation
     public virtual ICollection<FiscalPeriod> FiscalPeriods { get; set; } = new List<FiscalPeriod>();
+
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

@@ -1,4 +1,5 @@
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.HR;
 

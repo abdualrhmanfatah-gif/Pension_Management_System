@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Entities.HR;
 using PensionMS.Core.Entities.OperationalBudget;
@@ -11,6 +12,22 @@ using PensionMS.Core.Interfaces;
 
 using PensionMS.Infrastructure.Interceptors;
 using System.Linq.Expressions;
+using PensionMS.Core.Entities.Audit;
+using PensionMS.Core.Entities.CitizenPortal;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Lookups;
+using PensionMS.Core.Entities.Notifications;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Pension.Entitlements;
+using PensionMS.Core.Entities.Pension.Files;
+using PensionMS.Core.Entities.Reporting;
+using PensionMS.Core.Entities.Security;
+using PensionMS.Core.Entities.Settlements;
+using PensionMS.Core.Entities.Synchronization;
+using PensionMS.Core.Entities.SystemManagement;
+using PensionMS.Core.Entities.Tracking;
+using PensionMS.Core.Entities.Workflow;
 
 namespace PensionMS.Infrastructure.Data;
 
@@ -20,18 +37,20 @@ public class PensionDbContext : DbContext
 {
 
     private readonly FileReviewChangeInterceptor _reviewChanges;
+    private readonly AuditFieldPopulationInterceptor _auditFields;
     private bool _savingChanges;
 
-    public PensionDbContext(DbContextOptions<PensionDbContext> options, ICurrentUserContext? lifecycleScope = null) : base(options)
+    public PensionDbContext(DbContextOptions<PensionDbContext> options, IAuditActor? auditActor = null) : base(options)
     {
-        _reviewChanges = new FileReviewChangeInterceptor(lifecycleScope);
+        _reviewChanges = new FileReviewChangeInterceptor(auditActor);
+        _auditFields = new AuditFieldPopulationInterceptor(auditActor);
     }
 
     // Context-owned registration also covers callers constructing DbContext directly.
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         base.OnConfiguring(optionsBuilder);
-        optionsBuilder.AddInterceptors(_reviewChanges);
+        optionsBuilder.AddInterceptors(_reviewChanges, _auditFields);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

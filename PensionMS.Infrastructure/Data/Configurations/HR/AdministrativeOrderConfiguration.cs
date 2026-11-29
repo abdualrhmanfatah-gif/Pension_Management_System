@@ -32,6 +32,9 @@ public class AdministrativeOrderConfiguration : IEntityTypeConfiguration<Adminis
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(o => o.CreatedByUser).WithMany().HasForeignKey(o => o.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(o => o.UpdatedByUser).WithMany().HasForeignKey(o => o.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(o => o.OrderNumber).IsUnique().HasFilter("[IsDeleted] = 0");
         builder.HasIndex(o => o.EmployeeID);
         builder.HasIndex(o => o.AdministrativeOrderTypeID);

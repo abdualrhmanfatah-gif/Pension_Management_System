@@ -34,6 +34,11 @@ public class JournalEntryConfiguration : IEntityTypeConfiguration<JournalEntry>
             .HasForeignKey(e => e.CreatedByUserID)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(e => e.UpdatedByUser)
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedByUserID)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(e => e.PostedByUser)
             .WithMany()
             .HasForeignKey(e => e.PostedByUserID)

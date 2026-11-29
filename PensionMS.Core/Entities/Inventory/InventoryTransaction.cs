@@ -1,3 +1,4 @@
+using PensionMS.Core.Entities.Security;
 namespace PensionMS.Core.Entities.Inventory;
 
 public class InventoryTransaction

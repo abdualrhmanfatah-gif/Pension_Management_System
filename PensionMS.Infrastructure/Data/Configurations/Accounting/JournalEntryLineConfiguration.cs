@@ -29,5 +29,7 @@ public class JournalEntryLineConfiguration : IEntityTypeConfiguration<JournalEnt
             .WithMany()
             .HasForeignKey(e => e.CostCenterID)
             .OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }

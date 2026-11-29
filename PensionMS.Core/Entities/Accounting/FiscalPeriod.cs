@@ -1,14 +1,15 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
 using PensionMS.Core.Entities.Financial;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Accounting;
 
 /// <summary>
 /// الفترة المحاسبية — تقسيم السنة المالية إلى فترات (  ربع سنوية)
 /// </summary>
-public class FiscalPeriod : ISoftDeletable
+public class FiscalPeriod : AuditableEntity
 {
     [Key]
     public int PeriodID { get; set; }
@@ -34,13 +35,8 @@ public class FiscalPeriod : ISoftDeletable
 
     public DateTime? ClosedAt { get; set; }
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
     // ISoftDeletable
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     // Navigation properties
     [ForeignKey(nameof(FiscalYearID))]
@@ -51,4 +47,8 @@ public class FiscalPeriod : ISoftDeletable
 
     [ForeignKey(nameof(ClosedByUserID))]
     public virtual User? ClosedByUser { get; set; }
+
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

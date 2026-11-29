@@ -1,10 +1,12 @@
+using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Entities.HR;
 using PensionMS.Core.Entities.Assets;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Inventory;
 
-public class InventoryCustody : ISoftDeletable
+public class InventoryCustody : AuditableEntity
 {
     public int InventoryCustodyID { get; set; }
     public int AssetID { get; set; }
@@ -21,15 +23,8 @@ public class InventoryCustody : ISoftDeletable
     public virtual User? ReturnedToUser { get; set; }
     public string? Notes { get; set; }
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
-    public int? CreatedByUserID { get; set; }
-    public virtual User? CreatedByUser { get; set; }
-    public int? UpdatedByUserID { get; set; }
-    public virtual User? UpdatedByUser { get; set; }
     public byte[]? RowVersion { get; set; }
 
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
+    public virtual User? CreatedByUser { get; set; }
+    public virtual User? UpdatedByUser { get; set; }
 }

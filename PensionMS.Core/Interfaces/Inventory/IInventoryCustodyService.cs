@@ -12,4 +12,5 @@ public interface IInventoryCustodyService
     Task<ApiResponse<CustodyDto>> CreateAsync(CreateCustodyDto dto, int userId);
     Task<ApiResponse<CustodyDto>> ReturnCustodyAsync(int id, UpdateCustodyDto dto, int userId);
     Task<ApiResponse<bool>> DeleteAsync(int id, int userId);
+    Task<ApiResponse<bool>> RestoreAsync(int id, int userId);
 }

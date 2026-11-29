@@ -1,13 +1,15 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Accounting;
 
 /// <summary>
 /// مركز التكلفة — لتوزيع المصروفات والإيرادات على الوحدات التنظيمية
 /// </summary>
-public class CostCenter : ISoftDeletable
+public class CostCenter : AuditableEntity
 {
     [Key]
     public int CostCenterID { get; set; }
@@ -26,17 +28,16 @@ public class CostCenter : ISoftDeletable
     /// <summary>مركز التكلفة نشط</summary>
     public bool IsActive { get; set; } = true;
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
     // ISoftDeletable
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     // Navigation properties
     [ForeignKey(nameof(ParentCostCenterID))]
     public virtual CostCenter? ParentCostCenter { get; set; }
 
     public virtual ICollection<CostCenter> Children { get; set; } = new List<CostCenter>();
+
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

@@ -10,6 +10,22 @@ using PensionMS.Core.Entities.Accounting;
 using PensionMS.Core.Interfaces;
 using PensionMS.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore.Storage;
+using PensionMS.Core.Entities.Audit;
+using PensionMS.Core.Entities.CitizenPortal;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Lookups;
+using PensionMS.Core.Entities.Notifications;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Pension.Entitlements;
+using PensionMS.Core.Entities.Pension.Files;
+using PensionMS.Core.Entities.Reporting;
+using PensionMS.Core.Entities.Security;
+using PensionMS.Core.Entities.Settlements;
+using PensionMS.Core.Entities.Synchronization;
+using PensionMS.Core.Entities.SystemManagement;
+using PensionMS.Core.Entities.Tracking;
+using PensionMS.Core.Entities.Workflow;
 
 namespace PensionMS.Infrastructure.Repositories;
 
@@ -510,6 +526,23 @@ public class UnitOfWork : IUnitOfWork
             EXEC @result = sys.sp_getapplock @Resource={resource}, @LockMode='Exclusive',
                 @LockOwner='Transaction', @LockTimeout=30000;
             IF @result < 0 THROW 51000, N'تعذر حجز هوية المتقاعد؛ أعد المحاولة', 1;");
+    }
+
+    public async Task LockFailedLoginAttemptsAsync(int userId)
+    {
+        // Non-relational providers are used by isolated tests; transactions and
+        // cross-instance serialization are relational concerns.
+        if (!_context.Database.IsRelational()) return;
+
+        if (!HasActiveTransaction)
+            throw new InvalidOperationException("عدّاد محاولات الدخول يتطلب معاملة نشطة");
+
+        var resource = $"PensionMS:FailedLoginAttempts:{userId}";
+        await _context.Database.ExecuteSqlInterpolatedAsync($@"
+            DECLARE @result int;
+            EXEC @result = sys.sp_getapplock @Resource={resource}, @LockMode='Exclusive',
+                @LockOwner='Transaction', @LockTimeout=30000;
+            IF @result < 0 THROW 51000, N'تعذر حجز عدّاد محاولات الدخول؛ أعد المحاولة', 1;");
     }
 
     public void OnRollback(Func<Task> compensation)

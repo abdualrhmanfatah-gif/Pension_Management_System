@@ -39,7 +39,6 @@ public class InvestmentLeasingService : IInvestmentLeasingService
             NationalIDOrCR = dto.NationalIDOrCR,
             Phone = dto.Phone,
             RatingScore = dto.RatingScore,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.Tenants.AddAsync(tenant);
@@ -66,7 +65,6 @@ public class InvestmentLeasingService : IInvestmentLeasingService
         tenant.NationalIDOrCR = dto.NationalIDOrCR;
         tenant.Phone = dto.Phone;
         tenant.RatingScore = dto.RatingScore;
-        tenant.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.Tenants.Update(tenant);
         await _unitOfWork.SaveChangesAsync();
@@ -82,8 +80,6 @@ public class InvestmentLeasingService : IInvestmentLeasingService
             return ApiResponse<bool>.Fail("المستأجر غير موجود");
 
         tenant.IsDeleted = true;
-        tenant.DeletedAt = SystemTime.UtcNow;
-        tenant.DeletedByUserID = userId;
 
         _unitOfWork.Tenants.Update(tenant);
         await _unitOfWork.SaveChangesAsync();
@@ -200,7 +196,6 @@ public class InvestmentLeasingService : IInvestmentLeasingService
             RenewalTerms = dto.RenewalTerms,
             SignedContractPath = dto.SignedContractPath,
             Status = dto.Status,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.LeaseContracts.AddAsync(contract);
@@ -262,7 +257,6 @@ public class InvestmentLeasingService : IInvestmentLeasingService
                 ExpectedAmount = currentPeriodAmount,
                 PaidAmount = 0,
                 Status = LookupConstants.Pending,
-                CreatedAt = SystemTime.UtcNow
             });
             currentDate = currentDate.AddMonths(monthsStep);
         }
@@ -298,7 +292,6 @@ public class InvestmentLeasingService : IInvestmentLeasingService
         contract.RenewalTerms = dto.RenewalTerms;
         contract.SignedContractPath = dto.SignedContractPath;
         contract.Status = dto.Status;
-        contract.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.LeaseContracts.Update(contract);
         await _unitOfWork.SaveChangesAsync();
@@ -314,8 +307,6 @@ public class InvestmentLeasingService : IInvestmentLeasingService
             return ApiResponse<bool>.Fail("العقد غير موجود");
 
         contract.IsDeleted = true;
-        contract.DeletedAt = SystemTime.UtcNow;
-        contract.DeletedByUserID = userId;
 
         _unitOfWork.LeaseContracts.Update(contract);
         await _unitOfWork.SaveChangesAsync();
@@ -415,7 +406,6 @@ public class InvestmentLeasingService : IInvestmentLeasingService
             return ApiResponse<bool>.Fail("العقد غير موجود");
 
         contract.SignedContractPath = filePath;
-        contract.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.LeaseContracts.Update(contract);
         await _unitOfWork.SaveChangesAsync();
@@ -441,7 +431,6 @@ public class InvestmentLeasingService : IInvestmentLeasingService
             ExpectedAmount = dto.ExpectedAmount,
             PaidAmount = 0,
             Status = LookupConstants.Pending,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.PaymentSchedules.AddAsync(schedule);
@@ -459,7 +448,6 @@ public class InvestmentLeasingService : IInvestmentLeasingService
 
         schedule.PaidAmount = dto.PaidAmount;
         schedule.Status = dto.Status;
-        schedule.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.PaymentSchedules.Update(schedule);
         await _unitOfWork.SaveChangesAsync();

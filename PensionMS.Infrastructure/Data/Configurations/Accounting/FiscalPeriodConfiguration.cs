@@ -30,5 +30,7 @@ public class FiscalPeriodConfiguration : IEntityTypeConfiguration<FiscalPeriod>
             .WithMany()
             .HasForeignKey(e => e.ClosedByUserID)
             .OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }

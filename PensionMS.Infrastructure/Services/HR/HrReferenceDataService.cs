@@ -72,7 +72,6 @@ public class HrReferenceDataService : IHrReferenceDataService
             Name = dto.Name,
             Description = dto.Description,
             IsActive = true,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.Departments.AddAsync(dept);
@@ -90,9 +89,7 @@ public class HrReferenceDataService : IHrReferenceDataService
         if (dto.Name != null) dept.Name = dto.Name;
         if (dto.Description != null) dept.Description = dto.Description;
         if (dto.IsActive.HasValue) dept.IsActive = dto.IsActive.Value;
-        dept.UpdatedAt = SystemTime.UtcNow;
 
-        _unitOfWork.Departments.Update(dept);
         await _unitOfWork.SaveChangesAsync();
         return await GetDepartmentByIdAsync(dept.DepartmentID);
     }
@@ -110,10 +107,7 @@ public class HrReferenceDataService : IHrReferenceDataService
             return ApiResponse<bool>.Fail("لا يمكن حذف الإدارة لوجود أقسام أو موظفين مرتبطين بها");
 
         dept.IsDeleted = true;
-        dept.DeletedAt = SystemTime.UtcNow;
-        dept.DeletedByUserID = userId;
         
-        _unitOfWork.Departments.Update(dept);
         await _unitOfWork.SaveChangesAsync();
         return ApiResponse<bool>.Success(true);
     }
@@ -179,7 +173,6 @@ public class HrReferenceDataService : IHrReferenceDataService
             Name = dto.Name,
             Description = dto.Description,
             IsActive = true,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.Sections.AddAsync(section);
@@ -198,9 +191,7 @@ public class HrReferenceDataService : IHrReferenceDataService
         if (dto.Name != null) section.Name = dto.Name;
         if (dto.Description != null) section.Description = dto.Description;
         if (dto.IsActive.HasValue) section.IsActive = dto.IsActive.Value;
-        section.UpdatedAt = SystemTime.UtcNow;
 
-        _unitOfWork.Sections.Update(section);
         await _unitOfWork.SaveChangesAsync();
         return await GetSectionByIdAsync(section.SectionID);
     }
@@ -217,10 +208,7 @@ public class HrReferenceDataService : IHrReferenceDataService
             return ApiResponse<bool>.Fail("لا يمكن حذف القسم لوجود موظفين مرتبطين به");
 
         section.IsDeleted = true;
-        section.DeletedAt = SystemTime.UtcNow;
-        section.DeletedByUserID = userId;
         
-        _unitOfWork.Sections.Update(section);
         await _unitOfWork.SaveChangesAsync();
         return ApiResponse<bool>.Success(true);
     }
@@ -276,7 +264,6 @@ public class HrReferenceDataService : IHrReferenceDataService
             Name = dto.Name,
             Description = dto.Description,
             IsActive = true,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.JobTitles.AddAsync(job);
@@ -294,9 +281,7 @@ public class HrReferenceDataService : IHrReferenceDataService
         if (dto.Name != null) job.Name = dto.Name;
         if (dto.Description != null) job.Description = dto.Description;
         if (dto.IsActive.HasValue) job.IsActive = dto.IsActive.Value;
-        job.UpdatedAt = SystemTime.UtcNow;
 
-        _unitOfWork.JobTitles.Update(job);
         await _unitOfWork.SaveChangesAsync();
         return await GetJobTitleByIdAsync(job.JobTitleID);
     }
@@ -313,10 +298,7 @@ public class HrReferenceDataService : IHrReferenceDataService
             return ApiResponse<bool>.Fail("لا يمكن حذف المسمى الوظيفي لوجود موظفين مرتبطين به");
 
         job.IsDeleted = true;
-        job.DeletedAt = SystemTime.UtcNow;
-        job.DeletedByUserID = userId;
         
-        _unitOfWork.JobTitles.Update(job);
         await _unitOfWork.SaveChangesAsync();
         return ApiResponse<bool>.Success(true);
     }

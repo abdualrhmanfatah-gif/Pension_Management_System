@@ -233,13 +233,11 @@ public class InventoryTransactionService : IInventoryTransactionService
             WithdrawalOrderNumber = dto.WithdrawalOrderNumber,
             TransactionDate = dto.TransactionDate,
             PerformedByUserID = userId,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.InventoryTransactions.AddAsync(transaction);
 
         item.Quantity = newQty;
-        item.UpdatedAt = SystemTime.UtcNow;
         item.UpdatedByUserID = userId;
         _unitOfWork.InventoryItems.Update(item);
 
@@ -309,11 +307,9 @@ public class InventoryTransactionService : IInventoryTransactionService
                 TransactionDate = dto.TransactionDate,
                 PerformedByUserID = userId,
                 BatchID = batchId,
-                CreatedAt = SystemTime.UtcNow
             });
 
             item.Quantity = newQty;
-            item.UpdatedAt = SystemTime.UtcNow;
             item.UpdatedByUserID = userId;
         }
 

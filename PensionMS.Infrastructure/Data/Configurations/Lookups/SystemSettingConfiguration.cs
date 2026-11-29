@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.SystemManagement;
 
 namespace PensionMS.Infrastructure.Data.Configurations.Lookups;
 

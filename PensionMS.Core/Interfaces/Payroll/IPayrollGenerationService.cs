@@ -1,5 +1,6 @@
 using PensionMS.Core.DTOs.Salary;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Payments;
 
 namespace PensionMS.Core.Interfaces;
 

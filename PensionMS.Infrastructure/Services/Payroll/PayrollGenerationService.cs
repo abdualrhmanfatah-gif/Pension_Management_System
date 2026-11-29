@@ -8,6 +8,7 @@ using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Infrastructure.Helpers;
 using PensionMS.Infrastructure.Services.Pension.Entitlements;
+using PensionMS.Core.Entities.Payments;
 
 namespace PensionMS.Infrastructure.Services.Payroll;
 
@@ -196,9 +197,7 @@ public class PayrollGenerationService : IPayrollGenerationService
                     RecipientID = recipient.RecipientID,
                     Amount = splitAmounts[idx],
                     StatusID = TransactionStatusConstants.PendingSend,
-                    CreatedByUserID = userId,
-                    PaymentBookID = book.PaymentBookID,
-                    CreatedAt = runAt
+                    PaymentBookID = book.PaymentBookID
                 };
                 result.GeneratedItems.Add(item);
                 idx++;
@@ -211,7 +210,7 @@ public class PayrollGenerationService : IPayrollGenerationService
     // Source selection belongs to generation; capturing and persisting approval belongs to review.
     // Before first approval there are no payroll items. Missing or unreadable evidence
     // never permits falling back to live people or representation.
-    private static ApprovedPensionSnapshot? ReadCalculationState(Core.Entities.RetirementFile file, out string? error)
+    private static ApprovedPensionSnapshot? ReadCalculationState(Core.Entities.Pension.Files.RetirementFile file, out string? error)
     {
         error = null;
         if (file.StatusID == FileStatusConstants.Pending && file.PreviousStatusID == FileStatusConstants.New)

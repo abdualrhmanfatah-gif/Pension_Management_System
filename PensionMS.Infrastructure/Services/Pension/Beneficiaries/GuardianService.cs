@@ -8,6 +8,9 @@ using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Infrastructure.Helpers;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Payments;
 
 namespace PensionMS.Infrastructure.Services.Pension.Beneficiaries;
 
@@ -120,8 +123,7 @@ public class GuardianService : IGuardianService
                 Phone = dto.Phone,
                 GuardianshipDocNumber = dto.GuardianshipDocNumber,
                 StartDate = dto.StartDate,
-                IsActive = true,
-                CreatedAt = SystemTime.UtcNow
+                IsActive = true
             };
             await _unitOfWork.Guardians.AddAsync(guardian);
             await _unitOfWork.SaveChangesAsync();
@@ -249,7 +251,7 @@ public class GuardianService : IGuardianService
 
         var linksQuery = queries.Query(_unitOfWork.GuardianEntitledPersons)
             .Where(ge => ge.GuardianID == guardianId && ge.IsActive);
-        
+
         if (entitledId.HasValue)
             linksQuery = linksQuery.Where(ge => ge.EntitledID == entitledId.Value);
 
@@ -267,7 +269,6 @@ public class GuardianService : IGuardianService
         {
             guardian.IsActive = false;
             guardian.EndDate = SystemTime.UtcNow;
-            _unitOfWork.Guardians.Update(guardian);
         }
 
         var now = SystemTime.UtcNow;
@@ -308,8 +309,6 @@ public class GuardianService : IGuardianService
             guardian.PersonalPhotoPath = await _fileStorage.SaveFileAsync(stream, dto.PersonalPhoto.FileName, "guardians");
         }
 
-        guardian.UpdatedAt = SystemTime.UtcNow;
-        _unitOfWork.Guardians.Update(guardian);
         await _unitOfWork.SaveChangesAsync();
 
         return ApiResponse<GuardianDto>.Success(MapToDto(guardian), "تم تحديث بيانات الوصي بنجاح");
@@ -351,7 +350,7 @@ public class GuardianService : IGuardianService
         await _unitOfWork.SaveChangesAsync();
         var review = await _reviewService.RequestReviewAsync(guardian.FileID, userId, now);
         if (!review.IsSuccess) return ApiResponse<GuardianDto>.Fail(review.Message ?? "تعذر طلب مراجعة الوصاية");
-        
+
         return await GetByIdAsync(guardianId);
     }
 

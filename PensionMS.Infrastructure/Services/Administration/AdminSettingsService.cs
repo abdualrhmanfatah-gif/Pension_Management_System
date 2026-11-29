@@ -7,6 +7,7 @@ using PensionMS.Core.DTOs.Admin;
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.SystemManagement;
 
 namespace PensionMS.Infrastructure.Services.Administration;
 

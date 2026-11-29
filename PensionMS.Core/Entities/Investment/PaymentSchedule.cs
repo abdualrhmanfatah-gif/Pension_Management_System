@@ -1,13 +1,15 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Investment;
 
 /// <summary>
 /// جدول الدفعات
 /// </summary>
-public class PaymentSchedule : ISoftDeletable
+public class PaymentSchedule : AuditableEntity
 {
     [Key]
     public int ScheduleID { get; set; }
@@ -23,12 +25,10 @@ public class PaymentSchedule : ISoftDeletable
     [MaxLength(50)]
     public string Status { get; set; } = "Pending"; // Pending, Paid, Overdue
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 
     public byte[]? RowVersion { get; set; }
 }

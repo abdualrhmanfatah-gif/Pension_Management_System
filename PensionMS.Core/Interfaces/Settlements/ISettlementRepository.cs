@@ -1,6 +1,7 @@
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.Settlements;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Settlements;
 
 namespace PensionMS.Core.Interfaces;
 

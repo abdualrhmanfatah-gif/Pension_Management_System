@@ -11,11 +11,17 @@ public static class SecurityServiceCollectionExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IEncryptionService, Aes256EncryptionService>();
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+        services.AddScoped<AuditActorContext>();
+        services.AddScoped<IAuditActor>(sp => sp.GetRequiredService<AuditActorContext>());
+        services.AddScoped<IVerifiedUserScope>(sp => sp.GetRequiredService<AuditActorContext>());
+        services.AddScoped<IAttemptedUserScope>(sp => sp.GetRequiredService<AuditActorContext>());
+        services.AddScoped<ISystemActorScope, SystemActorScope>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IComplianceService, ComplianceService>();
         services.AddScoped<IRiskScoringService, RiskScoringService>();
         services.AddScoped<IScopedPermissionResolver, ScopedPermissionResolver>();
+        services.AddScoped<ISystemActorAccountResolver, SystemActorAccountResolver>();
         return services;
     }
 }

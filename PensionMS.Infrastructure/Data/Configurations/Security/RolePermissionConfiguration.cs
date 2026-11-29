@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Infrastructure.Data.Configurations.Security;
 
@@ -23,15 +24,23 @@ public class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermissi
         var rps = new List<RolePermission>();
         int id = 1000;
         var seedDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var validPermissionIds = new HashSet<int>(Enumerable.Range(1, 158).Except(new[] { 71, 72, 92, 93, 94, 115, 117, 118, 119, 120, 128, 129, 145, 146, 147, 148, 149, 150 }));
 
         void Map(int roleId, params int[] permissionIds)
         {
             foreach (var pid in permissionIds)
+            {
+                if (!validPermissionIds.Contains(pid))
+                    continue;
                 rps.Add(new RolePermission { RolePermissionId = id++, RoleId = roleId, PermissionId = pid, CreatedAt = seedDate });
+            }
         }
 
         // Role 1: Admin — all permissions 1-142 (excluding 117-118 Treasury)
-        Map(1, Enumerable.Range(1, 116).Concat(Enumerable.Range(119, 142 - 119 + 1)).ToArray());
+        Map(1, Enumerable.Range(1, 116).Except(new[] { 71, 72, 92, 93, 94, 115 })
+    .Concat(Enumerable.Range(119, 24).Except(new[] { 119, 120, 128, 129 }))
+    .ToArray());
+Map(1, 158);
 
         // Role 2: PensionManager
         // Added 112 (History), 125-127 (File Review), 140-142 (Accounting View)

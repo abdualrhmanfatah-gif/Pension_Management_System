@@ -1,8 +1,10 @@
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.HR;
 
-public class AdministrativeOrderType : ISoftDeletable
+public class AdministrativeOrderType : AuditableEntity
 {
     public int AdministrativeOrderTypeID { get; set; }
     public string Code { get; set; } = string.Empty;
@@ -11,12 +13,10 @@ public class AdministrativeOrderType : ISoftDeletable
     public bool IsActive { get; set; } = true;
     public bool GeneratesServiceHistory { get; set; } = true;
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 
     public byte[]? RowVersion { get; set; }
 

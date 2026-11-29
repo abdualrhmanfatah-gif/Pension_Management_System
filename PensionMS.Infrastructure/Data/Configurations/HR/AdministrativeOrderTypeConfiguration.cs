@@ -17,6 +17,9 @@ public class AdministrativeOrderTypeConfiguration : IEntityTypeConfiguration<Adm
 
         builder.HasIndex(t => t.Code).IsUnique().HasFilter("[IsDeleted] = 0");
 
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasData(
             new AdministrativeOrderType { AdministrativeOrderTypeID = 1, Code = "ORD_APP", Name = "قرار تعيين", Description = "قرار تعيين موظف جديد", GeneratesServiceHistory = true },
             new AdministrativeOrderType { AdministrativeOrderTypeID = 2, Code = "ORD_PRO", Name = "قرار ترقية", Description = "قرار ترقية رتبة أو درجة وظيفية", GeneratesServiceHistory = true },

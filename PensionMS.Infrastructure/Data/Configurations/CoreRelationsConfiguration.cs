@@ -1,6 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Pension.Entitlements;
+using PensionMS.Core.Entities.Pension.Files;
 
 namespace PensionMS.Infrastructure.Data.Configurations;
 
@@ -9,7 +13,10 @@ public class FileNoteConfiguration : IEntityTypeConfiguration<FileNote>
     public void Configure(EntityTypeBuilder<FileNote> builder)
     {
         builder.HasKey(e => e.NoteID);
-        builder.HasOne(f => f.CreatedByUser).WithMany().HasForeignKey(f => f.CreatedByUserID);
+        builder.Property(e => e.CreatedByUserID).IsRequired();
+        builder.HasOne(f => f.CreatedByUser).WithMany().HasForeignKey(f => f.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(e => e.UpdatedByUserID);
+        builder.HasOne(f => f.UpdatedByUser).WithMany().HasForeignKey(f => f.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(f => f.ResolvedByUser).WithMany().HasForeignKey(f => f.ResolvedByUserID);
         builder.HasOne(fn => fn.RetirementFile).WithMany(f => f.FileNotes).HasForeignKey(fn => fn.FileID);
     }
@@ -20,8 +27,10 @@ public class PensionSuspensionConfiguration : IEntityTypeConfiguration<PensionSu
     public void Configure(EntityTypeBuilder<PensionSuspension> builder)
     {
         builder.HasKey(e => e.SuspensionID);
-        builder.HasOne(p => p.CreatedByUser).WithMany().HasForeignKey(p => p.CreatedByUserID);
+        builder.Property(e => e.CreatedByUserID).IsRequired();
+        builder.HasOne(p => p.CreatedByUser).WithMany().HasForeignKey(p => p.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(p => p.EndedByUser).WithMany().HasForeignKey(p => p.EndedByUserID);
+        builder.Property(e => e.UpdatedByUserID);
         builder.HasOne(p => p.UpdatedByUser).WithMany().HasForeignKey(p => p.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(p => p.RetirementFile).WithMany(f => f.PensionSuspensions).HasForeignKey(p => p.FileID);
     }
@@ -91,6 +100,9 @@ public class GuardianEntitledPersonConfiguration : IEntityTypeConfiguration<Guar
             .WithMany(e => e.GuardianEntitledPersons)
             .HasForeignKey(ge => ge.EntitledID)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(ge => ge.CreatedByUser).WithMany().HasForeignKey(ge => ge.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(ge => ge.UpdatedByUser).WithMany().HasForeignKey(ge => ge.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -105,6 +117,8 @@ public class MissingDocumentConfiguration : IEntityTypeConfiguration<MissingDocu
         builder.HasOne(m => m.Guardian).WithMany().HasForeignKey(m => m.GuardianID).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(m => m.EntitledPerson).WithMany().HasForeignKey(m => m.EntitledID).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(m => m.DeletedByUser).WithMany().HasForeignKey(m => m.DeletedByUserID);
+        builder.HasOne(m => m.CreatedByUser).WithMany().HasForeignKey(m => m.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(m => m.UpdatedByUser).WithMany().HasForeignKey(m => m.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

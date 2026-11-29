@@ -6,6 +6,22 @@ using PensionMS.Core.Entities.Inventory;
 using PensionMS.Core.Entities.Assets;
 using PensionMS.Core.Entities.HR;
 using PensionMS.Core.Entities.Accounting;
+using PensionMS.Core.Entities.Audit;
+using PensionMS.Core.Entities.CitizenPortal;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Lookups;
+using PensionMS.Core.Entities.Notifications;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Pension.Entitlements;
+using PensionMS.Core.Entities.Pension.Files;
+using PensionMS.Core.Entities.Reporting;
+using PensionMS.Core.Entities.Security;
+using PensionMS.Core.Entities.Settlements;
+using PensionMS.Core.Entities.Synchronization;
+using PensionMS.Core.Entities.SystemManagement;
+using PensionMS.Core.Entities.Tracking;
+using PensionMS.Core.Entities.Workflow;
 namespace PensionMS.Core.Interfaces;
 
 /// <summary>
@@ -225,6 +241,8 @@ public interface IUnitOfWork : IDisposable
     /// <summary>يحجز الاستحقاقات المالية للمتقاعد داخل معاملة نشطة لمنع تكرار الإنشاء المتزامن.</summary>
     Task LockRetireeEntitlementsAsync(int retireeId);
     Task LockMilitaryNumberAsync(string normalizedNumber);
+    /// <summary>Serializes failed-login counter updates for one account until the transaction ends.</summary>
+    Task LockFailedLoginAttemptsAsync(int userId);
     /// <summary>Only the transaction owner commits. Does not implicitly call SaveChanges.</summary>
     Task CommitAsync();
     /// <summary>Only the transaction owner rolls back. Discard the operation context after failure; tracked values are not restored.</summary>

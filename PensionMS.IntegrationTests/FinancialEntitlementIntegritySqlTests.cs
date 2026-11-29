@@ -12,12 +12,15 @@ using PensionMS.API.Interceptors;
 using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Pension.Entitlements;
+using PensionMS.Core.Entities.Settlements;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Interfaces.Notifications;
 using PensionMS.Infrastructure.Data;
 using PensionMS.Infrastructure.Repositories;
 using PensionMS.Infrastructure.Services.Audit;
 using PensionMS.Infrastructure.Services.Notifications;
+using PensionMS.Infrastructure.Services.Security;
 
 namespace PensionMS.IntegrationTests;
 
@@ -357,7 +360,8 @@ public class FinancialEntitlementIntegritySqlTests(FinancialEntitlementProofData
         async Task<int> ApplyProbeAsync(FailAfterSave injected)
         {
             int createdId = 0;
-            await using (var db = databases.OpenContext(ddl, new AuditSaveChangesInterceptor(http), injected))
+            await using (var db = databases.OpenContext(ddl,
+                new AuditSaveChangesInterceptor(http, new AuditActorContext(new CurrentUserContext(http))), injected))
             using (var unit = new UnitOfWork(db))
             {
                 await unit.BeginTransactionAsync();

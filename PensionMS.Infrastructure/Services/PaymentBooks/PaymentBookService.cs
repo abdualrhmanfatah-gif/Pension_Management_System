@@ -7,6 +7,8 @@ using PensionMS.Core.Interfaces;
 using PensionMS.Core.DTOs.SalaryRecipients;
 using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Services.PaymentBooks;
 
@@ -227,9 +229,7 @@ public class PaymentBookService : IPaymentBookService
                 RecipientName = dto.RecipientName,
                 RecipientType = dto.RecipientType,
                 Notes = dto.Notes,
-                IssuingBranchID = dto.IssuingBranchID,
-                CreatedAt = SystemTime.UtcNow,
-                CreatedByUserID = userId
+                IssuingBranchID = dto.IssuingBranchID
             };
         }
         else
@@ -245,9 +245,6 @@ public class PaymentBookService : IPaymentBookService
             if (currentActive != null)
             {
                 currentActive.Status = previousStatus;
-                currentActive.UpdatedAt = SystemTime.UtcNow;
-                currentActive.UpdatedByUserID = userId;
-                _unitOfWork.PaymentBooks.Update(currentActive);
             }
 
             book = new PaymentBook
@@ -262,9 +259,7 @@ public class PaymentBookService : IPaymentBookService
                 RecipientName = dto.RecipientName,
                 RecipientType = dto.RecipientType,
                 Notes = dto.Notes,
-                IssuingBranchID = dto.IssuingBranchID,
-                CreatedAt = SystemTime.UtcNow,
-                CreatedByUserID = userId
+                IssuingBranchID = dto.IssuingBranchID
             };
         }
 
@@ -386,10 +381,7 @@ public class PaymentBookService : IPaymentBookService
         if (dto.RecipientType != null) book.RecipientType = dto.RecipientType;
         if (dto.Notes != null) book.Notes = dto.Notes;
         if (dto.IssuingBranchID.HasValue) book.IssuingBranchID = dto.IssuingBranchID;
-        book.UpdatedAt = SystemTime.UtcNow;
-        book.UpdatedByUserID = userId;
 
-        _unitOfWork.PaymentBooks.Update(book);
         var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
         var review = await _reviewService.RequestReviewAsync(book.FileID, userId, now);
@@ -411,10 +403,7 @@ public class PaymentBookService : IPaymentBookService
             return ApiResponse<bool>.Fail("الدفتر ملغي مسبقاً");
 
         book.Status = PaymentBookStatus.Cancelled;
-        book.UpdatedAt = SystemTime.UtcNow;
-        book.UpdatedByUserID = userId;
 
-        _unitOfWork.PaymentBooks.Update(book);
         var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
         var review = await _reviewService.RequestReviewAsync(book.FileID, userId, now);

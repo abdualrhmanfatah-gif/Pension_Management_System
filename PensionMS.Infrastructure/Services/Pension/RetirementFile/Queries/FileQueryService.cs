@@ -11,6 +11,7 @@ using PensionMS.Infrastructure.Helpers;
 using PensionMS.Infrastructure.Services.Pension.Entitlements;
 
 using System.Text.Json;
+using PensionMS.Core.Entities.Audit;
 
 namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 

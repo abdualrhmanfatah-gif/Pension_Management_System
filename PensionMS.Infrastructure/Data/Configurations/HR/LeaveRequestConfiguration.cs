@@ -35,6 +35,9 @@ public class LeaveRequestConfiguration : IEntityTypeConfiguration<LeaveRequest>
             .HasForeignKey(e => e.ApprovedByUserID)
             .OnDelete(DeleteBehavior.SetNull);
 
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(e => new { e.EmployeeID, e.StartDate, e.EndDate });
         
         builder.Property(e => e.RowVersion).IsRowVersion();

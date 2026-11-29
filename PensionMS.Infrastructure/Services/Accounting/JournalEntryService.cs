@@ -99,8 +99,6 @@ public class JournalEntryService : IJournalEntryService
                 TotalDebit = totalDebit,
                 TotalCredit = totalCredit,
                 Status = "Draft",
-                CreatedByUserID = userId,
-                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.JournalEntries.AddAsync(entry);
             await _unitOfWork.SaveChangesAsync();
@@ -279,8 +277,6 @@ public class JournalEntryService : IJournalEntryService
                 PostedByUserID = userId,
                 PostedAt = SystemTime.UtcNow,
                 ReversedEntryID = id,
-                CreatedByUserID = userId,
-                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.JournalEntries.AddAsync(reversal);
             await _unitOfWork.SaveChangesAsync();
@@ -324,7 +320,6 @@ public class JournalEntryService : IJournalEntryService
                 if (voucher != null && voucher.Status == VoucherStatus.Posted)
                 {
                     voucher.Status = VoucherStatus.Draft;
-                    voucher.UpdatedAt = SystemTime.UtcNow;
                 }
             }
 
@@ -390,8 +385,6 @@ public class JournalEntryService : IJournalEntryService
                 Status = "Posted",
                 PostedByUserID = userId,
                 PostedAt = SystemTime.UtcNow,
-                CreatedByUserID = userId,
-                CreatedAt = SystemTime.UtcNow
             };
 
             var lines = new List<JournalEntryLine>
@@ -474,8 +467,6 @@ public class JournalEntryService : IJournalEntryService
             Status = "Posted",
             PostedByUserID = userId,
             PostedAt = SystemTime.UtcNow,
-            CreatedByUserID = userId,
-            CreatedAt = SystemTime.UtcNow
         };
 
         var lines = new List<JournalEntryLine>
@@ -560,7 +551,6 @@ public class JournalEntryService : IJournalEntryService
             if (balance.IsDeleted)
             {
                 balance.IsDeleted = false;
-                balance.DeletedAt = null;
             }
             balance.PeriodDebit += debit;
             balance.PeriodCredit += credit;
@@ -737,7 +727,6 @@ public class JournalEntryService : IJournalEntryService
             Description = line.Description ?? entry.Description,
             ReferenceNo = line.CheckNo,
             IsReconciled = false,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.BankTransactions.AddAsync(bankTransaction);

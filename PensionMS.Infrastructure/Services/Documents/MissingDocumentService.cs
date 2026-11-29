@@ -7,6 +7,7 @@ using PensionMS.Core.DTOs.EntitledPersons;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Rules.Documents;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Services.Documents;
 
@@ -42,7 +43,6 @@ public class MissingDocumentService : IMissingDocumentService
         var file = await queries.Files().FirstOrDefaultAsync(f => f.FileID == fileId && !f.IsDeleted);
         if (file == null) return;
         file.MissingDocumentsCount = summary.MissingCount;
-        file.UpdatedAt = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
     }
 
@@ -178,7 +178,6 @@ public class MissingDocumentService : IMissingDocumentService
             DocumentTypeID = dto.DocumentTypeID,
             Status         = MissingDocumentStatusConstants.Pending,
             Notes          = dto.Notes,
-            CreatedAt      = SystemTime.UtcNow,
             AgentID        = dto.AgentID,
             GuardianID     = dto.GuardianID,
             EntitledID     = dto.EntitledID
@@ -235,7 +234,6 @@ public class MissingDocumentService : IMissingDocumentService
         doc.Status      = MissingDocumentStatusConstants.Fulfilled;
         doc.SubmittedAt = SystemTime.UtcNow;
 
-        _unitOfWork.MissingDocuments.Update(doc);
         await _unitOfWork.SaveChangesAsync();
         await RefreshComplianceCacheAsync(doc.FileID);
         
@@ -262,8 +260,6 @@ public class MissingDocumentService : IMissingDocumentService
             return ApiResponse<bool>.Fail("لا يمكن حذف وثيقة ناقصة معفاة. يجب إلغاء الإعفاء أولاً.");
 
         doc.IsDeleted = true;
-        doc.DeletedAt = SystemTime.UtcNow;
-        doc.DeletedByUserID = userId;
         await _unitOfWork.SaveChangesAsync();
         await RefreshComplianceCacheAsync(doc.FileID);
         

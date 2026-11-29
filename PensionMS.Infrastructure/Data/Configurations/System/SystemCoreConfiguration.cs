@@ -1,6 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Audit;
+using PensionMS.Core.Entities.Notifications;
+using PensionMS.Core.Entities.Security;
+using PensionMS.Core.Entities.Synchronization;
 
 namespace PensionMS.Infrastructure.Data.Configurations.System;
 

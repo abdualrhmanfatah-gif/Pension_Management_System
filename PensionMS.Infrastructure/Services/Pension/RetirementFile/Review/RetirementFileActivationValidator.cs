@@ -12,7 +12,7 @@ namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 
 internal static class RetirementFileActivationValidator
 {
-    internal static async Task<int> ApprovedStatusAsync(IUnitOfWork uow, PensionMS.Core.Entities.RetirementFile file, DateOnly onDate)
+    internal static async Task<int> ApprovedStatusAsync(IUnitOfWork uow, PensionMS.Core.Entities.Pension.Files.RetirementFile file, DateOnly onDate)
     {
         var rows = uow.FinancialEntitlements.Query().AsNoTracking()
             .Where(e => e.RetireeID == file.RetireeID);

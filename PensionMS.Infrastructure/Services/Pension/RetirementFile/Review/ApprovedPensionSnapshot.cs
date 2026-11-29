@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Infrastructure.Data.Configurations.Security;
 
@@ -16,6 +17,7 @@ public class PermissionConfiguration : IEntityTypeConfiguration<Permission>
 
         builder.HasData(
             new Permission { PermissionId = 157, Code = "File.Transfer", Description = "نقل ملف تقاعد بين الفروع", Category = "File" },
+            new Permission { PermissionId = 158, Code = "RestoreDeletedRecords", Description = "استعادة السجلات المحذوفة", Category = "System" },
             // ─── File (1-9, 143) ───
             new Permission { PermissionId = 143, Code = "File.View",                 Description = "عرض ملفات التقاعد",           Category = "File" },
             new Permission { PermissionId = 1,  Code = "File.Create",                Description = "إنشاء ملف تقاعد جديد",       Category = "File" },

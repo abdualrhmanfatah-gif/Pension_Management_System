@@ -1,14 +1,16 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using PensionMS.Core.Entities.Financial;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Accounting;
 
 /// <summary>
 /// بند الموازنة — يمثل المبلغ المخطط لكل حساب في سنة مالية أو فصل مالي
 /// </summary>
-public class BudgetItem : ISoftDeletable
+public class BudgetItem : AuditableEntity
 {
     [Key]
     public int BudgetItemID { get; set; }
@@ -32,13 +34,8 @@ public class BudgetItem : ISoftDeletable
     [MaxLength(500)]
     public string? Notes { get; set; }
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
     // ISoftDeletable
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     // Navigation properties
     [ForeignKey(nameof(FiscalYearID))]
@@ -52,4 +49,8 @@ public class BudgetItem : ISoftDeletable
 
     [ForeignKey(nameof(AccountID))]
     public virtual ChartOfAccount? Account { get; set; }
+
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

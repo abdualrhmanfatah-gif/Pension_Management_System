@@ -19,5 +19,7 @@ public class PropertyTypeConfiguration : IEntityTypeConfiguration<PropertyType>
             new PropertyType { TypeID = 3, TypeName = "مجمع تجاري", CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
             new PropertyType { TypeID = 4, TypeName = "مستودع", CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) }
         );
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }

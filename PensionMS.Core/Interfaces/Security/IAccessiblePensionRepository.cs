@@ -1,5 +1,8 @@
 using PensionMS.Core.Entities;
 using PensionMS.Core.Security;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Pension.Files;
 
 namespace PensionMS.Core.Interfaces;
 

@@ -7,6 +7,7 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Repositories;
+using PensionMS.Infrastructure.Services.Security;
 
 namespace PensionMS.IntegrationTests;
 
@@ -570,7 +571,7 @@ public partial class SettlementReferralPreservationSqlTests
         var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
         http.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, actor.ToString())], "اختبار"));
-        return new AuditSaveChangesInterceptor(http);
+        return new AuditSaveChangesInterceptor(http, new AuditActorContext(new CurrentUserContext(http)));
     }
 
     private sealed class InjectedSaveFailure : Exception;

@@ -64,8 +64,13 @@ public partial class SettlementReferralPreservationSqlTests
         builder.Logging.ClearProviders();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+        builder.Services.AddScoped<AuditActorContext>();
+        builder.Services.AddScoped<IAuditActor>(sp => sp.GetRequiredService<AuditActorContext>());
+        builder.Services.AddScoped<IVerifiedUserScope>(sp => sp.GetRequiredService<AuditActorContext>());
+        builder.Services.AddScoped<IAttemptedUserScope>(sp => sp.GetRequiredService<AuditActorContext>());
         builder.Services.AddScoped(sp => database.OpenContext(options => new PensionDbContext(options,
-            sp.GetRequiredService<ICurrentUserContext>()), new AuditSaveChangesInterceptor(sp.GetRequiredService<IHttpContextAccessor>())));
+            sp.GetRequiredService<IAuditActor>()),
+            new AuditSaveChangesInterceptor(sp.GetRequiredService<IHttpContextAccessor>(), sp.GetRequiredService<IAuditActor>())));
         builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
         builder.Services.AddScoped<IScopedPermissionResolver, ScopedPermissionResolver>();
         builder.Services.AddSingleton(Moq.Mock.Of<INotificationService>());

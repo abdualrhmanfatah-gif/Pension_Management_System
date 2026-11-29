@@ -102,10 +102,7 @@ public class AuthController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
             return BadRequest(AuthResponse.Fail("يرجى إدخال اسم المستخدم وكلمة المرور"));
 
-        if (string.IsNullOrWhiteSpace(request.IPAddress))
-        {
-            request.IPAddress = RequestHelper.GetClientIp(HttpContext);
-        }
+        request.IPAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
 
         var result = await _authService.LoginAsync(request);
 

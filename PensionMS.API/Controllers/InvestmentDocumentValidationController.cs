@@ -5,6 +5,7 @@ using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 
 using PensionMS.API.Extensions;
+using PensionMS.Core.Entities.Documents;
 namespace PensionMS.API.Controllers;
 
 [ApiController]

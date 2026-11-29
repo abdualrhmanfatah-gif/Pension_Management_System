@@ -3,6 +3,7 @@ using System;
 using System.Threading.Tasks;
 using PensionMS.Core.Entities;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Data.Seeders
 {

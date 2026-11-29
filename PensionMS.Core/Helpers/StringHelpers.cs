@@ -13,10 +13,10 @@ public static class StringHelpers
         return value.Trim();
     }
 
-    public static System.Linq.Expressions.Expression<Func<Entities.Retiree, bool>> RetireeMilitaryNumberMayMatch(string value)
+    public static System.Linq.Expressions.Expression<Func<Entities.Pension.Beneficiaries.Retiree, bool>> RetireeMilitaryNumberMayMatch(string value)
     {
-        var row = System.Linq.Expressions.Expression.Parameter(typeof(Entities.Retiree), "r");
-        var field = System.Linq.Expressions.Expression.Property(row, nameof(Entities.Retiree.MilitaryNumber));
+        var row = System.Linq.Expressions.Expression.Parameter(typeof(Entities.Pension.Beneficiaries.Retiree), "r");
+        var field = System.Linq.Expressions.Expression.Property(row, nameof(Entities.Pension.Beneficiaries.Retiree.MilitaryNumber));
         System.Linq.Expressions.Expression normalized = field;
         var replace = typeof(string).GetMethod(nameof(string.Replace), new[] { typeof(string), typeof(string) })!;
         for (var i = 0; i < ArabicDigits.Length; i++)
@@ -29,6 +29,6 @@ public static class StringHelpers
             System.Linq.Expressions.Expression.NotEqual(field, System.Linq.Expressions.Expression.Constant(null, typeof(string))),
             System.Linq.Expressions.Expression.Call(normalized, nameof(string.Contains), Type.EmptyTypes,
                 System.Linq.Expressions.Expression.Constant(NormalizeDigits(value))));
-        return System.Linq.Expressions.Expression.Lambda<Func<Entities.Retiree, bool>>(body, row);
+        return System.Linq.Expressions.Expression.Lambda<Func<Entities.Pension.Beneficiaries.Retiree, bool>>(body, row);
     }
 }

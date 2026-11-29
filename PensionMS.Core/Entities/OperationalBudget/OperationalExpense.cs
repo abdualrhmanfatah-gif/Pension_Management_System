@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Security;
 
 
 namespace PensionMS.Core.Entities.OperationalBudget;
@@ -7,7 +9,7 @@ namespace PensionMS.Core.Entities.OperationalBudget;
 /// <summary>
 /// النفقات التشغيلية الفعلية
 /// </summary>
-public class OperationalExpense : ISoftDeletable
+public class OperationalExpense : AuditableEntity
 {
     public int ExpenseID { get; set; }
 
@@ -56,14 +58,11 @@ public class OperationalExpense : ISoftDeletable
     public string? AttachmentPath { get; set; } // القديم، سيظل للتوافقية أو يمكن استبداله
 
     public int CreatedByUserID { get; set; }
-    public virtual User CreatedByUser { get; set; } = null!;
+    public virtual User? CreatedByUser { get; set; }
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     public virtual ICollection<Document> Documents { get; set; } = new List<Document>();
+
+    public virtual User? UpdatedByUser { get; set; }
 }

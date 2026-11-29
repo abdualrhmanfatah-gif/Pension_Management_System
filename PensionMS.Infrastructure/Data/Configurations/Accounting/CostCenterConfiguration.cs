@@ -21,5 +21,7 @@ public class CostCenterConfiguration : IEntityTypeConfiguration<CostCenter>
             .WithMany(e => e.Children)
             .HasForeignKey(e => e.ParentCostCenterID)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }

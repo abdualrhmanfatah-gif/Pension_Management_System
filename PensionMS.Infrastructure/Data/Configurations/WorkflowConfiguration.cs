@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Security;
+using PensionMS.Core.Entities.Workflow;
 
 namespace PensionMS.Infrastructure.Data.Configurations;
 
@@ -32,6 +34,8 @@ public class PendingTaskConfiguration : IEntityTypeConfiguration<PendingTask>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(p => p.DeletedByUser).WithMany().HasForeignKey(p => p.DeletedByUserID);
+        builder.HasOne(p => p.CreatedByUser).WithMany().HasForeignKey(p => p.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(p => p.UpdatedByUser).WithMany().HasForeignKey(p => p.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

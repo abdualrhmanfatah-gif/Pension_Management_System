@@ -62,7 +62,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
             TitleDeedNumber = dto.TitleDeedNumber,
             Status = dto.Status ?? "Ready",
             Description = dto.Description,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.InvestmentProperties.AddAsync(property);
@@ -110,7 +109,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
         property.TitleDeedNumber = dto.TitleDeedNumber;
         property.Status = dto.Status ?? InvestmentPropertyStatus.Ready;
         property.Description = dto.Description;
-        property.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.InvestmentProperties.Update(property);
         await _unitOfWork.SaveChangesAsync();
@@ -127,8 +125,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
             return ApiResponse<bool>.Fail("العقار غير موجود");
 
         property.IsDeleted = true;
-        property.DeletedAt = SystemTime.UtcNow;
-        property.DeletedByUserID = userId;
 
         _unitOfWork.InvestmentProperties.Update(property);
         await _unitOfWork.SaveChangesAsync();
@@ -300,7 +296,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
             return ApiResponse<bool>.Fail("العقار غير موجود");
 
         property.MainPhotoPath = photoPath;
-        property.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.InvestmentProperties.Update(property);
         await _unitOfWork.SaveChangesAsync();
@@ -335,7 +330,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
             PhotosJson = dto.PhotosJson,
             LayoutPlanPath = dto.LayoutPlanPath,
             Status = dto.Status,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.PropertyUnits.AddAsync(unit);
@@ -370,7 +364,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
         unit.PhotosJson = dto.PhotosJson;
         unit.LayoutPlanPath = dto.LayoutPlanPath;
         unit.Status = dto.Status;
-        unit.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.PropertyUnits.Update(unit);
         await _unitOfWork.SaveChangesAsync();
@@ -387,8 +380,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
             return ApiResponse<bool>.Fail("الوحدة غير موجودة");
 
         unit.IsDeleted = true;
-        unit.DeletedAt = SystemTime.UtcNow;
-        unit.DeletedByUserID = userId;
 
         _unitOfWork.PropertyUnits.Update(unit);
         await _unitOfWork.SaveChangesAsync();
@@ -467,7 +458,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
             MarketValue = dto.MarketValue,
             ValuedBy = dto.ValuedBy,
             ValuationReportPath = dto.ValuationReportPath,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.AssetValuations.AddAsync(valuation);
@@ -506,8 +496,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
             return ApiResponse<bool>.Fail("التقييم غير موجود");
 
         valuation.IsDeleted = true;
-        valuation.DeletedAt = SystemTime.UtcNow;
-        valuation.DeletedByUserID = userId;
 
         _unitOfWork.AssetValuations.Update(valuation);
         await _unitOfWork.SaveChangesAsync();
@@ -538,7 +526,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
             DepreciationRate = dto.DepreciationRate,
             DepreciationAmount = dto.DepreciationAmount,
             NetBookValue = dto.NetBookValue,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.DepreciationRecords.AddAsync(depreciation);
@@ -581,8 +568,6 @@ public class InvestmentPropertyService : IInvestmentPropertyService
             return ApiResponse<bool>.Fail("سجل الإهلاك غير موجود");
 
         record.IsDeleted = true;
-        record.DeletedAt = SystemTime.UtcNow;
-        record.DeletedByUserID = userId;
 
         _unitOfWork.DepreciationRecords.Update(record);
         await _unitOfWork.SaveChangesAsync();

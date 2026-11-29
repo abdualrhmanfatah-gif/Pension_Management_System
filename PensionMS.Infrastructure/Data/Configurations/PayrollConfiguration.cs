@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Data.Configurations;
 
@@ -56,6 +58,8 @@ public class FinancialEntitlementConfiguration : IEntityTypeConfiguration<Financ
             "[RankID] IS NULL OR ([Amount] > 0 AND [EffectiveDate] = CONVERT(date, [EffectiveDate]))"));
         builder.HasOne(fe => fe.Retiree).WithMany(r => r.FinancialEntitlements).HasForeignKey(fe => fe.RetireeID);
         builder.HasIndex(e => new { e.RetireeID, e.EffectiveDate, e.EndDate, e.IsDeleted });
+        builder.HasOne(fe => fe.CreatedByUser).WithMany().HasForeignKey(fe => fe.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(fe => fe.UpdatedByUser).WithMany().HasForeignKey(fe => fe.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -67,6 +71,8 @@ public class SalaryPaymentBatchConfiguration : IEntityTypeConfiguration<SalaryPa
         builder.Property(e => e.TotalAmount).HasPrecision(18, 2);
         builder.HasOne(b => b.ImportedByUser).WithMany().HasForeignKey(b => b.ImportedByUserID);
         builder.HasOne(b => b.ApprovedByUser).WithMany().HasForeignKey(b => b.ApprovedByUserID);
+        builder.HasOne(b => b.CreatedByUser).WithMany().HasForeignKey(b => b.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(b => b.UpdatedByUser).WithMany().HasForeignKey(b => b.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -76,9 +82,12 @@ public class SalaryPaymentItemConfiguration : IEntityTypeConfiguration<SalaryPay
     {
         builder.HasKey(e => e.PaymentItemID);
         builder.Property(e => e.Amount).HasPrecision(18, 2);
+        builder.Property(e => e.CreatedByUserID).IsRequired();
         builder.HasOne(s => s.RetirementFile).WithMany(f => f.SalaryPaymentItems).HasForeignKey(s => s.FileID);
         builder.HasOne(s => s.PaymentBook).WithMany(pb => pb.SalaryPaymentItems).HasForeignKey(s => s.PaymentBookID);
         builder.HasOne(s => s.Recipient).WithMany(sr => sr.SalaryPaymentItems).HasForeignKey(s => s.RecipientID);
+        builder.HasOne(s => s.CreatedByUser).WithMany().HasForeignKey(s => s.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(s => s.UpdatedByUser).WithMany().HasForeignKey(s => s.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(e => e.BatchID);
         builder.HasIndex(e => new { e.FileID, e.BatchID, e.RecipientID }).IsUnique().HasFilter("[IsDeleted] = 0");
     }

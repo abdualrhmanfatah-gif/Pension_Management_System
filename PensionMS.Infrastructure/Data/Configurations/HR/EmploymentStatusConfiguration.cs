@@ -20,6 +20,9 @@ public class EmploymentStatusConfiguration : IEntityTypeConfiguration<Employment
         
         builder.Property(e => e.RowVersion).IsRowVersion();
 
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
+
         var seedDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         builder.HasData(
             new EmploymentStatus { EmploymentStatusID = 1, Code = "ACTIVE", Name = "مستمر بالعمل", IsActive = true, IsInService = true, CreatedAt = seedDate },

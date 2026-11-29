@@ -111,8 +111,7 @@ public class HrLeaveRequestService : IHrLeaveRequestService
             StartDate = dto.StartDate,
             EndDate = dto.EndDate,
             Reason = dto.Reason,
-            Status = LeaveStatusConstants.Pending,
-            CreatedAt = SystemTime.UtcNow
+            Status = LeaveStatusConstants.Pending
         };
 
         await _unitOfWork.LeaveRequests.AddAsync(leaveRequest);
@@ -135,7 +134,6 @@ public class HrLeaveRequestService : IHrLeaveRequestService
         leaveRequest.Status = dto.Status;
         leaveRequest.Notes = dto.Notes;
         leaveRequest.ApprovedByUserID = dto.ProcessedByUserID;
-        leaveRequest.UpdatedAt = SystemTime.UtcNow;
 
 
         if (dto.Status == LeaveStatusConstants.Approved)

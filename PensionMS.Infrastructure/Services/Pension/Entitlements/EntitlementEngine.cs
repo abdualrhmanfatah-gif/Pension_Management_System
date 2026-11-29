@@ -4,6 +4,7 @@ using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Rules.Entitlements;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
 
 namespace PensionMS.Infrastructure.Services.Pension.Entitlements;
 
@@ -85,7 +86,6 @@ public class EntitlementEngine : IEntitlementEngine
                     ep.StopDate = null;
                     break;
             }
-            if (change.RefreshUpdatedAt) ep.UpdatedAt = SystemTime.UtcNow;
             if (!change.IsActive) await DeactivateLinkedAgentsAndRecipientsAsync(entitledId);
             await _unitOfWork.SaveChangesAsync();
         }
@@ -100,7 +100,6 @@ public class EntitlementEngine : IEntitlementEngine
         foreach (var a in agents)
         {
             a.IsActive = false;
-            a.UpdatedAt = SystemTime.UtcNow;
         }
 
         await PensionMS.Infrastructure.Helpers.RecipientScope.EndForEntitledAsync(_unitOfWork, entitledId);

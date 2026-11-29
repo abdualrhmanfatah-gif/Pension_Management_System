@@ -122,7 +122,6 @@ public class ChartOfAccountService : IChartOfAccountService
             Description = dto.Description,
             IsActive = true,
             IsDeleted = false,
-            CreatedAt = SystemTime.UtcNow
         };
         await _unitOfWork.ChartOfAccounts.AddAsync(entity);
         await _unitOfWork.SaveChangesAsync();
@@ -141,7 +140,6 @@ public class ChartOfAccountService : IChartOfAccountService
         entity.AccountCategory = Enum.TryParse<AccountCategory>(dto.AccountCategory, out var cat) ? cat : entity.AccountCategory;
         entity.Description = dto.Description;
         entity.IsActive = dto.IsActive;
-        entity.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.ChartOfAccounts.Update(entity);
         await _unitOfWork.SaveChangesAsync();
@@ -164,7 +162,6 @@ public class ChartOfAccountService : IChartOfAccountService
             return ApiResponse<bool>.Fail("لا يمكن إلغاء تنشيط حساب عليه حركات مرحلة");
 
         entity.IsActive = false;
-        entity.UpdatedAt = SystemTime.UtcNow;
         _unitOfWork.ChartOfAccounts.Update(entity);
         await _unitOfWork.SaveChangesAsync();
         return ApiResponse<bool>.Success(true, "تم إلغاء تنشيط الحساب");
@@ -179,7 +176,6 @@ public class ChartOfAccountService : IChartOfAccountService
             return ApiResponse<bool>.Fail("الحساب نشط بالفعل");
 
         entity.IsActive = true;
-        entity.UpdatedAt = SystemTime.UtcNow;
         _unitOfWork.ChartOfAccounts.Update(entity);
         await _unitOfWork.SaveChangesAsync();
         InvalidateAccountsCache();

@@ -1,17 +1,20 @@
 using System.Collections.Concurrent;
-using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Audit;
 using PensionMS.Infrastructure.Data;
 using PensionMS.Core.Constants;
+using PensionMS.Core.Entities.SystemManagement;
+using PensionMS.Core.Interfaces;
 
 namespace PensionMS.API.Interceptors;
 
 public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IAuditActor _auditActor;
     private const string CorrelationIdItemKey = "CorrelationId";
 
     // Track newly created entities — their PKs are 0 before save and get
@@ -24,9 +27,10 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
     private static readonly TimeSpan TableCacheDuration = TimeSpan.FromMinutes(10);
     private static readonly object TableCacheLock = new();
 
-    public AuditSaveChangesInterceptor(IHttpContextAccessor httpContextAccessor)
+    public AuditSaveChangesInterceptor(IHttpContextAccessor httpContextAccessor, IAuditActor auditActor)
     {
         _httpContextAccessor = httpContextAccessor;
+        _auditActor = auditActor;
     }
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -65,9 +69,10 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 
         if (!entries.Any()) return null;
 
-        var userId = GetUserIdFromClaims();
-        var ipAddress = _httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString();
-        var userAgent = _httpContextAccessor.HttpContext?.Request?.Headers?.UserAgent.ToString();
+        var actorId = _auditActor.GetActorId();
+        var httpContext = _httpContextAccessor.HttpContext;
+        var ipAddress = httpContext?.Connection.RemoteIpAddress?.ToString();
+        var userAgent = httpContext?.Request.Headers.UserAgent.ToString();
         var correlationId = GetOrCreateCorrelationId();
         
         // جلب SystemTables لاستخراج TableID — مع cache ثابت 10 دقائق
@@ -106,7 +111,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 
             var auditLog = new AuditLog
             {
-                UserID = userId,
+                UserID = actorId > 0 ? actorId : null,
                 TableID = tableId,
                 Action = action,
                 IPAddress = ipAddress,
@@ -240,12 +245,6 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
             try { await db.SaveChangesAsync(ct); }
             finally { _isPostSaveFixup = false; }
         }
-    }
-
-    private int? GetUserIdFromClaims()
-    {
-        var userIdClaim = _httpContextAccessor.HttpContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(userIdClaim, out var id) ? id : null;
     }
 
     private Guid GetOrCreateCorrelationId()

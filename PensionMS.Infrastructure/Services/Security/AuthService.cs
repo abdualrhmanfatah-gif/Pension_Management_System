@@ -12,6 +12,9 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using PensionMS.Core.Entities.Security;
+using PensionMS.Core.Entities.Notifications;
+using PensionMS.Infrastructure.Data;
 
 namespace PensionMS.Infrastructure.Services.Security;
 
@@ -20,12 +23,17 @@ public class AuthService : IAuthService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthService> _logger;
+    private readonly IVerifiedUserScope _verifiedUserScope;
+    private readonly IAttemptedUserScope _attemptedUserScope;
 
-    public AuthService(IUnitOfWork unitOfWork, IConfiguration configuration, ILogger<AuthService> logger)
+    public AuthService(IUnitOfWork unitOfWork, IConfiguration configuration, ILogger<AuthService> logger,
+        IVerifiedUserScope verifiedUserScope, IAttemptedUserScope attemptedUserScope)
     {
         _unitOfWork = unitOfWork;
         _configuration = configuration;
         _logger = logger;
+        _verifiedUserScope = verifiedUserScope;
+        _attemptedUserScope = attemptedUserScope;
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
@@ -33,7 +41,7 @@ public class AuthService : IAuthService
         var user = await _unitOfWork.Users.Query()
             .Include(u => u.Role)
             .Include(u => u.Branch)
-            .FirstOrDefaultAsync(u => u.Username == request.Username && u.IsActive);
+            .FirstOrDefaultAsync(u => u.Username == request.Username && u.IsActive && !u.IsSystem);
 
         if (user == null)
         {
@@ -49,109 +57,146 @@ public class AuthService : IAuthService
 
         if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
         {
-            user.FailedLoginAttempts++;
-            if (user.FailedLoginAttempts >= 5)
+            using (_attemptedUserScope.BeginAttemptedUser(user.UserID))
             {
-                user.IsLocked = true;
-                user.LockedUntil = SystemTime.UtcNow.AddMinutes(30);
-                _logger.LogCritical("تم إقفال حساب المستخدم {Username} بسبب محاولات دخول فاشلة متكررة", user.Username);
-
-                // إرسال إشعار لمدراء النظام
-                await _unitOfWork.Notifications.AddAsync(new Notification
+                return await UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, async () =>
                 {
-                    UserID = 1, // مسؤول النظام (يمكن تحسينها لاحقاً لترسل لكل من يملك صلاحية System.Admin)
-                    Title = "تنبيه أمني: إقفال حساب",
-                    Message = $"تم إقفال حساب المستخدم ({user.Username}) تلقائياً بسبب تكرار محاولات الدخول الفاشلة.",
-                    Type = NotificationConstants.Types.Error,
-                    Category = NotificationConstants.Categories.Security,
-                    Priority = NotificationConstants.Priorities.High,
-                    CreatedAt = SystemTime.UtcNow,
-                    ActorID = user.UserID
-                });
-            }
-            await _unitOfWork.SaveChangesAsync();
-            return AuthResponse.Fail("اسم المستخدم أو كلمة المرور غير صحيحة");
-        }
+                    await _unitOfWork.LockFailedLoginAttemptsAsync(user.UserID);
+                    await _unitOfWork.Users.ReloadAsync(user);
 
-        // Reset failed login attempts on successful login
-        user.FailedLoginAttempts = 0;
-        user.IsLocked = false;
-        user.LockedUntil = null;
-        user.LastLogin = SystemTime.UtcNow;
+                    var now = SystemTime.UtcNow;
+                    var wasBelowThreshold = user.FailedLoginAttempts < 5;
+                    user.FailedLoginAttempts++;
+                    if (user.FailedLoginAttempts >= 5)
+                    {
+                        user.IsLocked = true;
+                        user.LockedUntil = now.AddMinutes(30);
+                        if (wasBelowThreshold)
+                        {
+                            _logger.LogCritical("تم إقفال حساب المستخدم {Username} بسبب محاولات دخول فاشلة متكررة", user.Username);
+
+                            // إرسال إشعار لمدراء النظام
+                            await _unitOfWork.Notifications.AddAsync(new Notification
+                            {
+                                UserID = 1, // مسؤول النظام (يمكن تحسينها لاحقاً لترسل لكل من يملك صلاحية System.Admin)
+                                Title = "تنبيه أمني: إقفال حساب",
+                                Message = $"تم إقفال حساب المستخدم ({user.Username}) تلقائياً بسبب تكرار محاولات الدخول الفاشلة.",
+                                Type = NotificationConstants.Types.Error,
+                                Category = NotificationConstants.Categories.Security,
+                                Priority = NotificationConstants.Priorities.High,
+                                CreatedAt = now,
+                                ActorID = user.UserID
+                            });
+                        }
+                    }
+
+                    await _unitOfWork.LoginHistories.AddAsync(new LoginHistory
+                    {
+                        UserID = user.UserID,
+                        AttemptedUsername = request.Username,
+                        LoginTime = now,
+                        IsSuccessful = false,
+                        FailureReason = "كلمة مرور غير صحيحة",
+                        IPAddress = request.IPAddress,
+                        DeviceID = request.DeviceID
+                    });
+                    await _unitOfWork.SaveChangesAsync();
+                    return AuthResponse.Fail("اسم المستخدم أو كلمة المرور غير صحيحة");
+                }, _ => true);
+            }
+        }
 
         // Generate tokens
         var token = GenerateJwtToken(user);
         var refreshToken = GenerateRefreshToken();
         var expiry = SystemTime.UtcNow.AddMinutes(GetTokenExpiryMinutes());
 
-        // Save refresh token (both old column and new table for migration)
-        user.RefreshToken = refreshToken;
-        user.RefreshTokenExpiryTime = SystemTime.UtcNow.AddDays(GetRefreshTokenExpiryDays());
-        await _unitOfWork.RefreshTokens.AddAsync(new RefreshToken
+        using (_verifiedUserScope.BeginVerifiedUser(user.UserID))
         {
-            UserId = user.UserID,
-            Token = refreshToken,
-            ExpiresAt = user.RefreshTokenExpiryTime.Value,
-            CreatedAt = SystemTime.UtcNow
-        });
-
-        // Handle Device Registration
-        if (!string.IsNullOrEmpty(request.DeviceID))
-        {
-            var device = await _unitOfWork.DeviceRegistrations.Query()
-                .FirstOrDefaultAsync(d => d.DeviceID == request.DeviceID);
-
-            if (device == null)
+            var response = await UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, async () =>
             {
-                device = new DeviceRegistration
+                await _unitOfWork.LockFailedLoginAttemptsAsync(user.UserID);
+                await _unitOfWork.Users.ReloadAsync(user);
+
+                // Reset failed login attempts on successful login
+                user.FailedLoginAttempts = 0;
+                user.IsLocked = false;
+                user.LockedUntil = null;
+                user.LastLogin = SystemTime.UtcNow;
+
+                // Save refresh token (both old column and new table for migration)
+                user.RefreshToken = refreshToken;
+                user.RefreshTokenExpiryTime = SystemTime.UtcNow.AddDays(GetRefreshTokenExpiryDays());
+                await _unitOfWork.RefreshTokens.AddAsync(new RefreshToken
                 {
-                    DeviceID = request.DeviceID,
-                    UserID = user.UserID,
-                    DeviceName = request.DeviceName,
-                    DeviceType = request.DeviceType,
-                    LastKnownIP = request.IPAddress,
-                    IsActive = true,
+                    UserId = user.UserID,
+                    Token = refreshToken,
+                    ExpiresAt = user.RefreshTokenExpiryTime.Value,
                     CreatedAt = SystemTime.UtcNow
-                };
-                await _unitOfWork.DeviceRegistrations.AddAsync(device);
-            }
-            else
-            {
-                device.UserID = user.UserID;
-                if (!string.IsNullOrEmpty(request.DeviceName)) device.DeviceName = request.DeviceName;
-                if (!string.IsNullOrEmpty(request.DeviceType)) device.DeviceType = request.DeviceType;
-                if (!string.IsNullOrEmpty(request.IPAddress)) device.LastKnownIP = request.IPAddress;
-                device.UpdatedAt = SystemTime.UtcNow;
-            }
+                });
+
+                // Handle Device Registration
+                if (!string.IsNullOrEmpty(request.DeviceID))
+                {
+                    var device = await _unitOfWork.DeviceRegistrations.Query()
+                        .FirstOrDefaultAsync(d => d.DeviceID == request.DeviceID);
+
+                    if (device == null)
+                    {
+                        device = new DeviceRegistration
+                        {
+                            DeviceID = request.DeviceID,
+                            UserID = user.UserID,
+                            DeviceName = request.DeviceName,
+                            DeviceType = request.DeviceType,
+                            LastKnownIP = request.IPAddress,
+                            IsActive = true,
+                            CreatedAt = SystemTime.UtcNow
+                        };
+                        await _unitOfWork.DeviceRegistrations.AddAsync(device);
+                    }
+                    else
+                    {
+                        device.UserID = user.UserID;
+                        if (!string.IsNullOrEmpty(request.DeviceName)) device.DeviceName = request.DeviceName;
+                        if (!string.IsNullOrEmpty(request.DeviceType)) device.DeviceType = request.DeviceType;
+                        if (!string.IsNullOrEmpty(request.IPAddress)) device.LastKnownIP = request.IPAddress;
+                        device.UpdatedAt = SystemTime.UtcNow;
+                    }
+                }
+
+                // Log login
+                await _unitOfWork.LoginHistories.AddAsync(new LoginHistory
+                {
+                    UserID = user.UserID,
+                    LoginTime = SystemTime.UtcNow,
+                    IsSuccessful = true,
+                    AttemptedUsername = request.Username,
+                    DeviceID = request.DeviceID,
+                    IPAddress = request.IPAddress
+                });
+
+                await _unitOfWork.SaveChangesAsync();
+
+                return AuthResponse.Success(
+                    token,
+                    refreshToken,
+                    expiry,
+                    user.UserID,
+                    user.FullName,
+                    user.Username,
+                    user.Role?.RoleName ?? "Unknown",
+                    user.RoleID,
+                    user.BranchID,
+                    user.Branch?.BranchName,
+                    user.MustChangePassword,
+                    GetRefreshTokenExpiryDays()
+                );
+            }, _ => true);
+
+            _logger.LogInformation("تسجيل دخول ناجح للمستخدم: {Username} (ID: {UserID})", user.Username, user.UserID);
+            return response;
         }
-
-        // Log login
-        await _unitOfWork.LoginHistories.AddAsync(new LoginHistory
-        {
-            UserID = user.UserID,
-            LoginTime = SystemTime.UtcNow,
-            IsSuccessful = true,
-            DeviceID = request.DeviceID,
-            IPAddress = request.IPAddress
-        });
-
-        await _unitOfWork.SaveChangesAsync();
-        _logger.LogInformation("تسجيل دخول ناجح للمستخدم: {Username} (ID: {UserID})", user.Username, user.UserID);
-
-        return AuthResponse.Success(
-            token,
-            refreshToken,
-            expiry,
-            user.UserID,
-            user.FullName,
-            user.Username,
-            user.Role?.RoleName ?? "Unknown",
-            user.RoleID,
-            user.BranchID,
-            user.Branch?.BranchName,
-            user.MustChangePassword,
-            GetRefreshTokenExpiryDays()
-        );
     }
 
     public async Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request)
@@ -200,7 +245,7 @@ public class AuthService : IAuthService
             var user = await _unitOfWork.Users.Query()
                 .Include(u => u.Role)
                 .Include(u => u.Branch)
-                .FirstOrDefaultAsync(u => u.UserID == stored.UserId && u.IsActive);
+                .FirstOrDefaultAsync(u => u.UserID == stored.UserId && u.IsActive && !u.IsSystem);
 
             if (user == null)
             {
@@ -252,7 +297,7 @@ public class AuthService : IAuthService
         var legacyUser = await _unitOfWork.Users.Query()
             .Include(u => u.Role)
             .Include(u => u.Branch)
-            .FirstOrDefaultAsync(u => u.UserID == userId && u.IsActive);
+            .FirstOrDefaultAsync(u => u.UserID == userId && u.IsActive && !u.IsSystem);
 
         if (legacyUser == null)
             return AuthResponse.Fail("المستخدم غير موجود");
@@ -309,7 +354,7 @@ public class AuthService : IAuthService
     public async Task<bool> RevokeTokenAsync(int userId)
     {
         var user = await _unitOfWork.Users.GetByIdAsync(userId);
-        if (user == null) return false;
+        if (user == null || user.IsSystem) return false;
 
         user.RefreshToken = null;
         user.RefreshTokenExpiryTime = null;
@@ -365,7 +410,7 @@ public class AuthService : IAuthService
         var user = await _unitOfWork.Users.Query()
             .Include(u => u.Role)
             .Include(u => u.Branch)
-            .FirstOrDefaultAsync(u => u.UserID == stored.UserId && u.IsActive);
+            .FirstOrDefaultAsync(u => u.UserID == stored.UserId && u.IsActive && !u.IsSystem);
 
         if (user == null)
         {
@@ -437,7 +482,7 @@ public class AuthService : IAuthService
     public async Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword, int changedByUserId)
     {
         var user = await _unitOfWork.Users.GetByIdAsync(userId);
-        if (user == null) return false;
+        if (user == null || user.IsSystem) return false;
 
         // Verify current password
         if (!BCrypt.Net.BCrypt.Verify(currentPassword, user.PasswordHash))

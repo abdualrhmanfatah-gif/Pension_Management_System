@@ -1,5 +1,6 @@
 using PensionMS.Infrastructure.Services.Notifications;
 using PensionMS.Core.Interfaces.Notifications;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +9,8 @@ using Microsoft.Extensions.Logging;
 using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Constants;
+using PensionMS.Core.Entities.Notifications;
 
 namespace PensionMS.Infrastructure.Jobs;
 
@@ -49,6 +52,17 @@ public class NotificationOutboxProcessor : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var hubContext = scope.ServiceProvider.GetRequiredService<IHubContext<NotificationHub, INotificationClient>>();
+
+        // Background processing must not inherit an HTTP context from the caller's
+        // execution flow. Clearing it here affects only this execution context.
+        var httpContextAccessor = scope.ServiceProvider.GetService<IHttpContextAccessor>();
+        if (httpContextAccessor is not null)
+            httpContextAccessor.HttpContext = null;
+
+        var systemActorScope = scope.ServiceProvider.GetRequiredService<ISystemActorScope>();
+        using var actorScope = await systemActorScope.BeginSystemActorAsync(
+            SystemActorName.NotificationOutboxProcessor,
+            ct);
 
         var pendingItems = await unitOfWork.NotificationOutbox.Query()
             .Where(o => o.Status == OutboxStatus.Pending && o.RetryCount < o.MaxRetries)

@@ -77,7 +77,6 @@ public class SimpleStocktakeService : ISimpleStocktakeService
             FiscalYearID = fiscalYearId,
             StocktakeDate = SystemTime.UtcNow,
             Status = "InProgress",
-            CreatedByUserID = userId,
             TotalItems = items.Count,
             Lines = lines
         };
@@ -255,7 +254,6 @@ public class SimpleStocktakeService : ISimpleStocktakeService
             if (items.TryGetValue(line.InventoryItemID, out var item))
             {
                 item.Quantity = line.PhysicalQuantity;
-                item.UpdatedAt = SystemTime.UtcNow;
             }
         }
 

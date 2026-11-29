@@ -1,11 +1,13 @@
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.HR;
 
 /// <summary>
 /// سجل الصادر والوارد الموحد
 /// </summary>
-public class Correspondence : ISoftDeletable
+public class Correspondence : AuditableEntity
 {
     public int CorrespondenceID { get; set; }
 
@@ -41,17 +43,11 @@ public class Correspondence : ISoftDeletable
     public int? EmployeeID { get; set; }
     public virtual Employee? Employee { get; set; }
 
-    public int CreatedByUserID { get; set; }
-    public virtual User CreatedByUser { get; set; } = null!;
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 
     public string? Notes { get; set; }
-
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
-
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     public byte[]? RowVersion { get; set; }
 

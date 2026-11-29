@@ -3,6 +3,7 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Jobs;
 

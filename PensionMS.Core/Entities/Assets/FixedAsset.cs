@@ -1,11 +1,12 @@
 using PensionMS.Core.Entities.Accounting;
 using PensionMS.Core.Entities.HR;
 using PensionMS.Core.Entities.Inventory;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Assets;
 
-public class FixedAsset : ISoftDeletable
+public class FixedAsset : AuditableEntity
 {
     public int AssetID { get; set; }
     public string AssetNumber { get; set; } = string.Empty;
@@ -53,16 +54,9 @@ public class FixedAsset : ISoftDeletable
     public string? DisposalReason { get; set; }
 
     // ═══ المراجعات ═══
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
-    public int? CreatedByUserID { get; set; }
     public virtual User? CreatedByUser { get; set; }
-    public int? UpdatedByUserID { get; set; }
     public virtual User? UpdatedByUser { get; set; }
     public byte[]? RowVersion { get; set; }
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     // ═══ التفاصيل (One-to-One) ═══
     public virtual AssetITDetail? ITDetail { get; set; }

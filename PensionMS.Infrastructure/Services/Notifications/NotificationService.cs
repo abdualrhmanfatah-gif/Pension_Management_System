@@ -7,6 +7,7 @@ using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Infrastructure.Data;
 using PensionMS.Core.Constants;
+using PensionMS.Core.Entities.Notifications;
 
 namespace PensionMS.Infrastructure.Services.Notifications;
 
@@ -91,7 +92,6 @@ public class NotificationService : INotificationService
             ActorID = dto.ActorID,
             RelatedTableID = dto.RelatedTableID,
             RelatedRecordID = dto.RelatedRecordID,
-            CreatedAt = SystemTime.UtcNow,
             IsRead = false
         };
 
@@ -101,7 +101,6 @@ public class NotificationService : INotificationService
             Notification = notification,
             Channel = OutboxChannel.SignalR,
             Status = OutboxStatus.Pending,
-            CreatedAt = SystemTime.UtcNow
         };
         await _unitOfWork.NotificationOutbox.AddAsync(outbox);
         return notification;
@@ -162,7 +161,6 @@ public class NotificationService : INotificationService
                 Priority = priority,
                 ActionUrl = actionUrl,
                 ActorID = actorId,
-                CreatedAt = SystemTime.UtcNow,
                 IsRead = false
             };
 
@@ -205,7 +203,6 @@ public class NotificationService : INotificationService
                 NotificationId = notification.NotificationID,
                 Channel = OutboxChannel.SignalR,
                 Status = OutboxStatus.Pending,
-                CreatedAt = SystemTime.UtcNow
             };
             await _unitOfWork.NotificationOutbox.AddAsync(outbox);
             await _unitOfWork.SaveChangesAsync();

@@ -1,5 +1,6 @@
 using PensionMS.Core.Entities;
 using System.Linq.Expressions;
+using PensionMS.Core.Entities.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Services.Pension.Entitlements;
 

@@ -117,8 +117,8 @@ public static class PermissionConstants
     public const string FileReviewApprove = "File.Review.Approve";
     public const string FileReviewReject = "File.Review.Reject";
 
-    // ── Accounting Module ──
-    public const string AccountingView = "Accounting.View";
+    // ── Restore ──
+    public const string RestoreDeletedRecords = "RestoreDeletedRecords";
     public const string AccountingManage = "Accounting.Manage";
     public const string AccountingReports = "Accounting.Reports";
 }

@@ -68,7 +68,6 @@ public class JournalEntryTypeService : IJournalEntryTypeService
             Color = dto.Color,
             Description = dto.Description,
             IsActive = true,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.JournalEntryTypes.AddAsync(entity);
@@ -101,7 +100,6 @@ public class JournalEntryTypeService : IJournalEntryTypeService
         entity.Code = dto.Code;
         entity.Color = dto.Color;
         entity.Description = dto.Description;
-        entity.UpdatedAt = SystemTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -120,7 +118,6 @@ public class JournalEntryTypeService : IJournalEntryTypeService
             return ApiResponse<bool>.Fail("لا يمكن حذف هذا النوع لارتباطه بقيود يومية");
 
         entity.IsDeleted = true;
-        entity.DeletedAt = SystemTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync();
 

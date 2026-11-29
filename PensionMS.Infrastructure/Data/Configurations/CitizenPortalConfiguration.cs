@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.CitizenPortal;
+using PensionMS.Core.Entities.Notifications;
 
 namespace PensionMS.Infrastructure.Data.Configurations;
 
@@ -23,6 +25,8 @@ public class CitizenAccountConfiguration : IEntityTypeConfiguration<CitizenAccou
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(c => c.DeletedByUser).WithMany().HasForeignKey(c => c.DeletedByUserID);
+        builder.HasOne(c => c.CreatedByUser).WithMany().HasForeignKey(c => c.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(c => c.UpdatedByUser).WithMany().HasForeignKey(c => c.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -66,6 +70,9 @@ public class ServiceRequestConfiguration : IEntityTypeConfiguration<ServiceReque
                .WithMany()
                .HasForeignKey(r => r.ProcessedByUserID)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(r => r.CreatedByUser).WithMany().HasForeignKey(r => r.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(r => r.UpdatedByUser).WithMany().HasForeignKey(r => r.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -94,6 +101,8 @@ public class SupportTicketConfiguration : IEntityTypeConfiguration<SupportTicket
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(t => t.DeletedByUser).WithMany().HasForeignKey(t => t.DeletedByUserID);
+        builder.HasOne(t => t.CreatedByUser).WithMany().HasForeignKey(t => t.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(t => t.UpdatedByUser).WithMany().HasForeignKey(t => t.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

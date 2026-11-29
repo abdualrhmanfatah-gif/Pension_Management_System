@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Data.Configurations;
 
@@ -90,9 +91,11 @@ public class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.HasOne(d => d.ServiceRequest).WithMany(s => s.Documents).HasForeignKey(d => d.ServiceRequestID);
         builder.HasOne(d => d.TicketMessage).WithMany(t => t.Documents).HasForeignKey(d => d.TicketMessageID);
         builder.HasOne(d => d.CitizenAccount).WithMany().HasForeignKey(d => d.CitizenAccountID);
-        builder.HasOne(d => d.DocumentType).WithMany(t => t.Documents).HasForeignKey(d => d.DocumentTypeID);            
+        builder.HasOne(d => d.DocumentType).WithMany(t => t.Documents).HasForeignKey(d => d.DocumentTypeID);
         builder.HasOne(d => d.VerifiedByUser).WithMany().HasForeignKey(d => d.VerifiedByUserID);
         builder.HasOne(d => d.UploadedByUser).WithMany().HasForeignKey(d => d.UploadedByUserID);
+        builder.HasOne(d => d.CreatedByUser).WithMany().HasForeignKey(d => d.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(d => d.UpdatedByUser).WithMany().HasForeignKey(d => d.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -101,7 +104,8 @@ public class DocumentPledgeConfiguration : IEntityTypeConfiguration<DocumentPled
     public void Configure(EntityTypeBuilder<DocumentPledge> builder)
     {
         builder.HasKey(e => e.PledgeID);
-        builder.HasOne(d => d.CreatedByUser).WithMany().HasForeignKey(d => d.CreatedByUserID);
+        builder.HasOne(d => d.CreatedByUser).WithMany().HasForeignKey(d => d.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(d => d.UpdatedByUser).WithMany().HasForeignKey(d => d.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(d => d.ExtendedByUser).WithMany().HasForeignKey(d => d.ExtendedByUserID);
         builder.HasOne(d => d.RetirementFile).WithMany(f => f.DocumentPledges).HasForeignKey(d => d.FileID);
     }
@@ -113,6 +117,8 @@ public class DocumentExemptionConfiguration : IEntityTypeConfiguration<DocumentE
     {
         builder.HasKey(e => e.ExemptionID);
         builder.HasOne(d => d.RetirementFile).WithMany(f => f.DocumentExemptions).HasForeignKey(d => d.FileID);
+        builder.HasOne(d => d.CreatedByUser).WithMany().HasForeignKey(d => d.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(d => d.UpdatedByUser).WithMany().HasForeignKey(d => d.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(d => d.DeletedByUser).WithMany().HasForeignKey(d => d.DeletedByUserID);
     }
 }

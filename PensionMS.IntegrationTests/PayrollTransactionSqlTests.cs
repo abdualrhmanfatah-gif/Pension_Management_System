@@ -9,6 +9,7 @@ using PensionMS.Core.DTOs.Salary;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Entities.Accounting;
 using PensionMS.Core.Entities.Financial;
+using PensionMS.Core.Entities.Payments;
 using PensionMS.Core.DTOs.MissingDocuments;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Interfaces.Accounting;

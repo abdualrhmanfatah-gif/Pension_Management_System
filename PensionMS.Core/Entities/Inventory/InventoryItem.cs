@@ -1,8 +1,8 @@
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Inventory;
 
-public class InventoryItem : AuditableEntity, ISoftDeletable
+public class InventoryItem : AuditableEntity
 {
     public int InventoryItemID { get; set; }
 
@@ -21,10 +21,6 @@ public class InventoryItem : AuditableEntity, ISoftDeletable
     public virtual User? CreatedByUser { get; set; }
     public virtual User? UpdatedByUser { get; set; }
     public byte[]? RowVersion { get; set; }
-
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     public virtual ICollection<InventoryTransaction> Transactions { get; set; } = new List<InventoryTransaction>();
 }

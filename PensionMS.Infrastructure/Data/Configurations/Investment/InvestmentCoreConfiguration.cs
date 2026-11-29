@@ -14,6 +14,8 @@ public class InvestmentPortfolioConfiguration : IEntityTypeConfiguration<Investm
         builder.HasIndex(e => e.Name).IsUnique().HasFilter("[IsDeleted] = 0");
         builder.Property(e => e.TotalTargetCapital).HasPrecision(18, 2);
         builder.HasOne(e => e.Manager).WithMany().HasForeignKey(e => e.ManagerUserID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -32,6 +34,8 @@ public class InvestmentProjectConfiguration : IEntityTypeConfiguration<Investmen
         builder.Property(e => e.ExpectedROI).HasPrecision(18, 2);
         builder.HasOne(e => e.Portfolio).WithMany(p => p.Projects).HasForeignKey(e => e.PortfolioID);
         builder.HasOne(e => e.InvestmentType).WithMany(t => t.Projects).HasForeignKey(e => e.TypeID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -46,6 +50,8 @@ public class InvestmentPlanConfiguration : IEntityTypeConfiguration<InvestmentPl
         builder.Property(e => e.ActualSpent).HasPrecision(18, 2);
         builder.HasOne(e => e.Project).WithMany(p => p.Plans).HasForeignKey(e => e.ProjectID);
         builder.HasOne(e => e.FiscalYear).WithMany().HasForeignKey(e => e.FiscalYearID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -61,5 +67,7 @@ public class InvestmentPropertyConfiguration : IEntityTypeConfiguration<Investme
         builder.Property(e => e.InitialValue).HasPrecision(18, 2);
         builder.HasOne(e => e.Project).WithMany(p => p.Properties).HasForeignKey(e => e.ProjectID).IsRequired(false);
         builder.HasOne(e => e.PropertyType).WithMany(t => t.Properties).HasForeignKey(e => e.PropertyTypeID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }

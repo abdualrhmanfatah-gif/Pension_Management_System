@@ -1,13 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Accounting;
 
 /// <summary>
 /// بند القيد اليومي — يمثل طرفاً واحداً في القيد المزدوج (مدين أو دائن)
 /// </summary>
-public class JournalEntryLine : ISoftDeletable
+public class JournalEntryLine : AuditableEntity
 {
     [Key]
     public int LineID { get; set; }
@@ -53,9 +54,6 @@ public class JournalEntryLine : ISoftDeletable
     public int? ReconciledByUserID { get; set; }
 
     // ISoftDeletable
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     // Navigation properties
     [ForeignKey(nameof(JournalEntryID))]
@@ -69,4 +67,8 @@ public class JournalEntryLine : ISoftDeletable
 
     [ForeignKey(nameof(ReconciledByUserID))]
     public virtual User? ReconciledByUser { get; set; }
+
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

@@ -23,5 +23,7 @@ public class JournalEntryTypeConfiguration : IEntityTypeConfiguration<JournalEnt
         // ISoftDeletable
         builder.Property(e => e.IsDeleted).HasDefaultValue(false);
         builder.HasQueryFilter(e => !e.IsDeleted);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }

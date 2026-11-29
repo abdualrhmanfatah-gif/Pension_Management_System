@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
@@ -23,6 +24,8 @@ public class NotificationOutboxProcessorTests : IDisposable
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
     private readonly Mock<INotificationClient> _client = new();
     private readonly Mock<IHubContext<NotificationHub, INotificationClient>> _hub = new();
+    private readonly Mock<ISystemActorScope> _systemActorScope = new();
+    private readonly Mock<IDisposable> _actorScope = new();
     private readonly ServiceProvider _provider;
 
     public NotificationOutboxProcessorTests()
@@ -35,6 +38,9 @@ public class NotificationOutboxProcessorTests : IDisposable
         _unitOfWork.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
         _client.Setup(c => c.ReceiveNotification(It.IsAny<NotificationDto>())).Returns(Task.CompletedTask);
         _client.Setup(c => c.UnreadCountUpdated(It.IsAny<int>())).Returns(Task.CompletedTask);
+        _systemActorScope
+            .Setup(s => s.BeginSystemActorAsync(SystemActorName.NotificationOutboxProcessor, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_actorScope.Object);
         var clients = new Mock<IHubClients<INotificationClient>>();
         clients.Setup(c => c.Group(It.IsAny<string>())).Returns(_client.Object);
         _hub.SetupGet(h => h.Clients).Returns(clients.Object);
@@ -42,6 +48,7 @@ public class NotificationOutboxProcessorTests : IDisposable
         _provider = new ServiceCollection()
             .AddSingleton(_hub.Object)
             .AddScoped<IUnitOfWork>(_ => _unitOfWork.Object)
+            .AddScoped<ISystemActorScope>(_ => _systemActorScope.Object)
             .BuildServiceProvider();
     }
 
@@ -113,5 +120,60 @@ public class NotificationOutboxProcessorTests : IDisposable
 
         _client.Verify(c => c.ReceiveNotification(It.IsAny<NotificationDto>()), Times.Never);
         Assert.Equal(OutboxStatus.Pending, _outbox[0].Status);
+    }
+
+    [Fact]
+    public async Task ProcessPendingItemsAsync_OpensSystemActorScopeWithCorrectName()
+    {
+        SeedPending();
+        var processor = CreateProcessor();
+
+        await processor.ProcessPendingItemsAsync(CancellationToken.None);
+
+        _systemActorScope.Verify(
+            s => s.BeginSystemActorAsync(SystemActorName.NotificationOutboxProcessor, It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task ProcessPendingItemsAsync_DisposesSystemActorScopeOnSuccess()
+    {
+        SeedPending();
+        var processor = CreateProcessor();
+
+        await processor.ProcessPendingItemsAsync(CancellationToken.None);
+
+        _actorScope.Verify(d => d.Dispose(), Times.Once);
+    }
+
+    [Fact]
+    public async Task ProcessPendingItemsAsync_WhenSystemActorScopeFails_DoesNotSendOrSave()
+    {
+        SeedPending();
+        _systemActorScope
+            .Setup(s => s.BeginSystemActorAsync(SystemActorName.NotificationOutboxProcessor, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("حساب النظام غير موجود"));
+
+        var processor = CreateProcessor();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            processor.ProcessPendingItemsAsync(CancellationToken.None));
+
+        _client.Verify(c => c.ReceiveNotification(It.IsAny<NotificationDto>()), Times.Never);
+        _unitOfWork.Verify(u => u.SaveChangesAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task ProcessPendingItemsAsync_DisposesSystemActorScopeOnSaveFailure()
+    {
+        SeedPending();
+        _unitOfWork.Setup(u => u.SaveChangesAsync()).ThrowsAsync(new InvalidOperationException("فشل الحفظ"));
+
+        var processor = CreateProcessor();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            processor.ProcessPendingItemsAsync(CancellationToken.None));
+
+        _actorScope.Verify(d => d.Dispose(), Times.Once);
     }
 }

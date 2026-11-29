@@ -1,15 +1,16 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
 using PensionMS.Core.Entities.Accounting;
 using PensionMS.Core.Entities.OperationalBudget;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Financial;
 
 /// <summary>
 /// السنة المالية
 /// </summary>
-public class FiscalYear : ISoftDeletable
+public class FiscalYear : AuditableEntity
 {
     public int FiscalYearID { get; set; }
 
@@ -28,16 +29,15 @@ public class FiscalYear : ISoftDeletable
 
     public string? Notes { get; set; }
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     public virtual ICollection<Quarter> Quarters { get; set; } = new List<Quarter>();
     public virtual ICollection<FiscalPeriod> FiscalPeriods { get; set; } = new List<FiscalPeriod>();
 
     [ForeignKey(nameof(ClosedByUserID))]
     public virtual User? ClosedByUser { get; set; }
+
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

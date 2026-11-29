@@ -15,6 +15,8 @@ public class PropertyUnitConfiguration : IEntityTypeConfiguration<PropertyUnit>
         builder.Property(e => e.Area).HasPrecision(18, 2);
         builder.HasOne(e => e.Property).WithMany(p => p.Units).HasForeignKey(e => e.PropertyID);
         builder.HasOne(e => e.UnitType).WithMany(t => t.Units).HasForeignKey(e => e.UnitTypeID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -26,6 +28,8 @@ public class AssetValuationConfiguration : IEntityTypeConfiguration<AssetValuati
         builder.HasKey(e => e.ValuationID);
         builder.Property(e => e.MarketValue).HasPrecision(18, 2);
         builder.HasOne(e => e.Property).WithMany(p => p.Valuations).HasForeignKey(e => e.PropertyID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -41,6 +45,8 @@ public class DepreciationRecordConfiguration : IEntityTypeConfiguration<Deprecia
         builder.Property(e => e.NetBookValue).HasPrecision(18, 2);
         builder.HasOne(e => e.Property).WithMany(p => p.DepreciationRecords).HasForeignKey(e => e.PropertyID);
         builder.HasOne(e => e.FiscalYear).WithMany().HasForeignKey(e => e.FiscalYearID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -52,6 +58,8 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.HasKey(e => e.TenantID);
         builder.HasIndex(e => e.NationalIDOrCR).IsUnique().HasFilter("[IsDeleted] = 0");
         builder.Property(e => e.RatingScore).HasPrecision(18, 2);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -69,6 +77,8 @@ public class LeaseContractConfiguration : IEntityTypeConfiguration<LeaseContract
         builder.Property(e => e.TotalContractValue).HasPrecision(18, 2);
         builder.HasOne(e => e.Unit).WithMany(u => u.LeaseContracts).HasForeignKey(e => e.UnitID);
         builder.HasOne(e => e.Tenant).WithMany(t => t.LeaseContracts).HasForeignKey(e => e.TenantID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -81,5 +91,7 @@ public class PaymentScheduleConfiguration : IEntityTypeConfiguration<PaymentSche
         builder.Property(e => e.ExpectedAmount).HasPrecision(18, 2);
         builder.Property(e => e.PaidAmount).HasPrecision(18, 2);
         builder.HasOne(e => e.LeaseContract).WithMany(c => c.PaymentSchedules).HasForeignKey(e => e.ContractID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }

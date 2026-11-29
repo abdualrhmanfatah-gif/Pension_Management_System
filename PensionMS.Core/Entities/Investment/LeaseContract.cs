@@ -1,13 +1,16 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Documents;
+
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Investment;
 
 /// <summary>
 /// عقود الإيجار
 /// </summary>
-public class LeaseContract : ISoftDeletable
+public class LeaseContract : AuditableEntity
 {
     [Key]
     public int ContractID { get; set; }
@@ -34,12 +37,10 @@ public class LeaseContract : ISoftDeletable
     [MaxLength(50)]
     public string Status { get; set; } = "Active";
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 
     public byte[]? RowVersion { get; set; }
 

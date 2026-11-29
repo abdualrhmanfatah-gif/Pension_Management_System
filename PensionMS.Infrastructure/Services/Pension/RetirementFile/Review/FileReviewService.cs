@@ -7,6 +7,12 @@ using PensionMS.Core.DTOs.RetirementFiles;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Time;
+using PensionMS.Core.Entities.Pension.Entitlements;
+using PensionMS.Core.Entities.Pension.Files;
+using PensionMS.Core.Entities.Audit;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
 
 namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 
@@ -227,7 +233,6 @@ public class FileReviewService : IFileReviewService
             return ApiResponse<bool>.Success(true, FileReviewLocalization.FileWaitingForReview);
         var now = SystemTime.UtcNow;
         BeginReview(file, file, ResolveCycleStart(requestedAt, file, now), automatic: false, reinstate: reinstate);
-        file.UpdatedAt = now;
         var state = await ApprovedPensionSnapshot.CaptureAsync(_unitOfWork, fileId, file.RetireeID);
         await _unitOfWork.FileReviewItems.AddAsync(new FileReviewItem
         {
@@ -459,7 +464,6 @@ public class FileReviewService : IFileReviewService
         var now = SystemTime.UtcNow;
         file.ReviewStatus = rejectedCount > 0 ? FileReviewStatus.Rejected : FileReviewStatus.Approved;
         file.ReviewCompletedAt = now;
-        file.UpdatedAt = now;
 
         file.StatusID = rejectedCount > 0 ? FileStatusConstants.Pending
             : await RetirementFileActivationValidator.ApprovedStatusAsync(_unitOfWork, file,
@@ -490,7 +494,6 @@ public class FileReviewService : IFileReviewService
             });
         }
 
-        _unitOfWork.RetirementFiles.Update(file);
         await _unitOfWork.SaveChangesAsync();
 
         var entityStatus = rejectedCount > 0 ? (int)PendingReviewStatus.Rejected : (int)PendingReviewStatus.Approved;
@@ -502,7 +505,7 @@ public class FileReviewService : IFileReviewService
     // ═══════════════════════════════════════
 
     private static async Task<List<FileReviewItem>> LoadCurrentReviewItemsAsync(
-        IQueryable<FileReviewItem> query, PensionMS.Core.Entities.RetirementFile file)
+        IQueryable<FileReviewItem> query, PensionMS.Core.Entities.Pension.Files.RetirementFile file)
     {
         var items = await query.Include(i => i.AuditLog).ThenInclude(a => a!.User)
             .Where(i => i.RetirementFileID == file.FileID && file.ReviewRequestedAt.HasValue &&
@@ -587,7 +590,7 @@ public class FileReviewService : IFileReviewService
     // The review cycle boundary only moves forward: a caller-supplied timestamp older than
     // the previous cycle (stale entity timestamps) or in the future must not shift the
     // cycle start, or diff queries would pull earlier-cycle items into this cycle.
-    internal static DateTime ResolveCycleStart(DateTime? requestedAt, Core.Entities.RetirementFile baseline, DateTime now)
+    internal static DateTime ResolveCycleStart(DateTime? requestedAt, Core.Entities.Pension.Files.RetirementFile baseline, DateTime now)
     {
         if (!requestedAt.HasValue) return now;
         var floor = baseline.ReviewCompletedAt ?? baseline.ReviewRequestedAt;
@@ -595,7 +598,7 @@ public class FileReviewService : IFileReviewService
         return valid ? requestedAt.Value : now;
     }
 
-    internal static bool BeginReview(Core.Entities.RetirementFile file, Core.Entities.RetirementFile baseline,
+    internal static bool BeginReview(Core.Entities.Pension.Files.RetirementFile file, Core.Entities.Pension.Files.RetirementFile baseline,
         DateTime now, bool automatic, bool reinstate = false)
     {
         if (automatic && baseline.StatusID == FileStatusConstants.New && baseline.ReviewStatus == FileReviewStatus.None)
@@ -613,7 +616,7 @@ public class FileReviewService : IFileReviewService
         return true;
     }
 
-    internal static bool RequiresPreviousSnapshot(Core.Entities.RetirementFile file) =>
+    internal static bool RequiresPreviousSnapshot(Core.Entities.Pension.Files.RetirementFile file) =>
         ApprovedPensionSnapshot.Read(file.LastReviewedFileState) == null &&
         (file.StatusID == FileStatusConstants.Active || file.ReviewStatus == FileReviewStatus.Approved);
 
@@ -637,7 +640,7 @@ public class FileReviewService : IFileReviewService
 
     private static PensionSuspension CreateReviewHold(int fileId, int userId, DateTime now) => new()
     {
-        FileID = fileId, CreatedByUserID = userId, SuspensionDate = now, CreatedAt = now,
+        FileID = fileId, SuspensionDate = now,
         SuspensionSource = RetirementReviewConstants.SuspensionSource,
         SuspensionReason = RetirementReviewConstants.SuspensionReason, Status = SuspensionStatusConstants.Active
     };
@@ -646,16 +649,16 @@ public class FileReviewService : IFileReviewService
         string SectionType, string? OldJson, string NewJson, bool IsDeleted, int UserID);
 
     internal static FileReviewItem RecordDataChange(IQueryable<FileReviewItem> items,
-        Core.Entities.RetirementFile file, ReviewDataChange change, DateTime now) =>
+        Core.Entities.Pension.Files.RetirementFile file, ReviewDataChange change, DateTime now) =>
         CreateDataChange(file.FileID, change, FirstChangeVersion(items, file, change).FirstOrDefault(), now);
 
     internal static async Task<FileReviewItem> RecordDataChangeAsync(IQueryable<FileReviewItem> items,
-        Core.Entities.RetirementFile file, ReviewDataChange change, DateTime now, CancellationToken cancellationToken) =>
+        Core.Entities.Pension.Files.RetirementFile file, ReviewDataChange change, DateTime now, CancellationToken cancellationToken) =>
         CreateDataChange(file.FileID, change,
             await FirstChangeVersion(items, file, change).FirstOrDefaultAsync(cancellationToken), now);
 
     private static IOrderedQueryable<FileReviewItem> FirstChangeVersion(IQueryable<FileReviewItem> items,
-        Core.Entities.RetirementFile file, ReviewDataChange change) => items.AsNoTracking().Include(i => i.AuditLog)
+        Core.Entities.Pension.Files.RetirementFile file, ReviewDataChange change) => items.AsNoTracking().Include(i => i.AuditLog)
         .Where(i => i.RetirementFileID == file.FileID && i.CreatedAt >= file.ReviewRequestedAt &&
             i.SectionType == change.SectionType && i.EntityID == change.EntityID &&
             i.AuditLog != null && i.AuditLog.EntityKey == change.SecondaryKey)
@@ -691,7 +694,7 @@ public class FileReviewService : IFileReviewService
     private static string? ReviewEntityDisplayName(object entity) => entity switch
     {
         Retiree retiree => FirstNonEmpty(retiree.FullName),
-        Core.Entities.RetirementFile file => FirstNonEmpty(file.FileNumber),
+        Core.Entities.Pension.Files.RetirementFile file => FirstNonEmpty(file.FileNumber),
         EntitledPerson person => FirstNonEmpty(person.FullName),
         Agent agent => FirstNonEmpty(agent.FullName),
         Guardian guardian => FirstNonEmpty(guardian.FullName),
@@ -737,7 +740,7 @@ public class FileReviewService : IFileReviewService
 
     internal static int ReviewEntityType(object entity) => entity switch
     {
-        Retiree => 1, Core.Entities.RetirementFile => 2, EntitledPerson => 3, Agent => 4, Guardian => 5,
+        Retiree => 1, Core.Entities.Pension.Files.RetirementFile => 2, EntitledPerson => 3, Agent => 4, Guardian => 5,
         Document => 6, FinancialEntitlement => 13, SalaryRecipient => 12,
         DocumentPledge => 7, MissingDocument => 8, DocumentExemption => 9, FileNote => 10,
         PaymentBook => SystemTableConstants.PaymentBooks,

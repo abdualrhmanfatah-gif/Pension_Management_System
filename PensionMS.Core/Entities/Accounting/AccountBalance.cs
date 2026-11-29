@@ -1,13 +1,15 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Accounting;
 
 /// <summary>
 /// رصيد الحساب — أرصدة الافتتاح والحركة والإغلاق لكل حساب في كل فترة
 /// </summary>
-public class AccountBalance : ISoftDeletable
+public class AccountBalance : AuditableEntity
 {
     [Key]
     public int BalanceID { get; set; }
@@ -37,9 +39,6 @@ public class AccountBalance : ISoftDeletable
     public decimal ClosingCredit { get; set; }
 
     // ISoftDeletable
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     // Navigation properties
     [ForeignKey(nameof(AccountID))]
@@ -47,4 +46,8 @@ public class AccountBalance : ISoftDeletable
 
     [ForeignKey(nameof(PeriodID))]
     public virtual FiscalPeriod? Period { get; set; }
+
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

@@ -5,6 +5,7 @@ using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Notifications;
 
 namespace PensionMS.Infrastructure.Services.Notifications;
 

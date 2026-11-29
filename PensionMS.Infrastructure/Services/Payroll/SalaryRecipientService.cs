@@ -11,6 +11,8 @@ using PensionMS.Core.Rules.RetirementFiles;
 using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Data;
 using PensionMS.Infrastructure.Helpers;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
 
 namespace PensionMS.Infrastructure.Services.Payroll;
 
@@ -201,8 +203,6 @@ public class SalaryRecipientService : ISalaryRecipientService
 
             if (dataUpdated)
             {
-                entitled.UpdatedAt = SystemTime.UtcNow;
-                _unitOfWork.EntitledPersons.Update(entitled);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -219,7 +219,6 @@ public class SalaryRecipientService : ISalaryRecipientService
                 using var stream = dto.PersonalPhoto.OpenReadStream();
                 var path = await _fileStorage.SaveFileAsync(stream, dto.PersonalPhoto.FileName, "entitled-photos");
                 entitled.PersonalPhotoPath = path;
-                _unitOfWork.EntitledPersons.Update(entitled);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -282,9 +281,7 @@ public class SalaryRecipientService : ISalaryRecipientService
             IsActive = true,
             Notes = dto.Notes,
             SharePercent = selectedAgent?.EntitledID.HasValue == true ? selectedAgent.EntitledPerson?.SharePercent ?? previousShare :
-                dto.EntitledID.HasValue ? calculatedSharePercent : dto.SharePercent,
-            CreatedAt = SystemTime.UtcNow,
-            CreatedByUserID = userId
+                dto.EntitledID.HasValue ? calculatedSharePercent : dto.SharePercent
         };
 
         // ── تحديد النطاق الفعّال (EntitledID المكافئ) ────────────────
@@ -320,9 +317,6 @@ public class SalaryRecipientService : ISalaryRecipientService
         {
             active.IsActive = false;
             active.EndDate = dto.StartDate;
-            active.UpdatedAt = SystemTime.UtcNow;
-            active.UpdatedByUserID = userId;
-            _unitOfWork.SalaryRecipients.Update(active);
         }
 
         await _unitOfWork.SalaryRecipients.AddAsync(recipient);
@@ -394,10 +388,6 @@ public class SalaryRecipientService : ISalaryRecipientService
         recipient.IsActive = false;
         recipient.EndDate = dto.EndDate;
         recipient.Notes = dto.Notes ?? recipient.Notes;
-        recipient.UpdatedAt = SystemTime.UtcNow;
-        recipient.UpdatedByUserID = userId;
-
-        _unitOfWork.SalaryRecipients.Update(recipient);
         var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
         var review = await _reviewService.RequestReviewAsync(recipient.FileID, userId, now);
@@ -460,22 +450,18 @@ public class SalaryRecipientService : ISalaryRecipientService
         if (recipient.RetireeID.HasValue && recipient.Retiree != null)
         {
             recipient.Retiree.PersonalPhotoPath = path;
-            _unitOfWork.Retirees.Update(recipient.Retiree);
         }
         else if (recipient.AgentID.HasValue && recipient.Agent != null)
         {
             recipient.Agent.PersonalPhotoPath = path;
-            _unitOfWork.Agents.Update(recipient.Agent);
         }
         else if (recipient.EntitledID.HasValue && recipient.EntitledPerson != null)
         {
             recipient.EntitledPerson.PersonalPhotoPath = path;
-            _unitOfWork.EntitledPersons.Update(recipient.EntitledPerson);
         }
         else if (recipient.GuardianID.HasValue && recipient.Guardian != null)
         {
             recipient.Guardian.PersonalPhotoPath = path;
-            _unitOfWork.Guardians.Update(recipient.Guardian);
         }
         else
         {

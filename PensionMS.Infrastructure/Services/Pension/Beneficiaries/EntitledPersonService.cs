@@ -12,6 +12,8 @@ using PensionMS.Core.Rules.Entitlements;
 using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Helpers;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Services.Pension.Beneficiaries;
 
@@ -172,9 +174,7 @@ public class EntitledPersonService : IEntitledPersonService
             IsActive              = false, // مبدئياً غير نشط حتى يتم الفحص
             StopCode              = retireeIsAlive ? EntitledStopCodes.RetireeAlive : EntitledStopCodes.MissingData,
             StopReason            = retireeIsAlive ? "المتقاعد على قيد الحياة — الاستحقاق معلق" : "قيد فحص الأهلية والنواقص",
-            StopDate              = SystemTime.UtcNow,
-            CreatedAt             = SystemTime.UtcNow,
-            CreatedByUserID       = userId
+            StopDate              = SystemTime.UtcNow
         };
 
         await _unitOfWork.EntitledPersons.AddAsync(ep);
@@ -344,9 +344,6 @@ public class EntitledPersonService : IEntitledPersonService
             ep.SharePercent = dto.SharePercent;
         }
 
-        ep.UpdatedAt = SystemTime.UtcNow;
-        ep.UpdatedByUserID = userId;
-        _unitOfWork.EntitledPersons.Update(ep);
         var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
@@ -360,7 +357,6 @@ public class EntitledPersonService : IEntitledPersonService
                 var stagedPhotoPath = ep.PersonalPhotoPath;
                 _unitOfWork.OnRollback(() => _fileStorage.DeleteFileAsync(stagedPhotoPath));
                 
-                _unitOfWork.EntitledPersons.Update(ep);
                 await _unitOfWork.SaveChangesAsync();
             }
             catch (Exception ex)
@@ -450,10 +446,6 @@ public class EntitledPersonService : IEntitledPersonService
         await DeactivateLinkedSalaryRecipientsAsync(ep.EntitledID);
         await DeactivateLinkedAgentsAsync(ep.EntitledID);
         ep.IsDeleted = true;
-        ep.DeletedAt = SystemTime.UtcNow;
-        ep.DeletedByUserID = deletedByUserId;
-
-        _unitOfWork.EntitledPersons.Update(ep);
         var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
@@ -527,8 +519,6 @@ public class EntitledPersonService : IEntitledPersonService
         ep.StopDate   = SystemTime.UtcNow;
         ep.StopCode   = dto.StopCode;
         ep.StopReason = dto.Notes ?? dto.StopCode;
-        ep.UpdatedAt  = SystemTime.UtcNow;
-        ep.UpdatedByUserID = userId;
         if (decision.SocialStatusID.HasValue)
             ep.SocialStatusID = decision.SocialStatusID.Value;
 
@@ -710,8 +700,7 @@ public class EntitledPersonService : IEntitledPersonService
         ep.StopDate     = PensionMS.Core.Time.YemenTime.StartUtc(dto.DeathDate);
         ep.StopCode     = EntitledStopCodes.Deceased;
         ep.StopReason   = "وفاة المستحق";
-        ep.UpdatedAt    = SystemTime.UtcNow;
-        ep.UpdatedByUserID = userId;
+
 
         _unitOfWork.EntitledPersons.Update(ep);
 
@@ -762,8 +751,7 @@ public class EntitledPersonService : IEntitledPersonService
         ep.StopCode = null;
         ep.StopReason = null;
         ep.StopDate = null;
-        ep.UpdatedAt = SystemTime.UtcNow;
-        ep.UpdatedByUserID = userId;
+
 
         // 3. معالجة النواقص وتحويلها لتعهدات إذا طلب ذلك
         if (dto.CreatePledgesForMissingDocs)
@@ -910,7 +898,7 @@ public class EntitledPersonService : IEntitledPersonService
         foreach (var a in agents)
         {
             a.IsActive = false;
-            a.UpdatedAt = SystemTime.UtcNow;
+
         }
     }
 

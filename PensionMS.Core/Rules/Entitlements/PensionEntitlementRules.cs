@@ -1,5 +1,6 @@
 using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Pension.Entitlements;
 
 namespace PensionMS.Core.Rules.Entitlements;
 

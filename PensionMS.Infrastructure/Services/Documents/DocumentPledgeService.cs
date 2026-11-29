@@ -4,6 +4,7 @@ using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.DocumentPledges;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Services.Documents;
 
@@ -95,7 +96,6 @@ public class DocumentPledgeService : IDocumentPledgeService
         {
             FileID          = dto.FileID,
             SuspensionID    = dto.SuspensionID,
-            CreatedByUserID = userId,
             PledgeDate      = SystemTime.UtcNow,
             Deadline        = dto.Deadline,
             Status          = "Active",
@@ -167,8 +167,6 @@ public class DocumentPledgeService : IDocumentPledgeService
 
         pledge.Status      = MissingDocumentStatusConstants.Fulfilled;
         pledge.FulfilledAt = SystemTime.UtcNow;
-        pledge.UpdatedAt   = SystemTime.UtcNow;
-
         // استيفاء وثيقة التعهد التلقائية إن وجدت
         var pledgeDirectiveDocs = pledge.MissingDocuments
             .Where(m => m.DocumentTypeID == DocumentTypeConstants.PledgeDocument && m.Status == MissingDocumentStatusConstants.Pending)
@@ -180,7 +178,6 @@ public class DocumentPledgeService : IDocumentPledgeService
             pd.Notes += " (تم الإيفاء به تلقائياً عند إغلاق التعهد)";
         }
 
-        _unitOfWork.DocumentPledges.Update(pledge);
         await _unitOfWork.SaveChangesAsync();
 
         await _missingDocumentService.RefreshComplianceCacheAsync(pledge.FileID);
@@ -202,9 +199,6 @@ public class DocumentPledgeService : IDocumentPledgeService
         pledge.PledgedByName = dto.PledgedByName;
         pledge.PledgedByType = dto.PledgedByType ?? pledge.PledgedByType;
         pledge.Reason = dto.Reason;
-        pledge.UpdatedAt = SystemTime.UtcNow;
-
-        _unitOfWork.DocumentPledges.Update(pledge);
         await _unitOfWork.SaveChangesAsync();
 
         var updated = await queries.Query(_unitOfWork.DocumentPledges)
@@ -230,8 +224,6 @@ public class DocumentPledgeService : IDocumentPledgeService
 
         // Soft delete
         pledge.IsDeleted = true;
-        pledge.DeletedAt = SystemTime.UtcNow;
-        pledge.DeletedByUserID = userId;
 
         // Reset MissingDocuments status
         foreach (var missing in pledge.MissingDocuments)
@@ -240,7 +232,6 @@ public class DocumentPledgeService : IDocumentPledgeService
             missing.Status = MissingDocumentStatusConstants.Pending;
         }
 
-        _unitOfWork.DocumentPledges.Update(pledge);
         await _unitOfWork.SaveChangesAsync();
 
         await _missingDocumentService.RefreshComplianceCacheAsync(pledge.FileID);

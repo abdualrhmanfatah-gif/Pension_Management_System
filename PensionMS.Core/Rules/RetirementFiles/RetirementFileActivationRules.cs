@@ -3,6 +3,8 @@ using PensionMS.Core.DTOs.MissingDocuments;
 using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Rules.Documents;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Pension.Files;
 
 namespace PensionMS.Core.Rules.RetirementFiles;
 

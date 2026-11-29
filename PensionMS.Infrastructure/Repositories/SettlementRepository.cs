@@ -5,6 +5,8 @@ using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Helpers;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Core.Entities.Settlements;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
 
 namespace PensionMS.Infrastructure.Repositories;
 

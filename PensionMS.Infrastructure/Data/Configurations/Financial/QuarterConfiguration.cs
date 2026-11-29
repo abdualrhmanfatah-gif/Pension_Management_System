@@ -20,6 +20,9 @@ public class QuarterConfiguration : IEntityTypeConfiguration<Quarter>
             .HasForeignKey(e => e.FiscalYearID)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
+
         // Unique index: one quarter number per fiscal year
         builder.HasIndex(e => new { e.FiscalYearID, e.QuarterNumber }).IsUnique();
     }

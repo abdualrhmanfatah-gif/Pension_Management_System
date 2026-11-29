@@ -3,6 +3,7 @@ using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Constants;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Services.Investment;
 

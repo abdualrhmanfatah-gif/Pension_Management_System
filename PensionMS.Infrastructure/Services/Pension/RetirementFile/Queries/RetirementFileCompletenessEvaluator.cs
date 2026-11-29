@@ -32,7 +32,7 @@ internal sealed class RetirementFileCompletenessEvaluator
         return CalculateMissingData(file);
     }
 
-    private static (int Count, List<string> Items) CalculateMissingData(PensionMS.Core.Entities.RetirementFile? file)
+    private static (int Count, List<string> Items) CalculateMissingData(PensionMS.Core.Entities.Pension.Files.RetirementFile? file)
     {
         if (file == null) return (0, new List<string>());
 

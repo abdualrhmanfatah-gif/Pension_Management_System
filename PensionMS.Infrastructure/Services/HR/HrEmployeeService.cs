@@ -209,8 +209,7 @@ public class HrEmployeeService : IHrEmployeeService
             EmergencyContactPhone = NormalizeOptional(dto.EmergencyContactPhone),
             Gender = dto.Gender,
             HireDate = dto.HireDate,
-            BirthDate = dto.BirthDate,
-            CreatedAt = SystemTime.UtcNow
+            BirthDate = dto.BirthDate
         };
 
         await _unitOfWork.Employees.AddAsync(employee);
@@ -283,8 +282,6 @@ public class HrEmployeeService : IHrEmployeeService
         if (dto.HireDate.HasValue) employee.HireDate = dto.HireDate.Value;
         if (dto.BirthDate.HasValue) employee.BirthDate = dto.BirthDate.Value;
 
-        employee.UpdatedAt = SystemTime.UtcNow;
-
         // Log significant changes to Service History
         employee.ServiceHistoryEvents.Add(new ServiceHistoryEvent
         {
@@ -313,9 +310,6 @@ public class HrEmployeeService : IHrEmployeeService
         var oldValues = System.Text.Json.JsonSerializer.Serialize(employee);
 
         employee.IsDeleted = true;
-        employee.DeletedAt = SystemTime.UtcNow;
-        employee.DeletedByUserID = userId;
-        employee.UpdatedAt = SystemTime.UtcNow;
 
         employee.ServiceHistoryEvents.Add(new ServiceHistoryEvent
         {
@@ -360,7 +354,7 @@ public class HrEmployeeService : IHrEmployeeService
 
         var query = _unitOfWork.Documents.Query()
             .AsNoTracking()
-            .Where(d => d.OwnerType == PensionMS.Core.Entities.DocumentOwnerType.Employee && !d.IsDeleted && d.EmployeeID != null);
+            .Where(d => d.OwnerType == PensionMS.Core.Entities.Documents.DocumentOwnerType.Employee && !d.IsDeleted && d.EmployeeID != null);
 
         if (!string.IsNullOrWhiteSpace(search))
         {

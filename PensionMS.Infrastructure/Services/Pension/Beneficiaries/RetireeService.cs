@@ -12,6 +12,7 @@ using PensionMS.Core.Rules.RetirementFiles;
 using PensionMS.Core.Rules.Entitlements;
 using PensionMS.Core.Time;
 using PensionMS.Infrastructure.Services.Pension.Entitlements;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
 
 namespace PensionMS.Infrastructure.Services.Pension.Beneficiaries;
 
@@ -304,8 +305,6 @@ public class RetireeService : IRetireeService
             retiree.IsAlive = initialIsAlive.Value;
             retiree.DeathDate = initialIsAlive.Value ? null : deathDate;
         }
-        retiree.UpdatedAt = SystemTime.UtcNow;
-        if (userId.HasValue) retiree.UpdatedByUserID = userId;
         return ApiResponse<bool>.Success(true);
     }
 
@@ -390,10 +389,6 @@ public class RetireeService : IRetireeService
             }
 
             retiree.IsDeleted = true;
-            retiree.DeletedAt = SystemTime.UtcNow;
-            retiree.DeletedByUserID = deletedByUserId;
-
-            _unitOfWork.Retirees.Update(retiree);
             await _unitOfWork.SaveChangesAsync();
             await _unitOfWork.CommitAsync();
 

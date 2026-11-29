@@ -9,6 +9,7 @@ using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.DTOs.Users;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Infrastructure.Services.Security;
 
@@ -31,11 +32,12 @@ public class UserService : IUserService
     }
 
     public Task<bool> IsActiveAsync(int userId) => _unitOfWork.Users.AnyAsync(
-        u => u.UserID == userId && u.IsActive && !u.IsDeleted);
+        u => u.UserID == userId && u.IsActive && !u.IsDeleted && !u.IsSystem);
 
     public async Task<ApiResponse<PagedResult<UserDto>>> GetAllUsersAsync(int page, int pageSize)
     {
         var query = _unitOfWork.Users.Query()
+            .Where(u => !u.IsSystem)
             .AsNoTracking()
             .Include(u => u.Role)
             .Include(u => u.Branch)
@@ -83,7 +85,7 @@ public class UserService : IUserService
             .Include(u => u.UserRoleAssignments).ThenInclude(a => a.Region)
             .Include(u => u.UserPermissions)
                 .ThenInclude(up => up.Permission)
-            .FirstOrDefaultAsync(u => u.UserID == id);
+            .FirstOrDefaultAsync(u => u.UserID == id && !u.IsSystem);
 
         return user == null ? null : MapToDto(user, await _permissions.GetUserPermissionsAsync(user.UserID));
     }
@@ -94,6 +96,9 @@ public class UserService : IUserService
         var exists = await _unitOfWork.Users.AnyAsync(u => u.Username == dto.Username);
         if (exists)
             return ApiResponse<UserDto>.Fail("اسم المستخدم موجود مسبقاً");
+
+        if (dto.Username == SystemActorConstants.Username)
+            return ApiResponse<UserDto>.Fail("اسم المستخدم محجوز للحساب النظامي");
 
         await _unitOfWork.BeginTransactionAsync();
         try
@@ -165,6 +170,7 @@ public class UserService : IUserService
             .FirstOrDefaultAsync(u => u.UserID == id);
 
         if (user == null) return null;
+        if (user.IsSystem) return null;
 
         await _unitOfWork.BeginTransactionAsync();
         try
@@ -246,6 +252,7 @@ public class UserService : IUserService
             .FirstOrDefaultAsync(u => u.UserID == id);
 
         if (user == null) return false;
+        if (user.IsSystem) return false;
 
         var ownsTransaction = !_unitOfWork.HasActiveTransaction;
         if (ownsTransaction) await _unitOfWork.BeginTransactionAsync();
@@ -300,6 +307,7 @@ public class UserService : IUserService
     {
         var user = await _unitOfWork.Users.GetByIdAsync(id);
         if (user == null) return false;
+        if (user.IsSystem) return false;
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.MustChangePassword = true;
@@ -332,6 +340,7 @@ public class UserService : IUserService
     {
         var user = await _unitOfWork.Users.GetByIdAsync(userId);
         if (user == null) return false;
+        if (user.IsSystem) return false;
 
         // Verify current password
         if (!BCrypt.Net.BCrypt.Verify(currentPassword, user.PasswordHash))
@@ -370,7 +379,7 @@ public class UserService : IUserService
     public async Task<ApiResponse<object>> GetDebugPermsAsync(int userId)
     {
         var user = await _unitOfWork.Users.GetByIdAsync(userId);
-        if (user == null) return ApiResponse<object>.Fail("المستخدم غير موجود");
+        if (user == null || user.IsSystem) return ApiResponse<object>.Fail("المستخدم غير موجود");
 
         var legacyRoleId = user.RoleID;
         
@@ -427,6 +436,9 @@ public class UserService : IUserService
         var userExists = await _unitOfWork.Users.AnyAsync(u => u.UserID == id);
         if (!userExists)
             return ApiResponse<object>.Fail("المستخدم غير موجود");
+
+        if (await _unitOfWork.Users.AnyAsync(u => u.UserID == id && u.IsSystem))
+            return ApiResponse<object>.Fail("لا يمكن تعديل صلاحيات حساب نظامي");
 
         await _unitOfWork.BeginTransactionAsync();
         try
@@ -507,7 +519,7 @@ public class UserService : IUserService
         return await PensionMS.Infrastructure.Data.UnitOfWorkTransaction.ExecuteAsync(_unitOfWork, async () =>
         {
             var user = await _unitOfWork.Users.GetByIdAsync(id);
-            if (user is null || user.IsDeleted) return ApiResponse<object>.Fail("المستخدم غير موجود");
+            if (user is null || user.IsDeleted || user.IsSystem) return ApiResponse<object>.Fail("المستخدم غير موجود");
             var previous = await _unitOfWork.UserRoleAssignments.Query().Where(a => a.UserId == id && a.IsActive).ToListAsync();
             var oldValues = System.Text.Json.JsonSerializer.Serialize(previous.Select(a => new { a.RoleId, a.BranchId, a.RegionId }));
             foreach (var assignment in previous) assignment.IsActive = false;

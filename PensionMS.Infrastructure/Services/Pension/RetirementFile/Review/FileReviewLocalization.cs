@@ -1,4 +1,9 @@
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Pension.Entitlements;
+using PensionMS.Core.Entities.Pension.Files;
 
 namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 
@@ -43,7 +48,7 @@ internal static class FileReviewLocalization
 
     internal static string ReviewSection(object entity) => entity switch
     {
-        Retiree => "بيانات المتقاعد", Core.Entities.RetirementFile => "بيانات الملف", EntitledPerson => "المستحقون",
+        Retiree => "بيانات المتقاعد", Core.Entities.Pension.Files.RetirementFile => "بيانات الملف", EntitledPerson => "المستحقون",
         Agent => "الوكلاء", Guardian or GuardianEntitledPerson => "الأوصياء", Document => "الوثائق",
         FinancialEntitlement => "الاستحقاقات المالية", SalaryRecipient => "مستلمو المعاش",
         PaymentBook => "دفاتر الصرف", DocumentPledge => "التعهدات", DocumentExemption => "الإعفاءات",

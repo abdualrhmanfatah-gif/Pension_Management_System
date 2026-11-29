@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.Inventory;
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.Entities.Inventory;
 using PensionMS.Core.Entities.HR;
 using PensionMS.Core.Interfaces;
+using PensionMS.Infrastructure.Services.Security;
 
 namespace PensionMS.Infrastructure.Services.Inventory;
 
@@ -11,11 +13,13 @@ public class InventoryCustodyService : IInventoryCustodyService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IImmutableAuditService _auditService;
+    private readonly IScopedPermissionResolver _permissions;
 
-    public InventoryCustodyService(IUnitOfWork unitOfWork, IImmutableAuditService auditService)
+    public InventoryCustodyService(IUnitOfWork unitOfWork, IImmutableAuditService auditService, IScopedPermissionResolver permissions)
     {
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _permissions = permissions;
     }
 
     public async Task<ApiResponse<List<CustodyDto>>> GetAllAsync()
@@ -154,9 +158,7 @@ public class InventoryCustodyService : IInventoryCustodyService
             AssignedDate = dto.AssignedDate,
             Status = CustodyStatus.Active,
             AssignedByUserID = userId,
-            Notes = dto.Notes,
-            CreatedAt = SystemTime.UtcNow,
-            CreatedByUserID = userId
+            Notes = dto.Notes
         };
 
         await _unitOfWork.InventoryCustodies.AddAsync(custody);
@@ -171,6 +173,7 @@ public class InventoryCustodyService : IInventoryCustodyService
     {
         var custody = await _unitOfWork.InventoryCustodies.GetByIdAsync(id);
         if (custody == null) return ApiResponse<CustodyDto>.Fail("العهدة غير موجودة");
+        if (custody.IsDeleted) return ApiResponse<CustodyDto>.Fail("العهدة محذوفة؛ يجب استعادتها قبل التعديل");
         if (custody.Status != CustodyStatus.Active)
             return ApiResponse<CustodyDto>.Fail("العهدة قد أغلقت بالفعل");
 
@@ -180,10 +183,7 @@ public class InventoryCustodyService : IInventoryCustodyService
         custody.ReturnedDate = dto.ReturnedDate;
         custody.ReturnedToUserID = dto.ReturnedToUserID ?? userId;
         custody.Notes = dto.Notes ?? custody.Notes;
-        custody.UpdatedAt = SystemTime.UtcNow;
-        custody.UpdatedByUserID = userId;
 
-        _unitOfWork.InventoryCustodies.Update(custody);
         await _unitOfWork.SaveChangesAsync();
 
         await _auditService.LogAsync(userId, "", "Return", "InventoryCustody", id, oldValues, System.Text.Json.JsonSerializer.Serialize(dto));
@@ -195,12 +195,26 @@ public class InventoryCustodyService : IInventoryCustodyService
     {
         var custody = await _unitOfWork.InventoryCustodies.GetByIdAsync(id);
         if (custody == null) return ApiResponse<bool>.Fail("العهدة غير موجودة");
+        if (custody.IsDeleted) return ApiResponse<bool>.Fail("العهدة محذوفة مسبقًا");
 
         custody.IsDeleted = true;
-        custody.DeletedAt = SystemTime.UtcNow;
-        custody.DeletedByUserID = userId;
         await _auditService.LogAsync(userId, "", "Delete", "InventoryCustody", id, null, null);
         await _unitOfWork.SaveChangesAsync();
         return ApiResponse<bool>.Success(true, "تم حذف العهدة بنجاح");
+    }
+
+    public async Task<ApiResponse<bool>> RestoreAsync(int id, int userId)
+    {
+        var custody = await _unitOfWork.InventoryCustodies.GetByIdAsync(id);
+        if (custody == null) return ApiResponse<bool>.Fail("العهدة غير موجودة");
+        if (!custody.IsDeleted) return ApiResponse<bool>.Fail("العهدة غير محذوفة");
+
+        if (!await _permissions.HasPermissionAsync(userId, PermissionConstants.RestoreDeletedRecords))
+            return ApiResponse<bool>.Fail("لا تملك صلاحية استعادة السجلات المحذوفة");
+
+        custody.IsDeleted = false;
+        await _auditService.LogAsync(userId, "", "Restore", "InventoryCustody", id, null, null);
+        await _unitOfWork.SaveChangesAsync();
+        return ApiResponse<bool>.Success(true, "تم استعادة العهدة بنجاح");
     }
 }

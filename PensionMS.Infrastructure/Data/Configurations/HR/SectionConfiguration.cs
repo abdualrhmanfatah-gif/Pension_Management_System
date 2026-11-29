@@ -25,6 +25,9 @@ public class SectionConfiguration : IEntityTypeConfiguration<Section>
         
         builder.Property(e => e.RowVersion).IsRowVersion();
 
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
+
         var seedDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         builder.HasData(
             // ─── إدارة المعاشات  (Dept 1) ───

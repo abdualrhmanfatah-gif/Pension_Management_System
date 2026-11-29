@@ -15,6 +15,7 @@ using PensionMS.Core.Interfaces.Accounting;
 using PensionMS.Core.Helpers;
 using PensionMS.Core.Rules.Entitlements;
 using PensionMS.Core.Time;
+using PensionMS.Core.Entities.Settlements;
 
 namespace PensionMS.Infrastructure.Services.Settlements;
 
@@ -103,11 +104,9 @@ public class SettlementService : ISettlementService
             BatchNumber = dto.BatchNumber,
             ReceivedDate = dto.ReceivedDate ?? SystemTime.UtcNow,
             Description = dto.Description,
-            CreatedByUserID = userId,
             Status = BatchStatusConstants.New,
             TotalCount = 0,
-            TotalAmount = 0,
-            CreatedAt = SystemTime.UtcNow
+            TotalAmount = 0
         };
 
         await _unitOfWork.SettlementsBatches.AddAsync(batch);
@@ -203,9 +202,7 @@ public class SettlementService : ISettlementService
                 DecisionNumber = dto.DecisionNumber,
                 DecisionDate = dto.DecisionDate ?? SystemTime.UtcNow,
                 DecisionType = dto.DecisionType,
-                Notes = dto.Notes,
-                CreatedByUserID = userId,
-                CreatedAt = SystemTime.UtcNow
+                Notes = dto.Notes
             };
             await _unitOfWork.SettlementDecisions.AddAsync(decision);
             await _unitOfWork.SaveChangesAsync();
@@ -413,9 +410,7 @@ public class SettlementService : ISettlementService
                     CurrentRankID = currentRank.RankID,
                     ProcessedRankID = processedRank.RankID,
                     DecisionID = decision.DecisionID,
-                    Notes = null,
-                    CreatedAt = SystemTime.UtcNow,
-                    CreatedByUserID = userId
+                    Notes = null
                 };
 
                 await _unitOfWork.SettlementItems.AddAsync(item);
@@ -486,7 +481,7 @@ public class SettlementService : ISettlementService
         }
 
         if (batch.Status == BatchStatusConstants.New) batch.Status = BatchStatusConstants.Imported;
-        _unitOfWork.SettlementsBatches.Update(batch);
+
 
         try
         {
@@ -582,17 +577,17 @@ public class SettlementService : ISettlementService
             return ApiResponse<bool>.Fail("لا يمكن اعتماد كشف يحتوي على أخطاء استيراد لم تُعالج");
 
         batch.Status = BatchStatusConstants.Approved;
-        batch.UpdatedAt = SystemTime.UtcNow;
-        _unitOfWork.SettlementsBatches.Update(batch);
+
+        var approvedAt = SystemTime.UtcNow;
 
         // Accounting: end-of-service compensation entry
-        var periodId = await _journalEntry.GetPeriodIdForDateAsync(batch.UpdatedAt.Value);
+        var periodId = await _journalEntry.GetPeriodIdForDateAsync(approvedAt);
         var accResult = await _journalEntry.CreateIntegrationEntryAsync(new FinancialOperationRequestDto
         {
             OperationType = FinancialOperationType.EndOfServiceBonus,
             Amount = batch.TotalAmount,
             PeriodID = periodId,
-            OperationDate = batch.UpdatedAt.Value,
+            OperationDate = approvedAt,
             Description = $"تعويضات نهاية خدمة — كشف رقم {batch.BatchNumber}",
             SourceReferenceID = batch.BatchID
         }, userId);
@@ -664,11 +659,9 @@ public class SettlementService : ISettlementService
             BatchNumber = batchNumber,
             ReceivedDate = dto.DecisionDate ?? SystemTime.UtcNow,
             Description = $"كشف القرار {dto.DecisionNumber}",
-            CreatedByUserID = userId,
             Status = BatchStatusConstants.New,
             TotalCount = 0,
-            TotalAmount = 0,
-            CreatedAt = SystemTime.UtcNow
+            TotalAmount = 0
         };
         await _unitOfWork.SettlementsBatches.AddAsync(batch);
 
@@ -741,9 +734,7 @@ public class SettlementService : ISettlementService
             DecisionNumber = dto.DecisionNumber,
             DecisionDate = dto.DecisionDate ?? SystemTime.UtcNow,
             DecisionType = dto.DecisionType,
-            Notes = dto.Notes,
-            CreatedByUserID = userId,
-            CreatedAt = SystemTime.UtcNow
+            Notes = dto.Notes
         };
 
         await _unitOfWork.SettlementDecisions.AddAsync(decision);
@@ -752,9 +743,6 @@ public class SettlementService : ISettlementService
         foreach (var item in items)
         {
             item.DecisionID = decision.DecisionID;
-            item.UpdatedAt = SystemTime.UtcNow;
-            item.UpdatedByUserID = userId;
-            _unitOfWork.SettlementItems.Update(item);
         }
         await _unitOfWork.SaveChangesAsync();
 
@@ -833,9 +821,6 @@ public class SettlementService : ISettlementService
         item.FinancialEntitlementID = financial.Data.Entitlement.EntitlementID;
         item.ExecutedAt = appliedAt;
         item.ExecutedByUserID = userId;
-        item.UpdatedAt = item.ExecutedAt;
-        item.UpdatedByUserID = userId;
-        _unitOfWork.SettlementItems.Update(item);
         await _unitOfWork.SaveChangesAsync();
         await _auditService.LogAsync(userId, userId.ToString(), "ExecuteSettlementItem", nameof(SettlementItem),
             item.SettlementItemID, null, System.Text.Json.JsonSerializer.Serialize(new
@@ -1048,7 +1033,7 @@ public class SettlementService : ISettlementService
         batch.TotalAmount = await items
             .SumAsync(i => (decimal?)i.ProcessedRank!.BaseSalary) ?? 0m;
 
-        _unitOfWork.SettlementsBatches.Update(batch);
+
     }
 
     private static string? NormalizeText(string? text)

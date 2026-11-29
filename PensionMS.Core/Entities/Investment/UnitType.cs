@@ -1,12 +1,14 @@
 using System.ComponentModel.DataAnnotations;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Investment;
 
 /// <summary>
 /// نوع الوحدة (شقة، محل، مكتب، الخ)
 /// </summary>
-public class UnitType : ISoftDeletable
+public class UnitType : AuditableEntity
 {
     [Key]
     public int TypeID { get; set; }
@@ -15,12 +17,10 @@ public class UnitType : ISoftDeletable
     [MaxLength(100)]
     public string TypeName { get; set; } = string.Empty;
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
 
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 
     public byte[]? RowVersion { get; set; }
 

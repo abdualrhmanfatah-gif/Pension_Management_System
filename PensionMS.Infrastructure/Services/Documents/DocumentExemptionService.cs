@@ -4,6 +4,7 @@ using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.DocumentExemptions;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Services.Documents;
 
@@ -70,7 +71,6 @@ public class DocumentExemptionService : IDocumentExemptionService
         var exemption = new DocumentExemption
         {
             FileID          = dto.FileID,
-            CreatedByUserID = userId,
             ExemptionDate   = SystemTime.UtcNow,
             DirectiveSource = dto.DirectiveSource,
             Notes           = dto.Notes
@@ -118,7 +118,6 @@ public class DocumentExemptionService : IDocumentExemptionService
         exemption.DirectiveSource = dto.DirectiveSource;
         exemption.Notes = dto.Notes;
 
-        _unitOfWork.DocumentExemptions.Update(exemption);
         await _unitOfWork.SaveChangesAsync();
 
         var updated = await queries.Query(_unitOfWork.DocumentExemptions)
@@ -146,8 +145,6 @@ public class DocumentExemptionService : IDocumentExemptionService
         }
 
         exemption.IsDeleted = true;
-        exemption.DeletedAt = SystemTime.UtcNow;
-        exemption.DeletedByUserID = userId;
         await _unitOfWork.SaveChangesAsync();
 
         await _missingDocumentService.RefreshComplianceCacheAsync(exemption.FileID);

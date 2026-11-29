@@ -6,6 +6,9 @@ using PensionMS.Core.DTOs.Financial;
 using PensionMS.Core.DTOs.Notifications;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Lookups;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Services.Pension.Entitlements;
 
@@ -216,7 +219,6 @@ public class FinancialEntitlementService : IFinancialEntitlementService
         {
             previous.EndDate = decision.PreviousEnd;
             previous.Notes = string.Join(" — ", new[] { previous.Notes, "استبدال باستحقاق لاحق" }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            previous.UpdatedAt = SystemTime.UtcNow;
         }
         var next = history.Where(e => !e.IsDeleted && e.EffectiveDate.Date > day.ToDateTime(TimeOnly.MinValue))
             .OrderBy(e => e.EffectiveDate).FirstOrDefault();
@@ -269,7 +271,6 @@ public class FinancialEntitlementService : IFinancialEntitlementService
             if (endDate.Date < row.EffectiveDate.Date) return ApiResponse<bool>.Fail("تاريخ الانتهاء لا يمكن أن يسبق تاريخ السريان");
             row.EndDate = endDate.Date;
             row.Notes = string.Join(" — ", new[] { row.Notes, "إنهاء رسمي" }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            row.UpdatedAt = SystemTime.UtcNow;
             await _unitOfWork.SaveChangesAsync();
             await _auditService.LogAsync(userId, userId.ToString(), "EndFinancialEntitlement", nameof(FinancialEntitlement),
                 id, null, System.Text.Json.JsonSerializer.Serialize(new { row.EndDate, row.Notes }));

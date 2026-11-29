@@ -10,6 +10,9 @@ using PensionMS.Core.DTOs.MinistryApprovals;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Constants;
+using PensionMS.Core.Entities.Settlements;
+using PensionMS.Core.Entities.Lookups;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
 
 namespace PensionMS.Infrastructure.Services.Pension.MinistryApproval;
 
@@ -67,8 +70,7 @@ public class MinistryApprovalService : IMinistryApprovalService
             ReceivedDate = dto.ReceivedDate,
             Notes = dto.Notes,
             ImportedByUserID = userId,
-            Status = BatchStatusConstants.New,
-            CreatedAt = SystemTime.UtcNow
+            Status = BatchStatusConstants.New
         };
 
         await _unitOfWork.MinistryApprovalBatches.AddAsync(batch);
@@ -207,8 +209,7 @@ public class MinistryApprovalService : IMinistryApprovalService
                         CategoryID = category?.CategoryID,
                         LinkNumber = worksheet.Cells[row, 10].Value?.ToString()?.Trim(),
                         Gender = ParseGender(worksheet.Cells[row, 11].Value),
-                        IsProcessed = false,
-                        CreatedAt = SystemTime.UtcNow
+                        IsProcessed = false
                     };
 
                     await _unitOfWork.MinistryApprovalItems.AddAsync(item);
@@ -226,8 +227,6 @@ public class MinistryApprovalService : IMinistryApprovalService
                 await _unitOfWork.SaveChangesAsync();
                 batch.TotalCount = await _unitOfWork.MinistryApprovalItems.Query().CountAsync(i => i.BatchID == batchId && !i.IsDeleted);
                 batch.Status = BatchStatusConstants.Processing;
-                batch.UpdatedAt = SystemTime.UtcNow;
-                _unitOfWork.MinistryApprovalBatches.Update(batch);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -444,8 +443,7 @@ public class MinistryApprovalService : IMinistryApprovalService
             Gender = dto.Gender ?? 1,
             Notes = dto.Notes,
             LinkNumber = dto.LinkNumber,
-            IsProcessed = false,
-            CreatedAt = SystemTime.UtcNow
+            IsProcessed = false
         };
 
         await _unitOfWork.MinistryApprovalItems.AddAsync(item);
@@ -483,7 +481,6 @@ public class MinistryApprovalService : IMinistryApprovalService
         if (dto.Gender.HasValue) item.Gender = dto.Gender;
         item.Notes = dto.Notes;
         item.LinkNumber = dto.LinkNumber;
-        _unitOfWork.MinistryApprovalItems.Update(item);
         await _unitOfWork.SaveChangesAsync();
 
         return ApiResponse<MinistryApprovalItemDto>.Success(new MinistryApprovalItemDto { ApprovalItemID = item.ApprovalItemID }, "تم تعديل القيد بنجاح");
@@ -501,9 +498,6 @@ public class MinistryApprovalService : IMinistryApprovalService
         try
         {
             item.IsDeleted = true;
-            item.DeletedAt = SystemTime.UtcNow;
-            item.DeletedByUserID = userId;
-            _unitOfWork.MinistryApprovalItems.Update(item);
             await _unitOfWork.SaveChangesAsync();
 
             var batch = await _unitOfWork.MinistryApprovalBatches.Query()
@@ -552,9 +546,6 @@ public class MinistryApprovalService : IMinistryApprovalService
         if (batch.TotalCount == 0) batch.Status = BatchStatusConstants.New;
         else if (batch.ProcessedCount >= batch.TotalCount) batch.Status = BatchStatusConstants.Completed;
         else if (batch.Status == BatchStatusConstants.Completed) batch.Status = BatchStatusConstants.Processing;
-
-        batch.UpdatedAt = SystemTime.UtcNow;
-        _unitOfWork.MinistryApprovalBatches.Update(batch);
     }
 
     public Task<ApiResponse<object>> ProcessItemAsync(int itemId, int processedByUserId) =>
@@ -592,7 +583,6 @@ public class MinistryApprovalService : IMinistryApprovalService
         item.IsProcessed = true;
         item.ProcessedAt = SystemTime.UtcNow;
         item.ProcessedByUserID = processedByUserId;
-        _unitOfWork.MinistryApprovalItems.Update(item);
 
         await _unitOfWork.SaveChangesAsync();
         var execution = await _settlements.ExecuteMatchingItemsAsync(retiree.RetireeID, processedByUserId);
@@ -607,8 +597,6 @@ public class MinistryApprovalService : IMinistryApprovalService
             batch.ProcessedCount = await _unitOfWork.MinistryApprovalItems.Query().CountAsync(i => i.BatchID == batch.BatchID && i.IsProcessed && !i.IsDeleted);
             if (batch.ProcessedCount >= batch.TotalCount) batch.Status = BatchStatusConstants.Completed;
             else batch.Status = BatchStatusConstants.Processing;
-            batch.UpdatedAt = SystemTime.UtcNow;
-            _unitOfWork.MinistryApprovalBatches.Update(batch);
 
             await _unitOfWork.SaveChangesAsync();
         }
@@ -630,15 +618,10 @@ public class MinistryApprovalService : IMinistryApprovalService
         try
         {
             batch.IsDeleted = true;
-            batch.DeletedAt = SystemTime.UtcNow;
-            batch.DeletedByUserID = userId;
-            _unitOfWork.MinistryApprovalBatches.Update(batch);
 
-            foreach (var item in batch.MinistryApprovalItems.Where(i => !i.IsDeleted)) 
-            { 
-                item.IsDeleted = true; 
-                item.DeletedAt = SystemTime.UtcNow;
-                _unitOfWork.MinistryApprovalItems.Update(item);
+            foreach (var item in batch.MinistryApprovalItems.Where(i => !i.IsDeleted))
+            {
+                item.IsDeleted = true;
             }
 
             await _unitOfWork.SaveChangesAsync();
@@ -792,7 +775,6 @@ public class MinistryApprovalService : IMinistryApprovalService
                 existingRetirees[number] = retiree;
             }
             item.IsProcessed = true; item.ProcessedAt = SystemTime.UtcNow; item.ProcessedByUserID = userId;
-            _unitOfWork.MinistryApprovalItems.Update(item);
 
         }
         // تثبيت معرفات المتقاعدين وحالة الإحالة قبل تجهيز التسويات التابعة.
@@ -811,7 +793,6 @@ public class MinistryApprovalService : IMinistryApprovalService
             {
                 b.ProcessedCount = await _unitOfWork.MinistryApprovalItems.Query().CountAsync(i => i.BatchID == b.BatchID && i.IsProcessed && !i.IsDeleted);
                 if (b.ProcessedCount >= b.TotalCount) b.Status = BatchStatusConstants.Completed;
-                _unitOfWork.MinistryApprovalBatches.Update(b);
             }
         }
         await _unitOfWork.SaveChangesAsync();

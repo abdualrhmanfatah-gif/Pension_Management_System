@@ -27,7 +27,6 @@ public class InvestmentPortfolioService : IInvestmentPortfolioService
             Description = dto.Description,
             ManagerUserID = dto.ManagerUserID,
             TotalTargetCapital = dto.TotalTargetCapital,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.InvestmentPortfolios.AddAsync(portfolio);
@@ -50,7 +49,6 @@ public class InvestmentPortfolioService : IInvestmentPortfolioService
         portfolio.Description = dto.Description;
         portfolio.ManagerUserID = dto.ManagerUserID;
         portfolio.TotalTargetCapital = dto.TotalTargetCapital;
-        portfolio.UpdatedAt = SystemTime.UtcNow;
 
         _unitOfWork.InvestmentPortfolios.Update(portfolio);
         await _unitOfWork.SaveChangesAsync();
@@ -65,8 +63,6 @@ public class InvestmentPortfolioService : IInvestmentPortfolioService
             return ApiResponse<bool>.Fail("المحفظة غير موجودة");
 
         portfolio.IsDeleted = true;
-        portfolio.DeletedAt = SystemTime.UtcNow;
-        portfolio.DeletedByUserID = userId;
 
         _unitOfWork.InvestmentPortfolios.Update(portfolio);
         await _unitOfWork.SaveChangesAsync();

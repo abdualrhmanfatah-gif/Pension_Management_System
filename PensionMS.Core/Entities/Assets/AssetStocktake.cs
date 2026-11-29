@@ -1,10 +1,11 @@
 using PensionMS.Core.Entities.HR;
 using PensionMS.Core.Entities.Financial;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Assets;
 
-public class AssetStocktake : ISoftDeletable
+public class AssetStocktake : AuditableEntity
 {
     public int AssetStocktakeID { get; set; }
     public int FiscalYearID { get; set; }
@@ -17,12 +18,11 @@ public class AssetStocktake : ISoftDeletable
 
     // Navigation
     public virtual FiscalYear FiscalYear { get; set; } = null!;
-    public virtual User CreatedByUser { get; set; } = null!;
+    public virtual User? CreatedByUser { get; set; }
     public virtual User? VerifiedByUser { get; set; }
     public virtual ICollection<AssetStocktakeLine> Lines { get; set; } = new List<AssetStocktakeLine>();
 
     // ISoftDeletable
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

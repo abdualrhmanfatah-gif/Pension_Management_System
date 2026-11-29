@@ -13,7 +13,7 @@ public interface IAuthService
     Task<AuthResponse> RefreshFromCookieAsync(string refreshToken);
 
     /// <summary>جلب معلومات المستخدم بالمعرف</summary>
-    Task<PensionMS.Core.Entities.User?> GetUserByIdAsync(int userId);
+    Task<PensionMS.Core.Entities.Security.User?> GetUserByIdAsync(int userId);
 
     /// <summary>إلغاء توكن التحديث الخاص بمستخدم</summary>
     Task<bool> RevokeTokenAsync(int userId);

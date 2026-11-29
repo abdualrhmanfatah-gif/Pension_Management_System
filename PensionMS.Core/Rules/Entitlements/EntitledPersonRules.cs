@@ -2,6 +2,7 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.EntitledPersons;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Rules.Documents;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Core.Rules.Entitlements;
 

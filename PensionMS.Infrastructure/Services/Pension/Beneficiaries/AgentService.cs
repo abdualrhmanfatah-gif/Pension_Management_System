@@ -10,6 +10,8 @@ using PensionMS.Core.Interfaces;
 using PensionMS.Core.Rules.RetirementFiles;
 using PensionMS.Infrastructure.Helpers;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Services.Pension.Beneficiaries;
 
@@ -173,8 +175,6 @@ public class AgentService : IAgentService
             AgencyEndDate = dto.AgencyEndDate,
             Notes = dto.Notes,
             IsActive = true,
-            CreatedAt = SystemTime.UtcNow,
-            CreatedByUserID = userId
         };
 
         await _unitOfWork.Agents.AddAsync(agent);
@@ -374,13 +374,9 @@ public class AgentService : IAgentService
         agent.AgencyDate = dto.AgencyDate;
         agent.AgencyEndDate = dto.AgencyEndDate;
         agent.Notes = dto.Notes;
-        agent.UpdatedAt = SystemTime.UtcNow;
-        agent.UpdatedByUserID = userId;
-
         agent.EntitledID = targetEntitledId;
         agent.AgencyScope = targetScope;
 
-        _unitOfWork.Agents.Update(agent);
         var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
@@ -456,10 +452,6 @@ public class AgentService : IAgentService
 
         agent.IsActive = false;
         await EndRecipientsAsync(id, userId);
-        agent.UpdatedAt = SystemTime.UtcNow;
-        agent.UpdatedByUserID = userId;
-
-        _unitOfWork.Agents.Update(agent);
         var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
@@ -481,10 +473,6 @@ public class AgentService : IAgentService
         await EndRecipientsAsync(id, userId);
         agent.IsActive = false;
         agent.IsDeleted = true;
-        agent.DeletedAt = SystemTime.UtcNow;
-        agent.DeletedByUserID = userId;
-
-        _unitOfWork.Agents.Update(agent);
         var now = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
@@ -597,8 +585,6 @@ public class AgentService : IAgentService
             using var stream = photo.OpenReadStream();
             var path = await _fileStorage.SaveFileAsync(stream, photo.FileName, "photos");
             agent.PersonalPhotoPath = path;
-            agent.UpdatedAt = SystemTime.UtcNow;
-            agent.UpdatedByUserID = userId;
             await _unitOfWork.SaveChangesAsync();
             var review = await _reviewService.RequestReviewAsync(agent.FileID, userId, agent.UpdatedAt);
             if (!review.IsSuccess)

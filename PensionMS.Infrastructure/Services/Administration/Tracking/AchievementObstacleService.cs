@@ -3,6 +3,7 @@ using PensionMS.Core.DTOs.AchievementObstacles;
 using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Tracking;
 
 namespace PensionMS.Infrastructure.Services.Administration.Tracking;
 

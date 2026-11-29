@@ -9,12 +9,17 @@ using PensionMS.Infrastructure.Data;
 using PensionMS.Infrastructure.Repositories;
 using PensionMS.Infrastructure.Services.Pension.RetirementFile;
 using PensionMS.Infrastructure.Services.Payroll;
+using PensionMS.Core.Entities.Payments;
+using PensionMS.Core.Entities.Pension.Files;
+using PensionMS.Core.Entities.Documents;
+using PensionMS.Core.Entities.Pension.Beneficiaries;
+using PensionMS.Core.Entities.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Interceptors;
 
 /// <summary>Per-context persistence adapter. Review effects belong to FileReviewService;
 /// payment protection belongs to SalaryPaymentBatchService. Neither owns saving here.</summary>
-internal sealed class FileReviewChangeInterceptor(ICurrentUserContext? currentUser) : SaveChangesInterceptor
+internal sealed class FileReviewChangeInterceptor(IAuditActor? auditActor) : SaveChangesInterceptor
 {
     private static readonly HashSet<string> TechnicalFields = new(StringComparer.Ordinal)
     {
@@ -154,8 +159,6 @@ internal sealed class FileReviewChangeInterceptor(ICurrentUserContext? currentUs
         {
             change.Entry.State = EntityState.Modified;
             change.Entry.Property("IsDeleted").CurrentValue = true;
-            if (change.Entry.Metadata.FindProperty("DeletedAt") != null)
-                change.Entry.Property("DeletedAt").CurrentValue = SystemTime.UtcNow;
         }
     }
 
@@ -171,7 +174,7 @@ internal sealed class FileReviewChangeInterceptor(ICurrentUserContext? currentUs
 
     private int Actor(EntityEntry entry)
     {
-        var userId = currentUser?.GetCurrentUserId() ?? 0;
+        var userId = auditActor?.GetActorId() ?? 0;
         if (userId > 0) return userId;
         foreach (var name in new[] { "UpdatedByUserID", "DeletedByUserID", "CreatedByUserID" })
             if (entry.Metadata.FindProperty(name) != null && entry.Property(name).CurrentValue is int actor && actor > 0)

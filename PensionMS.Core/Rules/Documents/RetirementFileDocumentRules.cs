@@ -1,6 +1,7 @@
 using PensionMS.Core.Constants;
 using PensionMS.Core.DTOs.MissingDocuments;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Core.Rules.Documents;
 

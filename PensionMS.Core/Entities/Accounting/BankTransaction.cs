@@ -1,13 +1,16 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Lookups;
+
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Core.Entities.Accounting;
 
 /// <summary>
 /// حركات البنك — لتسجيل الإيداعات والسحوبات والمطابقة
 /// </summary>
-public class BankTransaction : ISoftDeletable
+public class BankTransaction : AuditableEntity
 {
     [Key]
     public int TransactionID { get; set; }
@@ -49,12 +52,8 @@ public class BankTransaction : ISoftDeletable
     [MaxLength(100)]
     public string? BankStatementRef { get; set; }
 
-    public DateTime CreatedAt { get; set; } = SystemTime.UtcNow;
 
     // ISoftDeletable
-    public bool IsDeleted { get; set; }
-    public DateTime? DeletedAt { get; set; }
-    public int? DeletedByUserID { get; set; }
 
     // Navigation properties
     [ForeignKey(nameof(BankID))]
@@ -65,4 +64,8 @@ public class BankTransaction : ISoftDeletable
 
     [ForeignKey(nameof(LineID))]
     public virtual JournalEntryLine? Line { get; set; }
+
+    public virtual User? CreatedByUser { get; set; }
+
+    public virtual User? UpdatedByUser { get; set; }
 }

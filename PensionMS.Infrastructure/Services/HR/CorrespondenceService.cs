@@ -11,6 +11,7 @@ using PensionMS.Core.Entities;
 using PensionMS.Core.Entities.HR;
 using PensionMS.Core.Interfaces;
 using PensionMS.Core.Constants;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Services.HR;
 
@@ -135,9 +136,7 @@ public class CorrespondenceService : ICorrespondenceService
             PageNumber = dto.PageNumber?.Trim(),
             ExternalPartyID = dto.ExternalPartyID,
             EmployeeID = dto.EmployeeID,
-            CreatedByUserID = userId,
-            Notes = dto.Notes?.Trim(),
-            CreatedAt = SystemTime.UtcNow
+            Notes = dto.Notes?.Trim()
         };
 
         await _unitOfWork.Correspondences.AddAsync(entry);
@@ -164,9 +163,7 @@ public class CorrespondenceService : ICorrespondenceService
         entry.ExternalPartyID = dto.ExternalPartyID;
         entry.EmployeeID = dto.EmployeeID;
         entry.Notes = dto.Notes?.Trim();
-        entry.UpdatedAt = SystemTime.UtcNow;
 
-        _unitOfWork.Correspondences.Update(entry);
         await _unitOfWork.SaveChangesAsync();
 
         return await GetByIdAsync(id);
@@ -178,9 +175,7 @@ public class CorrespondenceService : ICorrespondenceService
         if (entry == null) return ApiResponse<bool>.Fail("المراسلة غير موجودة");
 
         entry.IsDeleted = true;
-        entry.DeletedAt = SystemTime.UtcNow;
 
-        _unitOfWork.Correspondences.Update(entry);
         await _unitOfWork.SaveChangesAsync();
 
         return ApiResponse<bool>.Success(true, "تم حذف المراسلة بنجاح");
@@ -216,8 +211,7 @@ public class CorrespondenceService : ICorrespondenceService
             Name = dto.Name.Trim(),
             PartyType = dto.PartyType.Trim(),
             ContactInfo = dto.ContactInfo?.Trim(),
-            IsActive = true,
-            CreatedAt = SystemTime.UtcNow
+            IsActive = true
         };
 
         await _unitOfWork.ExternalParties.AddAsync(party);
@@ -243,9 +237,7 @@ public class CorrespondenceService : ICorrespondenceService
         party.Name = dto.Name.Trim();
         party.PartyType = dto.PartyType.Trim();
         party.ContactInfo = dto.ContactInfo?.Trim();
-        party.UpdatedAt = SystemTime.UtcNow;
 
-        _unitOfWork.ExternalParties.Update(party);
         await _unitOfWork.SaveChangesAsync();
 
         return ApiResponse<ExternalPartyDto>.Success(new ExternalPartyDto
@@ -268,9 +260,7 @@ public class CorrespondenceService : ICorrespondenceService
             return ApiResponse<bool>.Fail("لا يمكن حذف هذه الجهة لوجود مراسلات مرتبطة بها");
 
         party.IsDeleted = true;
-        party.DeletedAt = SystemTime.UtcNow;
 
-        _unitOfWork.ExternalParties.Update(party);
         await _unitOfWork.SaveChangesAsync();
 
         return ApiResponse<bool>.Success(true, "تم حذف الجهة بنجاح");

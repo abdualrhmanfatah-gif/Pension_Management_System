@@ -12,7 +12,7 @@ public sealed class ScopedPermissionResolver(PensionDbContext db) : IScopedPermi
     {
         if (userId <= 0 || string.IsNullOrWhiteSpace(permissionCode))
             return PermissionScope.Denied;
-        var user = await db.Users.Where(u => u.UserID == userId && u.IsActive && !u.IsDeleted)
+        var user = await db.Users.Where(u => u.UserID == userId && u.IsActive && !u.IsDeleted && !u.IsSystem)
             .Select(u => new { u.BranchID }).FirstOrDefaultAsync();
         if (user is null) return PermissionScope.Denied;
 
@@ -43,7 +43,7 @@ public sealed class ScopedPermissionResolver(PensionDbContext db) : IScopedPermi
 
     public async Task<List<string>> GetUserPermissionsAsync(int userId)
     {
-        var user = await db.Users.Where(u => u.UserID == userId && u.IsActive && !u.IsDeleted)
+        var user = await db.Users.Where(u => u.UserID == userId && u.IsActive && !u.IsDeleted && !u.IsSystem)
             .Select(u => new { u.BranchID }).FirstOrDefaultAsync();
         if (user is null) return [];
         var assignments = await db.UserRoleAssignments.AsNoTracking()

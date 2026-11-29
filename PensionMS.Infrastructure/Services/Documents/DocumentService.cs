@@ -10,6 +10,7 @@ using PensionMS.Infrastructure.Helpers;
 using PensionMS.Infrastructure.Data;
 using PensionMS.Infrastructure.Services.Pension.RetirementFile;
 using PensionMS.Core.Rules.Documents;
+using PensionMS.Core.Entities.Documents;
 
 namespace PensionMS.Infrastructure.Services.Documents;
 
@@ -544,8 +545,7 @@ public class DocumentService : IDocumentService
             OperationalExpenseID = dto.OperationalExpenseID,
             InvestmentPlanID = dto.InvestmentPlanID,
             RiskAssessmentID = dto.RiskAssessmentID,
-            EmployeeID = dto.EmployeeID,
-            CreatedAt = SystemTime.UtcNow
+            EmployeeID = dto.EmployeeID
         };
 
         if (_unitOfWork.HasActiveTransaction)
@@ -964,10 +964,6 @@ public class DocumentService : IDocumentService
         var oldValues = new { doc.DocumentID, doc.DocumentTypeID, doc.FileName, doc.FilePath, doc.IsDeleted };
 
         doc.IsDeleted = true;
-        doc.DeletedAt = SystemTime.UtcNow;
-        doc.DeletedByUserID = deletedByUserId;
-
-        _unitOfWork.Documents.Update(doc);
         var deleteTime = SystemTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
 
@@ -1149,7 +1145,6 @@ public class DocumentService : IDocumentService
             doc.IssueDate = dto.IssueDate;
         if (dto.ExpiryDate.HasValue)
             doc.ExpiryDate = dto.ExpiryDate;
-        doc.UpdatedAt = SystemTime.UtcNow;
 
         if (ownerSent)
         {
@@ -1161,7 +1156,6 @@ public class DocumentService : IDocumentService
             doc.OwnerType = newOwnerType;
         }
 
-        _unitOfWork.Documents.Update(doc);
         var updateTime = SystemTime.UtcNow;
         try
         {
@@ -1255,9 +1249,7 @@ public class DocumentService : IDocumentService
         doc.RejectionReason = dto.RejectionReason;
         doc.ReviewedByUserID = reviewedByUserId;
         doc.ReviewedAt = SystemTime.UtcNow;
-        doc.UpdatedAt = SystemTime.UtcNow;
 
-        _unitOfWork.Documents.Update(doc);
         await _unitOfWork.SaveChangesAsync();
 
         await _immutableAudit.LogAsync(reviewedByUserId, "", "ReviewDocument", "Document", doc.DocumentID,

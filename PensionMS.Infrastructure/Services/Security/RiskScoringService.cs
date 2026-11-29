@@ -5,6 +5,7 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Core.Entities.Security;
 
 namespace PensionMS.Infrastructure.Services.Security;
 

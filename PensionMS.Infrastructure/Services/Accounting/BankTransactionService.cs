@@ -81,7 +81,6 @@ public class BankTransactionService : IBankTransactionService
             Description = dto.Description,
             ReferenceNo = dto.ReferenceNo,
             IsReconciled = false,
-            CreatedAt = SystemTime.UtcNow
         };
 
         await _unitOfWork.BankTransactions.AddAsync(transaction);

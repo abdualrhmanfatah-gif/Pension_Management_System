@@ -3,6 +3,7 @@ using PensionMS.Core.Constants;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
 using PensionMS.Infrastructure.Data;
+using PensionMS.Core.Entities.Workflow;
 
 namespace PensionMS.Infrastructure.Services.Workflow;
 
@@ -65,7 +66,6 @@ public class WorkflowTaskService : IWorkflowTaskService
                 AssignedToUserId = assignToUserId,
                 Status = LookupConstants.Pending,
                 DueDate = SystemTime.UtcNow.AddHours(defaultDurationHours),
-                CreatedAt = SystemTime.UtcNow
             };
 
             _db.PendingTasks.Add(newTask);
@@ -85,7 +85,6 @@ public class WorkflowTaskService : IWorkflowTaskService
             AssignedToUserId = null,
             Status = LookupConstants.Pending,
             DueDate = SystemTime.UtcNow.AddHours(72),
-            CreatedAt = SystemTime.UtcNow
         };
         _db.PendingTasks.Add(newTask);
         await _db.SaveChangesAsync();

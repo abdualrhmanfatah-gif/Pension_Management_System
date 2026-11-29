@@ -14,6 +14,8 @@ public class MaintenanceRequestConfiguration : IEntityTypeConfiguration<Maintena
         builder.HasOne(e => e.Property).WithMany(p => p.MaintenanceRequests).HasForeignKey(e => e.PropertyID);
         builder.HasOne(e => e.Unit).WithMany(u => u.MaintenanceRequests).HasForeignKey(e => e.UnitID).IsRequired(false);
         builder.HasOne(e => e.Tenant).WithMany(t => t.MaintenanceRequests).HasForeignKey(e => e.TenantID).IsRequired(false);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -26,6 +28,8 @@ public class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder.Property(e => e.EstimatedCost).HasPrecision(18, 2);
         builder.Property(e => e.ActualCost).HasPrecision(18, 2);
         builder.HasOne(e => e.MaintenanceRequest).WithMany(r => r.WorkOrders).HasForeignKey(e => e.RequestID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -36,6 +40,8 @@ public class InvestmentRiskAssessmentConfiguration : IEntityTypeConfiguration<In
         builder.ToTable("RiskAssessments");
         builder.HasKey(e => e.RiskID);
         builder.HasOne(e => e.Project).WithMany(p => p.RiskAssessments).HasForeignKey(e => e.ProjectID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -46,5 +52,7 @@ public class InvestmentApprovalRequestConfiguration : IEntityTypeConfiguration<I
         builder.ToTable("ApprovalRequests");
         builder.HasKey(e => e.ApprovalID);
         builder.HasOne(e => e.RequestedBy).WithMany().HasForeignKey(e => e.RequestedByUserID);
+        builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserID).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.UpdatedByUser).WithMany().HasForeignKey(e => e.UpdatedByUserID).OnDelete(DeleteBehavior.Restrict);
     }
 }

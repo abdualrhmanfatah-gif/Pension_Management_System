@@ -3,6 +3,7 @@ using PensionMS.Core.DTOs.Common;
 using PensionMS.Core.DTOs.FileNotes;
 using PensionMS.Core.Entities;
 using PensionMS.Core.Interfaces;
+using PensionMS.Core.Entities.Pension.Files;
 
 namespace PensionMS.Infrastructure.Services.Pension.RetirementFile;
 
@@ -40,9 +41,7 @@ public class FileNoteService : IFileNoteService
             NoteText = dto.Content,
             NoteType = "General",
             Priority = 0,
-            IsResolved = false,
-            CreatedByUserID = userId,
-            CreatedAt = SystemTime.UtcNow
+            IsResolved = false
         };
 
         await _unitOfWork.FileNotes.AddAsync(note);
@@ -64,10 +63,6 @@ public class FileNoteService : IFileNoteService
             return ApiResponse<bool>.Fail("الملاحظة غير موجودة");
 
         note.IsDeleted = true;
-        note.DeletedAt = SystemTime.UtcNow;
-        note.DeletedByUserID = deletedByUserId;
-
-        _unitOfWork.FileNotes.Update(note);
         await _unitOfWork.SaveChangesAsync();
 
         return ApiResponse<bool>.Success(true, "تم حذف الملاحظة");

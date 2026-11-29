@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PensionMS.Core.Entities;
+using PensionMS.Core.Entities.Settlements;
+using PensionMS.Core.Entities.Pension.Entitlements;
 
 namespace PensionMS.Infrastructure.Data.Configurations;
 
@@ -9,6 +11,18 @@ public class MinistryApprovalBatchConfiguration : IEntityTypeConfiguration<Minis
     public void Configure(EntityTypeBuilder<MinistryApprovalBatch> builder)
     {
         builder.HasKey(e => e.BatchID);
+
+        builder.Property(e => e.CreatedByUserID);
+        builder.HasOne(e => e.CreatedByUser)
+               .WithMany()
+               .HasForeignKey(e => e.CreatedByUserID)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.UpdatedByUserID);
+        builder.HasOne(e => e.UpdatedByUser)
+               .WithMany()
+               .HasForeignKey(e => e.UpdatedByUserID)
+               .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -18,6 +32,18 @@ public class MinistryApprovalItemConfiguration : IEntityTypeConfiguration<Minist
     {
         builder.HasKey(e => e.ApprovalItemID);
         builder.Property(e => e.Salary).HasPrecision(18, 2);
+
+        builder.Property(e => e.CreatedByUserID);
+        builder.HasOne(e => e.CreatedByUser)
+               .WithMany()
+               .HasForeignKey(e => e.CreatedByUserID)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.UpdatedByUserID);
+        builder.HasOne(e => e.UpdatedByUser)
+               .WithMany()
+               .HasForeignKey(e => e.UpdatedByUserID)
+               .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -26,6 +52,18 @@ public class SettlementDecisionConfiguration : IEntityTypeConfiguration<Settleme
     public void Configure(EntityTypeBuilder<SettlementDecision> builder)
     {
         builder.HasKey(e => e.DecisionID);
+
+        builder.Property(e => e.CreatedByUserID).IsRequired();
+        builder.HasOne(e => e.CreatedByUser)
+               .WithMany()
+               .HasForeignKey(e => e.CreatedByUserID)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.UpdatedByUserID);
+        builder.HasOne(e => e.UpdatedByUser)
+               .WithMany()
+               .HasForeignKey(e => e.UpdatedByUserID)
+               .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -35,6 +73,18 @@ public class SettlementsBatchConfiguration : IEntityTypeConfiguration<Settlement
     {
         builder.HasKey(e => e.BatchID);
         builder.Property(e => e.TotalAmount).HasPrecision(18, 2);
+
+        builder.Property(e => e.CreatedByUserID).IsRequired();
+        builder.HasOne(e => e.CreatedByUser)
+               .WithMany()
+               .HasForeignKey(e => e.CreatedByUserID)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.UpdatedByUserID);
+        builder.HasOne(e => e.UpdatedByUser)
+               .WithMany()
+               .HasForeignKey(e => e.UpdatedByUserID)
+               .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
